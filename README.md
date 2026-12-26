@@ -76,4 +76,6 @@ src/world.js  player.js  main.js   場景與光、走動與碰撞、介面與存
 已知狀況：完整的 `npm run export` 曾在一臺電腦上兩次中途被系統停掉，原因沒有查明，換一臺電腦可以跑完。
 
 ## 素材與授權
+本專案的程式與素材採用 [MIT 授權](LICENSE)；下面列出的第三方內容依各自的授權。
+
 模型、貼圖、書的內容、電視節目、電腦畫面、聲音全部是這個專案自己做的，沒有下載素材，也沒有真實品牌。鍵盤字樣用 Inter 字型繪製（SIL OFL 1.1）。程式使用 Three.js 0.188.0（MIT，隨建置檔打包）。兩者的授權全文在 `public/licenses/THIRD-PARTY.txt`，會跟著網站一起發布。素材清單見 `blender/props/SOURCES.md`。
