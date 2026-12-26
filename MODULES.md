@@ -8,11 +8,12 @@ UI text and docs: Traditional Chinese (Taiwan). No real brands. Static site, no 
 | Part | Folders | Scope |
 |---|---|---|
 | Room | everything not listed below | room shell, window, curtains, lighting and bakes, player, collision, interaction, saving, UI, tests |
+| Physics | `src/physics.js` | weight, shape, friction, bounce, collisions, impact sounds, sleeping |
 | Models | `blender/props/`, `public/models/props/` | furniture and small objects |
 | Screens | `src/modules/screens/` | computer desktop, TV channels |
 | Activities | `src/modules/activities/`, `src/modules/audio/` | books, drawing paper, sounds |
 
-- Modules do not import from each other; `src/interact/` connects them to the room. Three.js is the only runtime dependency.
+- Modules do not import from each other; `src/interact/` connects them to the room. The runtime dependencies are Three.js and Rapier (`@dimforge/rapier3d-compat`, WebAssembly). Both are bundled and served from the site itself.
 - Dev server ports used in the docs: room 4173, screens demo 4181, activities demo 4182.
 
 ## Units and names
@@ -63,7 +64,22 @@ export function createAudio() {}             // { unlock(), play(name, {volume, 
 ```
 
 - States are plain JSON, under 300 KB each.
-- Sound names: `drawer_open`, `drawer_close`, `door_open`, `door_close`, `switch`, `chair_sit`, `chair_roll`, `bed_sit`, `footstep`, `page_turn`, `book_open`, `book_close`, `pickup`, `putdown_wood`, `putdown_soft`, `curtain`, `pencil`, `paper`, `tissue_pop`, `pin`, `block`, `key_click`, `mouse_click`, `tv_on`, `tv_off`, `alarm`, `keys`, `sip`; loops `room_day`, `room_night`, `computer_fan`, `tv_channel_1..n`.
+- Sound names: `drawer_open`, `drawer_close`, `door_open`, `door_close`, `switch`, `chair_sit`, `chair_roll`, `bed_sit`, `footstep`, `page_turn`, `book_open`, `book_close`, `pickup`, `putdown_wood`, `putdown_soft`, `curtain`, `pencil`, `paper`, `tissue_pop`, `pin`, `block`, `key_click`, `mouse_click`, `tv_on`, `tv_off`, `alarm`, `keys`, `sip`, `toss`, `hit_ceramic`, `hit_glass`, `hit_metal`, `hit_wood`, `hit_plastic`, `hit_paper`, `hit_soft`, `hit_keys`; loops `room_day`, `room_night`, `computer_fan`, `tv_channel_1..n`.
+
+## Physics
+- `createPhysics(ctx)` in `src/physics.js` owns every body. General rules only: nothing in it knows what should happen to a particular object, only what it weighs and is made of (`SPEC`, `MAT`).
+- Loose objects are dynamic bodies. Furniture and walls are fixed. The chair slides on the floor and turns but never tips. The player is a capsule that pushes loose objects.
+- Each drawer and door has two bodies: a fixed one while it is still, and a kinematic one that follows the node moved by `parts.js`. Only one of them is enabled at a time.
+- Sleeping is all or nothing. Never force a single body to sleep while others are awake: Rapier then drops its contacts and things fall through shelves. What has stayed put is damped more and more until everything can sleep together.
+- Everything is put to sleep no later than 12 s after the last real impact, push or throw, or a few seconds more when something is wedged: just before sleeping, `ease()` moves anything wedged more than 5 mm into something else back out and lets it settle again, at most six times. While flying, `update()` pushes an item back as soon as it is 8 mm into a wall or the floor.
+- Tissues are shared. Flat sheets belong to the cloth simulation in `tissues.js` (`userData.sim`) and physics ignores them; crumpled balls are ordinary bodies. `tissues.wake()` lets a sheet fall again when what it lay on moves away.
+- An impact sound comes from the change in speed over 20 ms, not from the first contact, so one hit makes one sound.
+- `adopt(object, rest, velocity, spin)` hands an object over from where it is drawn now, `remove(object)` takes it back (held or in close-up). `rest: true` leaves it asleep until something touches it.
+- `userData.fall` is an object while something moves and `null` once it has settled; tests wait for that.
+- `update(dt)` returns early when nothing moves, so a quiet room costs nothing. Shadows are redrawn only while something moves.
+- An object that settles inside a drawer becomes a child of that drawer, and the save file records it that way.
+- Saves: `pickup` entries are `[name, parent, x, y, z, qx, qy, qz, qw]`, plus a trailing `1` if it was still moving. `physics` holds the chair. Saves without `physics` still load.
+- The build emits the WebAssembly file as a separate asset on the same origin (`rapier-wasm` in `vite.config.js`).
 
 ## Notes for wiring
 - Screens: Chinese and phone text input go through a native textarea (`acceptsText()`, `key({type:'composition'|'text', text})`), and movement keys pause while typing. See `src/modules/screens/README.md`.
