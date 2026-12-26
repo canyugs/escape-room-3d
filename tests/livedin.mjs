@@ -6,7 +6,7 @@ await p.goto(URL0 + '?debug&nolock'); await waitUntil(p)(() => window.room, null
 { const m = await p.evaluate(() => room.world.missing.join('、')); say(!m, '模型都到齊', m); }
 for (const [n, x, z, dz, yaw] of [['phone', -.7, -1.5, .9, 0], ['water_cup', -.75, -.2, .9, .5], ['magazine', .15, -.9, 1.45, 0], ['paper_ball', -.8, .2, 1.45, .5]]) {
   await p.evaluate(([n, x, z]) => { const { player: q, world, T } = room, c = new T.Box3().setFromObject(world.props[n]).getCenter(new T.Vector3()); q.pos.set(x, 1.6, z); const d = c.clone().sub(q.pos); q.yaw = Math.atan2(-d.x, -d.z); q.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); q.jump(); }, [n, x, z]); await W(500);
-  const label = await p.textContent('#prompt'); await p.keyboard.press('KeyE'); await W(600); const held = await p.evaluate(() => room.I.pickup.held?.userData.prop); say(held === n, '拿起 ' + n, label.trim());
+  const label = await p.textContent('#prompt'); await p.keyboard.press('KeyE'); await W(600); await p.keyboard.press('KeyE'); await W(200); const held = await p.evaluate(() => room.I.pickup.held?.userData.prop); say(held === n, '拿起 ' + n, label.trim());
   if (n === 'phone') await p.screenshot({ path: 'tests/shots/phone-held.png' });
   await p.evaluate(([dz, yaw]) => { const q = room.player; q.pos.set(.1, 1.6, dz); q.yaw = yaw; q.pitch = -.95; q.jump(); }, [dz, yaw]); await W(500); await p.keyboard.press('KeyE'); await W(1200);
   const y = await p.evaluate(n => room.I.pickup.held ? 9 : new room.T.Box3().setFromObject(room.world.props[n]).min.y, n); say(Math.abs(y) < .03, '放到地上 ' + n, (y * 1000).toFixed(1) + ' mm');

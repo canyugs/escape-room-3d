@@ -15,5 +15,5 @@ vec3 c=texture2D(tColor,v).rgb;float a=s/w,l=dot(c,vec3(.3,.6,.1));gl_FragColor=
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`, true);
-  return { setSize(w, h) { main.setSize(w, h); half.setSize(w >> 1, h >> 1); for (const m of [ao, out]) m.uniforms.px.value.set(2 / w, 2 / h); }, render() { const t = r.info; r.setRenderTarget(main); r.render(scene, camera); const keep = { ...t.render }; ao.uniforms.proj.value = camera.projectionMatrix.elements[5]; quad.material = ao; r.setRenderTarget(half); r.render(s2, cam); quad.material = out; r.setRenderTarget(null); r.render(s2, cam); Object.assign(t.render, keep); } };
+  return { target: main, setSize(w, h) { main.setSize(w, h); half.setSize(w >> 1, h >> 1); for (const m of [ao, out]) m.uniforms.px.value.set(2 / w, 2 / h); }, render() { const t = r.info; r.setRenderTarget(main); r.render(scene, camera); const keep = { ...t.render }; ao.uniforms.proj.value = camera.projectionMatrix.elements[5]; quad.material = ao; r.setRenderTarget(half); r.render(s2, cam); quad.material = out; r.setRenderTarget(null); r.render(s2, cam); Object.assign(t.render, keep); } };
 }

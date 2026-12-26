@@ -56,11 +56,15 @@ jobs:
           - { part: 桌機 書本, id: desktop-books }
           - { part: 桌機 畫畫, id: desktop-drawing }
           - { part: 桌機 小東西, id: desktop-items }
+          - { part: 桌機 近看, id: desktop-closeup }
+          - { part: 桌機 細節, id: desktop-details }
           - { part: 桌機 存檔, id: desktop-saving }
           - { part: 手機 抽屜 走動, id: phone-drawers }
           - { part: 手機 燈光 電腦, id: phone-lights }
           - { part: 手機 書本 畫畫, id: phone-books }
           - { part: 手機 小東西 存檔, id: phone-items }
+          - { part: 手機 近看, id: phone-closeup }
+          - { part: 手機 細節, id: phone-details }
           - { part: 操作, id: controls }
           - { part: 小物, id: small-items }
     steps:
