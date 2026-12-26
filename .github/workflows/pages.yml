@@ -31,6 +31,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: node tests/checks.mjs # 每一項檢查都有分組，下面的矩陣也沒有漏掉哪一組
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -41,16 +42,23 @@ jobs:
     name: 測試（${{ matrix.part }}）
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45 # 沒有顯示卡，3D 畫面用軟體算，很慢
+    timeout-minutes: 25 # 沒有顯示卡，3D 畫面用軟體算，很慢；每組平常約 10 分鐘內
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      matrix:
+      matrix: # 組名對應 tests/checks.mjs，少一組測試就會失敗
         include:
-          - { part: 桌機, id: desktop }
-          - { part: 手機, id: phone }
+          - { part: 桌機 家具, id: desktop-furniture }
+          - { part: 桌機 起居, id: desktop-living }
+          - { part: 桌機 書畫, id: desktop-reading }
+          - { part: 桌機 存檔, id: desktop-saving }
+          - { part: 手機 家具, id: phone-furniture }
+          - { part: 手機 起居, id: phone-living }
+          - { part: 手機 書畫, id: phone-reading }
+          - { part: 手機 存檔, id: phone-saving }
           - { part: 操作, id: controls }
+          - { part: 小物, id: small-items }
     steps:
       - uses: actions/checkout@v7
         with:

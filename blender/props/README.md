@@ -1,6 +1,6 @@
 # 家具與小物模型
 
-`.blend` 是唯一的原始檔，可以直接手動修改。沒有任何腳本會重建或覆寫它們。
+`.blend` 是唯一的原始檔，可以直接手動修改。沒有任何腳本會重建或覆寫它們；例外是下面「生活小物」與「窗外」兩組，由程式產生。
 
 ## 匯出（只讀取 .blend）
 ```
@@ -20,3 +20,21 @@ blender -b --factory-startup --python blender/props/export.py -- desk  # 只匯�
 
 ## 檢查
 在專案根目錄開靜態伺服器後，瀏覽 `/blender/props/check/index.html`。
+
+## 生活小物與線材（由程式產生）
+`cables`、`lived_in`、`laundry_basket`、`phone`、`water_cup`、`magazine`、`paper_ball` 由 `livedin.py`（工具與貼圖）和 `livedin_items.py`（形狀與位置）產生。改完執行：
+```
+blender -b --factory-startup --python blender/props/livedin.py
+blender -b --factory-startup --python blender/props/export.py -- cables lived_in laundry_basket phone water_cup magazine paper_ball
+```
+- 重新執行 `livedin.py` 會覆寫這七個 .blend；若改用手動編輯，就不要再執行它。
+- `cables` 與 `lived_in` 直接用房間座標建模，擺在原點。移動桌子、螢幕、檯燈、電視或櫃子時，要一起改線材的控制點。
+- 線只接固定的東西。手機的充電線躺在桌面，手機拿走後不會懸空。
+
+## 窗外（由程式產生）
+`blender/outside/` 依序執行 `atlas.py`（一般 Python，在該資料夾內執行）、`city.py`、`bake.py`（日夜光照，最花時間，`SPP` 可調取樣數）、`finish.py`，得到 `outside.blend`，再匯出並壓縮：
+```
+blender -b --factory-startup --python blender/props/export.py -- outside
+python3 blender/props/quantize.py public/models/props/outside.glb
+```
+光已烘在它自己的貼圖裡，與房間的光照圖無關。材質欄位的用途寫在 `src/outside.js` 開頭。

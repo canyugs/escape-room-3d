@@ -28,7 +28,14 @@
   {"name":"scissors","size":[0.08,0.18,0.012],"pos":[-0.07,0.06,0.1],"rot":20,"loose":true,"in":"desk__drawer_1"},
   {"name":"tape_roll","size":[0.07,0.07,0.025],"pos":[-0.06,0.06,-0.07],"rot":0,"loose":true,"in":"desk__drawer_1"},
   {"name":"pencil","size":[0.008,0.18,0.008],"pos":[0.1,0.06,0.0],"rot":70,"loose":true,"in":"desk__drawer_1"},
-  {"name":"key_ring","size":[0.06,0.09,0.01],"pos":[0,0.06,0.0],"rot":40,"loose":true,"in":"desk__drawer_2"}
+  {"name":"key_ring","size":[0.06,0.09,0.01],"pos":[0,0.06,0.0],"rot":40,"loose":true,"in":"desk__drawer_2"},
+    { "name": "cables", "size": [0.01, 0.01, 0.01], "pos": [0, 0, 0], "rot": 0 },
+    { "name": "lived_in", "size": [0.01, 0.01, 0.01], "pos": [0, 0, 0], "rot": 0 },
+    { "name": "laundry_basket", "size": [0.38, 0.38, 0.44], "pos": [-1.55, 0, 1.06], "rot": 0, "solid": true },
+    { "name": "phone", "size": [0.073, 0.152, 0.009], "pos": [-1.22, 0.74, -1.459], "rot": 0, "loose": true, "on": "desk" },
+    { "name": "water_cup", "size": [0.071, 0.071, 0.113], "pos": [-1.24, 0.74, -0.385], "rot": 0, "loose": true, "on": "desk" },
+    { "name": "magazine", "size": [0.205, 0.272, 0.009], "pos": [0.86, 0.5, -1.17], "rot": -20, "loose": true, "on": "bed" },
+    { "name": "paper_ball", "size": [0.07, 0.07, 0.07], "pos": [-1.32, 0, 0.02], "rot": 0, "loose": true }
  ],
  "books": {"count":12,"shelf":"bookshelf","size":[0.03,0.14,0.21]},
  "blocks": {"count":10,"size":[0.05,0.05,0.05],"center":[0.15,0,0.95]} }

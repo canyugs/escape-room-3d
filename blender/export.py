@@ -2,9 +2,9 @@
 import bpy, os, sys, json, math
 import numpy as np
 out = os.path.abspath(sys.argv[sys.argv.index('--') + 1]); fast = '--fast' in sys.argv; os.makedirs(out, exist_ok=True)
-SKIP = ('window_glass',)
+SKIP = ('window_glass', 'curtain_l', 'curtain_r')   # 不進光照圖：玻璃、會動的窗簾
 S = bpy.context.scene; VL = bpy.context.view_layer; dg = bpy.context.evaluated_depsgraph_get()
-new = {o: bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg) for o in S.objects if o.type == 'MESH' and not o.hide_render}
+new = {o: bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg) for o in S.objects if o.type == 'MESH' and not o.hide_render and not o.data.shape_keys}   # 有形狀鍵的（窗簾）原樣輸出
 for o, m in new.items(): o.modifiers.clear(); o.data = m; [m.materials.__setitem__(i, m.materials[0]) for i, x in enumerate(m.materials) if x is None and m.materials[0]]
 import bmesh   # 牆、地板、天花板朝外的面看不到：刪掉，光照圖才夠細
 for o, m in new.items():
@@ -84,5 +84,5 @@ else:
     for o in set(S.objects) - keep: bpy.data.objects.remove(o)   # 擋光用的傢俱與複本不匯出
     for m in bpy.data.materials:
         for n in [n for n in m.node_tree.nodes if getattr(n, 'image', None) == im]: m.node_tree.nodes.remove(n)
-bpy.ops.export_scene.gltf(filepath=os.path.join(out, 'room.glb'), export_format='GLB', export_image_format='WEBP', export_lights=True, export_import_convert_lighting_mode='COMPAT', export_extras=True, export_yup=True)
+bpy.ops.export_scene.gltf(filepath=os.path.join(out, 'room.glb'), export_format='GLB', export_image_format='WEBP', export_lights=True, export_import_convert_lighting_mode='COMPAT', export_extras=True, export_yup=True, export_morph_normal=False)
 print('EXPORT_OK', len(new))
