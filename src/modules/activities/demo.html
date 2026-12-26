@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>書本與畫紙示範</title><link rel="icon" href="data:,">
+<style>
+body{font:16px/1.6 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#2a2724;color:#eee;margin:0;padding:20px}
+button,select{font:inherit;padding:6px 12px;margin:3px;border-radius:8px;border:1px solid #666;background:#3b3733;color:#eee;cursor:pointer}
+button[aria-pressed=true]{background:#8a5a2b}
+a{color:#e9b97a}
+#spread{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start}
+#spread canvas{width:min(384px,46vw);height:auto;box-shadow:0 4px 16px #0008}
+#spread canvas.spine{width:min(64px,8vw)}
+#pad{width:min(1024px,100%);aspect-ratio:1024/724;touch-action:none;box-shadow:0 6px 24px #000a;cursor:crosshair;display:block}
+.sw{width:28px;height:28px;padding:0;border-radius:50%}
+</style></head>
+<body>
+<h1>書本</h1>
+<p><select id="book" aria-label="選書"></select><button id="prev">上一頁</button><button id="next">下一頁</button><span id="info"></span></p>
+<div id="spread"></div>
+<h1>畫紙</h1>
+<div id="tools"></div><div id="colours"></div>
+<p><label>筆尖 <select id="size"></select></label><button id="undo">復原</button><button id="clear">清空</button><span id="bytes"></span></p>
+<canvas id="pad" aria-label="畫紙"></canvas>
+<p>畫作會自動存在這個瀏覽器，重新整理後還在。　<a href="../audio/demo.html">前往音效試聽</a></p>
+<script type="module" src="./demo.js"></script></body></html>

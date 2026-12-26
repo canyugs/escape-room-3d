@@ -1,0 +1,6 @@
+// 拍指定視角：node tests/look.mjs 名稱:x,z,yaw,pitch[,night|ceil|lamp...] …（需要 npm run dev）
+import { launch, URL0 } from './browser.mjs'; import { mkdirSync } from 'fs'; mkdirSync('tests/shots', { recursive: true });
+const br = await launch(), p = await br.newPage({ viewport: { width: 1280, height: 800 } }); p.on('console', m => ['error', 'warning'].includes(m.type()) && console.log(m.text().slice(0, 500))); p.on('pageerror', e => console.log(String(e.stack).slice(0, 700)));
+await p.goto(URL0 + '?debug&nolock'); await p.waitForFunction(() => window.room, null, { timeout: 40000 }); await p.click('#enter'); console.log(await p.evaluate(() => [room.world.missing.join(' '), room.world.L]));
+for (const a of process.argv.slice(2)) { const [n, v] = a.split(':'), [x, z, yaw, pitch, ...f] = v.split(','); await p.evaluate(([x, z, yaw, pitch, f]) => { const { player, world, I } = room; player.pos.x = +x; player.pos.z = +z; player.yaw = +yaw; player.pitch = +pitch; player.jump(); world.light({ night: f.includes('night'), ceiling: f.includes('ceil'), lamp: f.includes('lamp') }); world.instant(); for (const q of f) if (q[0] === '!') room.act(world.get(q.slice(1)) ); }, [x, z, yaw, pitch, f]); await p.waitForTimeout(f.some(q => q[0] === '!') ? 1500 : 350); await p.screenshot({ path: `tests/shots/${n}.png` }); }
+console.log(await p.evaluate(() => room.stats)); await br.close();

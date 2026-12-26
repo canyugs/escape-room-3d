@@ -1,0 +1,72 @@
+// 畫面：載入房間與傢俱、燈光、日夜、後製。互動寫在 src/interact/。
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createContact } from './contact.js';
+const base = import.meta.env.BASE_URL + 'models/', C = (r, g, b) => new T.Vector3(r, g, b);
+function skyTexture(night) {   // 窗外：天空與公寓。先畫大圖再縮小一次，遠景就有一點點模糊
+  const c = document.createElement('canvas'); c.width = 3072; c.height = 1536; const g = c.getContext('2d'), s = g.createLinearGradient(0, 0, 0, 1000); let k = 7; const rnd = () => (k = k * 16807 % 2147483647) / 2147483647, R = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); };
+  (night ? ['#070b1a', '#141a2e', '#33303c'] : ['#7fa9cf', '#aecbe0', '#dfe6e6']).forEach((x, i) => s.addColorStop(i / 2, x)); R(0, 0, 3072, 1536, s);
+  if (!night) for (let i = 0; i < 420; i++) { const x = (i % 7) * 470 + rnd() * 330, y = 240 + (i % 4) * 130 + rnd() * 60, r = 20 + rnd() * 75, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, '#ffffff2c'); q.addColorStop(1, '#fff0'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  const wall = [[196, 188, 174], [178, 170, 158], [188, 180, 172], [168, 172, 170], [186, 166, 148], [204, 200, 190]];
+  for (let l = 0; l < 3; l++) for (let x = -60; x < 3072;) {
+    const bays = 2 + (rnd() * 4 | 0), bw = 52 + l * 16 + rnd() * 14, w = bays * bw + 16, fh = 40 + l * 13, top = 690 + l * 175 - rnd() * 260, haze = [.5, .24, 0][l], b = wall[rnd() * 6 | 0], mix = (v, i) => v * (1 - haze) + [205, 216, 220][i] * haze, tone = m => (night ? `rgb(${b.map((v, i) => v * .1 * m + [6, 8, 16][i]).join()})` : `rgb(${b.map((v, i) => mix(v * m, i)).join()})`);
+    R(x, top, w, 1536, tone(.92)); R(x + w * .82, top, w * .18, 1536, tone(.74)); R(x - 3, top - 7, w + 6, 9, tone(1.06));
+    if (rnd() > .3) { const q = x + 14 + rnd() * (w - 70); R(q, top - 44, 34, 38, tone(.8)); R(q + 4, top - 52, 26, 10, tone(1.1)); } if (rnd() > .5) { R(x + w * .55, top - 66, 3, 60, tone(.5)); }
+    const kind = rnd(); for (let y = top + 16; y < 1536; y += fh) { if (kind > .35) R(x, y + fh * .74, w, fh * .12, tone(kind > .7 ? 1.1 : .78)); for (let i = 0; i < bays; i++) { const q = x + 11 + i * bw, ww = bw * .7, hh = fh * .56, on = night && rnd() > .74, dk = rnd() * 40; R(q - 1.5, y - 1.5, ww + 3, hh + 3, tone(1.12)); R(q, y, ww, hh, night ? (on ? ['#e9b872', '#f3d9a8', '#b9c8e6', '#d79c58'][rnd() * 4 | 0] : '#0b0e17') : `rgb(${[78, 90, 98].map((v, n) => mix(v * .85 + dk, n)).join()})`);
+      if (rnd() > .55) R(q, y, ww * (.25 + rnd() * .35), hh, night ? (on ? '#00000040' : '#12151f') : `rgba(225,220,208,${.3 + rnd() * .3})`); R(q + ww / 2 - 1, y, 2, hh, tone(.95)); if (kind < .5 && rnd() > .5) for (let v = 5; v < ww; v += 6) R(q + v, y, 1, hh, tone(.6)); if (rnd() > .66) R(q + ww - 15, y + hh + 2, 16, 9, tone(1.15)); } }
+    x += w + (rnd() > .7 ? 20 + rnd() * 70 : 2); }
+  const o = document.createElement('canvas'); o.width = 2048; o.height = 1024; const h = o.getContext('2d'); h.imageSmoothingQuality = 'high'; h.drawImage(c, 0, 0, 2048, 1024); for (const [a, x, y] of [[.5, 1.3, 0], [.35, -1.3, 0], [.3, 0, 1.3]]) { h.globalAlpha = a; h.drawImage(c, x, y, 2048, 1024); }
+  const t = new T.CanvasTexture(o); t.colorSpace = T.SRGBColorSpace; return t;
+}
+// 模型還沒到時的替身：名稱與零件都照 MODULES.md
+export function standIn(name, [w, d, h]) {
+  const g = new T.Group(), m = new T.MeshStandardMaterial({ color: '#a39a8c', roughness: .7 }), add = (n, s, p, par = g) => { const o = new T.Mesh(new T.BoxGeometry(...s), m); o.name = n; o.position.set(...p); par.add(o); return o; }, node = (n, p, ry = 0) => { const o = new T.Object3D(); o.name = n; o.position.set(...p); o.rotation.y = ry; g.add(o); return o; };
+  const screen = (n, y, z) => { const o = new T.Mesh(new T.PlaneGeometry(w * .95, w * .95 * 9 / 16), new T.MeshStandardMaterial()); const uv = o.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); o.name = n; o.position.set(0, y, z); g.add(o); }; g.name = name; g.userData.standIn = true;
+  if (name === 'desk') { add('', [w, .03, d], [0, h - .015, 0]); add('', [.03, h, d], [-w / 2 + .015, h / 2, 0]); add('', [.03, h, d], [w / 2 - .015, h / 2, 0]); [1, 2, 3].forEach(i => { const p = node('desk__drawer_' + i, [.45, h - .02 - i * .15, d / 2]); add('', [.4, .13, .02], [0, 0, 0], p); add('', [.38, .01, .5], [0, -.06, -.26], p); }); }
+  else if (name === 'cabinet') { add('', [w, .03, d], [0, h - .015, 0]); add('', [w, .03, d], [0, .03, 0]); add('', [w, h, .02], [0, h / 2, -d / 2]); [-1, 1].forEach(s => add('', [w / 2, h - .06, .02], [-s * w / 4, 0, 0], node('cabinet__door_' + (s < 0 ? 'l' : 'r'), [s * w / 2, h / 2, d / 2]))); }
+  else if (name === 'bookshelf') { [-1, 1].forEach(s => add('', [.02, h, d], [s * w / 2, h / 2, 0])); add('', [w, h, .01], [0, h / 2, -d / 2]); for (let i = 0; i < 6; i++) { add('', [w, .02, d], [0, .05 + i * .345, 0]); node('bookshelf__surface_' + (i + 1), [0, .06 + i * .345, 0]); } }
+  else if (name === 'chair') { const s = node('chair__seat', [0, 0, 0]); add('', [w, .08, d], [0, .44, 0], s); add('', [w, .5, .06], [0, .75, -d / 2], s); node('chair__sit', [0, 1.15, 0], Math.PI); }
+  else { add('', [w, h, d], [0, h / 2, 0]); if (name === 'bed') node('bed__sit', [-.45, 1.1, .3], Math.PI * .8); if (name === 'computer' || name === 'tv') screen(name + '__screen', h - w * .3, d / 2 + .002); if (/lamp|ceil/.test(name)) { const b = add(name + '__bulb', [.06, .06, .06], [0, name[0] === 'c' ? -.03 : h, 0]); b.material = new T.MeshStandardMaterial({ color: '#fff' }); } if (name === 'wall_switch') add('wall_switch__rocker', [.03, .05, .01], [0, h / 2, d / 2]); }
+  return g;
+}
+export async function createWorld(host, config, quality) {
+  const low = quality === 'low', r = new T.WebGLRenderer({ antialias: low, powerPreference: 'high-performance' }), scene = new T.Scene(), camera = new T.PerspectiveCamera(66, 1, .02, 60); scene.add(camera); host.prepend(r.domElement);
+  r.toneMapping = T.AgXToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false;
+  const loader = new GLTFLoader(), json = f => fetch(base + f).then(x => x.ok && /json/.test(x.headers.get('content-type')) ? x.json() : null).catch(() => null);
+  const [room, lmi, man] = await Promise.all([loader.loadAsync(base + 'room.glb'), json('lightmap.json'), json('props/manifest.json')]);
+  const have = new Set((man?.models || []).map(o => o.name)), missing = [];
+  const flat = lmi?.intensity ? null : new T.HemisphereLight('#fff6ea', '#b89f86', 1); if (flat) scene.add(flat);   // 還沒烘光照圖（export:fast）時的替代環境光
+  const lmTex = lmi?.intensity && await new T.TextureLoader().loadAsync(base + 'lightmap.webp'); if (lmTex) { lmTex.flipY = false; lmTex.channel = 1; }
+  const weights = { value: [C(0, 0, 0), C(0, 0, 0), C(0, 0, 0)] };
+  const prep = root => root.traverse(o => { if (!o.isMesh) return; const glass = /glass/.test(o.name); o.castShadow = !glass && !/bulb|diffuser/.test(o.name); o.receiveShadow = true; o.material = o.material.clone(); if (o.material.map) o.material.map.anisotropy = low ? 2 : 8; });
+  scene.add(room.scene); prep(room.scene); room.scene.traverse(o => { if (!o.isMesh || !lmTex || !o.geometry.attributes.uv1 || !(o.userData.baked || o.parent.userData.baked)) return; const m = o.material; o.userData.lit = true; m.lightMap = lmTex;
+    m.onBeforeCompile = s => { s.uniforms.uW = weights; s.fragmentShader = 'uniform vec3 uW[3];\n' + s.fragmentShader.replace('#include <lights_fragment_maps>', T.ShaderChunk.lights_fragment_maps.replace(/lightMapTexel\.rgb \* lightMapIntensity/, '(lightMapTexel.r*lightMapTexel.r*uW[0]+lightMapTexel.g*lightMapTexel.g*uW[1]+lightMapTexel.b*lightMapTexel.b*uW[2])')); }; });
+  const load = async (name, size) => { let o; if (have.has(name)) try { const g = (await loader.loadAsync(`${base}props/${name}.glb`)).scene; o = g; g.name = name + '_root'; } catch { /* 用替身 */ } if (!o) { missing.push(name); o = standIn(name, size); } prep(o); o.userData.prop = name; scene.add(o); return o; };
+  const place = cfg => {   // on：貼齊傢俱的 __surface_；in：放進抽屜（pos 是相對抽屜中央）
+    scene.updateMatrixWorld(true); for (const c of cfg.objects) { const o = props[c.name]; if (c.on) { const ys = []; props[c.on].traverse(s => /__surface_/.test(s.name) && ys.push(s.getWorldPosition(new T.Vector3()).y)); if (ys.length) o.position.y = ys.sort((a, b) => Math.abs(a - c.pos[1]) - Math.abs(b - c.pos[1]))[0] + (c.loose ? .06 : .0005); }
+      if (c.in) { const d = scene.getObjectByName(c.in); if (!d) continue; const b = new T.Box3().setFromObject(d), m = b.getCenter(new T.Vector3()); d.worldToLocal(m); d.add(o); o.position.set(m.x + c.pos[0] * .6, m.y + .02, m.z + c.pos[2]); } } };
+  const props = {}; await Promise.all(config.objects.map(async c => { const o = props[c.name] = await load(c.name, c.size); o.position.set(...c.pos); o.rotation.y = c.rot * Math.PI / 180; })); place(config);
+  const pinSrc = have.has('push_pin') ? (await loader.loadAsync(base + 'props/push_pin.glb')).scene : new T.Mesh(new T.SphereGeometry(.006), new T.MeshStandardMaterial({ color: '#c33' })); prep(pinSrc);
+  const pad = i => String(i + 1).padStart(2, '0'), names = (p, c) => [...Array(c.count)].map((_, i) => p + pad(i)); await Promise.all([...names('book_', config.books).map(async n => props[n] = await load(n, config.books.size)), ...names('wood_block_', config.blocks).map(async n => props[n] = await load(n, config.blocks.size))]);
+  const get = n => scene.getObjectByName(n), at = n => { scene.updateMatrixWorld(true); const b = get(n); return b ? new T.Box3().setFromObject(b).getCenter(new T.Vector3()) : new T.Vector3(0, 2, 0); };
+  const sky = [skyTexture(false), skyTexture(true)], skyMesh = new T.Mesh(new T.PlaneGeometry(30, 15), new T.MeshBasicMaterial({ map: sky[0] })); skyMesh.position.set(-.3, 2.2, -13); scene.add(skyMesh);
+  const alley = new T.Mesh(new T.PlaneGeometry(30, 10.4), new T.MeshBasicMaterial({ color: '#77756f' })); alley.rotation.x = -Math.PI / 2; alley.position.set(-.3, -5.2, -7.8); scene.add(alley);
+  for (const [w, h, d, x, y, z] of [[5, .1, 4.7, 0, 2.6, .1], [.1, 3.2, 4.7, -2.1, 1.1, .1], [.1, 3.2, 4.7, 2.1, 1.1, .1]]) { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: '#000' })); m.position.set(x, y, z); m.castShadow = true; scene.add(m); }   // 屋外遮板：陽光才不會從接縫漏進來
+  { const b = get('ceiling_light__bulb'); if (b?.geometry) { b.geometry = b.geometry.clone(); b.geometry.computeVertexNormals(); b.material.roughness = .8; b.position.y -= .009; b.material.side = T.DoubleSide; } }
+  const lamp = (p, cd, col, size) => { const l = new T.PointLight(col, cd, 0, 2); l.position.copy(p); l.castShadow = true; l.shadow.mapSize.setScalar(size); l.shadow.bias = -.003; l.shadow.normalBias = .02; l.shadow.radius = 5; l.userData.cd = cd; scene.add(l); return l; };
+  const ceil = lamp(at('ceiling_light__bulb').setY(2.32), 6, '#ffe2bd', low ? 512 : 1024), desk = lamp(at('desk_lamp__bulb'), 1.3, '#ffc98f', 512), tv = new T.PointLight('#a8c4ff', 0, 5, 2); tv.position.set(.95, .95, 1.55); scene.add(tv);
+  const sun = new T.DirectionalLight('#fff', 3); sun.position.set(3.5, 7.2, -7); sun.target.position.set(0, 1.2, 0); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 4, far: 15 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .02; sun.shadow.radius = 3; scene.add(sun, sun.target);
+  const pm = new T.PMREMGenerator(r); let env, exposure = 1, target = 1; const L = { night: false, ceiling: false, lamp: false, curtain: 1, tv: 0 }, glow = (n, on, col) => { const root = get(n); root?.traverse(b => { if (b.isMesh) { b.material.emissive.set(on ? col : '#000'); b.material.emissiveIntensity = 3; } }); };
+  function light(ch = {}) {
+    Object.assign(L, ch); const I = lmi?.intensity || [0, 0, 0], d = L.night ? .014 : .1 + .9 * L.curtain, W = weights.value;
+    if (flat) flat.intensity = L.night ? .05 + .7 * L.ceiling + .12 * L.lamp : .3 + .6 * L.curtain + .3 * L.ceiling;
+    W[0].set(1, .975, .94).multiplyScalar(I[0] * d * 3); if (L.night) W[0].multiply(C(.6, .8, 1.3)); W[1].set(1, .86, .68).multiplyScalar(I[1] * L.ceiling * 1.6); W[2].set(1, .74, .47).multiplyScalar(I[2] * L.lamp * 2);
+    sun.color.set(L.night ? '#8fb0ff' : '#fff0d8'); sun.intensity = L.night ? .06 : 6; ceil.visible = L.ceiling; desk.visible = L.lamp; ceil.intensity = 6; skyMesh.material.map = sky[+L.night]; skyMesh.material.color.setScalar(L.night ? (L.ceiling ? .2 : .45) : 1.9); alley.material.color.set(L.night ? '#07080c' : '#8b8982'); glow('ceiling_light__bulb', L.ceiling, '#ffe6c4'); { const b = get('ceiling_light__bulb'); if (b?.material && !L.ceiling) { b.material.emissive.set('#fff3df'); b.material.emissiveIntensity = L.night ? .004 : .16 * L.curtain + .02; } } glow('ceiling_light__diffuser', L.ceiling, '#ffe6c4'); glow('desk_lamp__bulb', L.lamp, '#ffd7a0');
+    target = !L.night ? 2.8 - 1.2 * L.ceiling - .2 * L.lamp + .9 * (1 - L.curtain) : L.ceiling ? 1.45 : L.lamp ? 2.7 : 5; r.shadowMap.needsUpdate = true;
+    camera.visible = false; const old = env; scene.environment = null; env = pm.fromScene(scene, .02, .05, 40, { position: C(0, 1.3, .2) }); scene.environment = env.texture; old?.dispose(); camera.visible = true;
+    scene.traverse(o => { if (o.isMesh && /^window_glass/.test(o.name)) o.material.color.setScalar(L.night ? .04 : .85); if (o.isMesh && o.material.isMeshStandardMaterial) o.material.envMapIntensity = /glass/.test(o.name) ? (L.night ? .12 : .5) : o.userData.lit ? .25 : 1; });
+  }
+  const contact = low ? null : createContact(r, scene, camera);
+  const resize = () => { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = w < h ? 78 : 64; camera.updateProjectionMatrix(); const p = Math.min(devicePixelRatio, low ? 1.25 : 1.5); r.setPixelRatio(p); r.setSize(w, h); contact?.setSize(Math.round(w * p), Math.round(h * p)); }; addEventListener('resize', resize); resize();
+  const api = { dim: 1, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, L, tv, missing, shadows() { r.shadowMap.needsUpdate = true; }, instant() { exposure = target; }, render(dt) { exposure += (target * api.dim - exposure) * Math.min(1, dt * 2.5); r.toneMappingExposure = exposure; r.info.autoReset = false; r.info.reset(); contact ? contact.render() : r.render(scene, camera); } }; return api;
+}

@@ -1,0 +1,6 @@
+node_modules
+dist
+*.blend1
+tests/shots
+__pycache__
+src/modules/activities/test-output

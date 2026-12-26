@@ -1,0 +1,727 @@
+{
+ "units": "metres",
+ "size_order": "x,y,z (glTF)",
+ "models": [
+  {
+   "name": "alarm_clock",
+   "file": "alarm_clock.glb",
+   "size": [
+    0.1003,
+    0.1137,
+    0.051
+   ],
+   "parts": [
+    "alarm_clock__hand_h",
+    "alarm_clock__hand_m"
+   ],
+   "triangles": 2588,
+   "bytes": 113208
+  },
+  {
+   "name": "bed",
+   "file": "bed.glb",
+   "size": [
+    1.3536,
+    0.5852,
+    2.0592
+   ],
+   "parts": [
+    "bed__sit",
+    "bed__surface_1"
+   ],
+   "triangles": 14928,
+   "bytes": 1137736
+  },
+  {
+   "name": "book_01",
+   "file": "book_01.glb",
+   "size": [
+    0.135,
+    0.195,
+    0.022
+   ],
+   "parts": [
+    "book_01__cover_back",
+    "book_01__cover_front",
+    "book_01__pages",
+    "book_01__spine"
+   ],
+   "triangles": 368,
+   "bytes": 37136
+  },
+  {
+   "name": "book_02",
+   "file": "book_02.glb",
+   "size": [
+    0.17,
+    0.22,
+    0.014
+   ],
+   "parts": [
+    "book_02__cover_back",
+    "book_02__cover_front",
+    "book_02__pages",
+    "book_02__spine"
+   ],
+   "triangles": 368,
+   "bytes": 38476
+  },
+  {
+   "name": "book_03",
+   "file": "book_03.glb",
+   "size": [
+    0.15,
+    0.21,
+    0.012
+   ],
+   "parts": [
+    "book_03__cover_back",
+    "book_03__cover_front",
+    "book_03__pages",
+    "book_03__spine"
+   ],
+   "triangles": 368,
+   "bytes": 37620
+  },
+  {
+   "name": "book_04",
+   "file": "book_04.glb",
+   "size": [
+    0.14,
+    0.2,
+    0.016
+   ],
+   "parts": [
+    "book_04__cover_back",
+    "book_04__cover_front",
+    "book_04__pages",
+    "book_04__spine"
+   ],
+   "triangles": 368,
+   "bytes": 36288
+  },
+  {
+   "name": "book_05",
+   "file": "book_05.glb",
+   "size": [
+    0.128,
+    0.19,
+    0.018
+   ],
+   "parts": [
+    "book_05__cover_back",
+    "book_05__cover_front",
+    "book_05__pages",
+    "book_05__spine"
+   ],
+   "triangles": 368,
+   "bytes": 38132
+  },
+  {
+   "name": "book_06",
+   "file": "book_06.glb",
+   "size": [
+    0.2,
+    0.2,
+    0.01
+   ],
+   "parts": [
+    "book_06__cover_back",
+    "book_06__cover_front",
+    "book_06__pages",
+    "book_06__spine"
+   ],
+   "triangles": 368,
+   "bytes": 40188
+  },
+  {
+   "name": "book_07",
+   "file": "book_07.glb",
+   "size": [
+    0.12,
+    0.185,
+    0.009
+   ],
+   "parts": [
+    "book_07__cover_back",
+    "book_07__cover_front",
+    "book_07__pages",
+    "book_07__spine"
+   ],
+   "triangles": 368,
+   "bytes": 37916
+  },
+  {
+   "name": "book_08",
+   "file": "book_08.glb",
+   "size": [
+    0.15,
+    0.21,
+    0.012
+   ],
+   "parts": [
+    "book_08__cover_back",
+    "book_08__cover_front",
+    "book_08__pages",
+    "book_08__spine"
+   ],
+   "triangles": 368,
+   "bytes": 40156
+  },
+  {
+   "name": "book_09",
+   "file": "book_09.glb",
+   "size": [
+    0.17,
+    0.17,
+    0.01
+   ],
+   "parts": [
+    "book_09__cover_back",
+    "book_09__cover_front",
+    "book_09__pages",
+    "book_09__spine"
+   ],
+   "triangles": 368,
+   "bytes": 40140
+  },
+  {
+   "name": "book_10",
+   "file": "book_10.glb",
+   "size": [
+    0.13,
+    0.195,
+    0.014
+   ],
+   "parts": [
+    "book_10__cover_back",
+    "book_10__cover_front",
+    "book_10__pages",
+    "book_10__spine"
+   ],
+   "triangles": 368,
+   "bytes": 39848
+  },
+  {
+   "name": "book_11",
+   "file": "book_11.glb",
+   "size": [
+    0.13,
+    0.19,
+    0.012
+   ],
+   "parts": [
+    "book_11__cover_back",
+    "book_11__cover_front",
+    "book_11__pages",
+    "book_11__spine"
+   ],
+   "triangles": 368,
+   "bytes": 36760
+  },
+  {
+   "name": "book_12",
+   "file": "book_12.glb",
+   "size": [
+    0.14,
+    0.2,
+    0.008
+   ],
+   "parts": [
+    "book_12__cover_back",
+    "book_12__cover_front",
+    "book_12__pages",
+    "book_12__spine"
+   ],
+   "triangles": 368,
+   "bytes": 41308
+  },
+  {
+   "name": "bookshelf",
+   "file": "bookshelf.glb",
+   "size": [
+    0.8,
+    1.8,
+    0.3
+   ],
+   "parts": [
+    "bookshelf__surface_1",
+    "bookshelf__surface_2",
+    "bookshelf__surface_3",
+    "bookshelf__surface_4",
+    "bookshelf__surface_5"
+   ],
+   "triangles": 1976,
+   "bytes": 265240
+  },
+  {
+   "name": "cabinet",
+   "file": "cabinet.glb",
+   "size": [
+    1.2,
+    0.5,
+    0.418
+   ],
+   "parts": [
+    "cabinet__door_l",
+    "cabinet__door_r",
+    "cabinet__surface_1",
+    "cabinet__surface_2"
+   ],
+   "triangles": 1688,
+   "bytes": 245572
+  },
+  {
+   "name": "ceiling_light",
+   "file": "ceiling_light.glb",
+   "size": [
+    0.4106,
+    0.085,
+    0.4106
+   ],
+   "parts": [
+    "ceiling_light__bulb"
+   ],
+   "triangles": 2096,
+   "bytes": 72556
+  },
+  {
+   "name": "chair",
+   "file": "chair.glb",
+   "size": [
+    0.655,
+    1.0314,
+    0.6319
+   ],
+   "parts": [
+    "chair__seat",
+    "chair__sit"
+   ],
+   "triangles": 13600,
+   "bytes": 635632
+  },
+  {
+   "name": "computer",
+   "file": "computer.glb",
+   "size": [
+    0.614,
+    0.511,
+    0.19
+   ],
+   "parts": [
+    "computer__screen"
+   ],
+   "triangles": 490,
+   "bytes": 27268
+  },
+  {
+   "name": "cushion",
+   "file": "cushion.glb",
+   "size": [
+    0.4488,
+    0.1403,
+    0.4526
+   ],
+   "parts": [],
+   "triangles": 2688,
+   "bytes": 174556
+  },
+  {
+   "name": "desk",
+   "file": "desk.glb",
+   "size": [
+    1.4,
+    0.7425,
+    0.6605
+   ],
+   "parts": [
+    "desk__drawer_1",
+    "desk__drawer_2",
+    "desk__drawer_3",
+    "desk__surface_1"
+   ],
+   "triangles": 4104,
+   "bytes": 381496
+  },
+  {
+   "name": "desk_lamp",
+   "file": "desk_lamp.glb",
+   "size": [
+    0.1605,
+    0.4527,
+    0.349
+   ],
+   "parts": [
+    "desk_lamp__bulb"
+   ],
+   "triangles": 2784,
+   "bytes": 106012
+  },
+  {
+   "name": "headphones",
+   "file": "headphones.glb",
+   "size": [
+    0.188,
+    0.1841,
+    0.0696
+   ],
+   "parts": [],
+   "triangles": 2620,
+   "bytes": 189624
+  },
+  {
+   "name": "key_ring",
+   "file": "key_ring.glb",
+   "size": [
+    0.0779,
+    0.0055,
+    0.0975
+   ],
+   "parts": [],
+   "triangles": 1840,
+   "bytes": 127836
+  },
+  {
+   "name": "keyboard",
+   "file": "keyboard.glb",
+   "size": [
+    0.36,
+    0.0221,
+    0.13
+   ],
+   "parts": [],
+   "triangles": 3728,
+   "bytes": 192128
+  },
+  {
+   "name": "mouse",
+   "file": "mouse.glb",
+   "size": [
+    0.0625,
+    0.0388,
+    0.108
+   ],
+   "parts": [],
+   "triangles": 2824,
+   "bytes": 100104
+  },
+  {
+   "name": "mug",
+   "file": "mug.glb",
+   "size": [
+    0.1143,
+    0.0945,
+    0.0823
+   ],
+   "parts": [],
+   "triangles": 2476,
+   "bytes": 125368
+  },
+  {
+   "name": "notebook",
+   "file": "notebook.glb",
+   "size": [
+    0.1458,
+    0.0152,
+    0.2358
+   ],
+   "parts": [],
+   "triangles": 656,
+   "bytes": 82700
+  },
+  {
+   "name": "paper_sheet",
+   "file": "paper_sheet.glb",
+   "size": [
+    0.21,
+    0.0111,
+    0.297
+   ],
+   "parts": [],
+   "triangles": 240,
+   "bytes": 7260
+  },
+  {
+   "name": "pen_cup",
+   "file": "pen_cup.glb",
+   "size": [
+    0.0803,
+    0.1733,
+    0.0803
+   ],
+   "parts": [],
+   "triangles": 1956,
+   "bytes": 88864
+  },
+  {
+   "name": "pencil",
+   "file": "pencil.glb",
+   "size": [
+    0.175,
+    0.0078,
+    0.0078
+   ],
+   "parts": [],
+   "triangles": 320,
+   "bytes": 35352
+  },
+  {
+   "name": "photo_frame",
+   "file": "photo_frame.glb",
+   "size": [
+    0.15,
+    0.1979,
+    0.0898
+   ],
+   "parts": [
+    "photo_frame__body"
+   ],
+   "triangles": 502,
+   "bytes": 66580
+  },
+  {
+   "name": "plant",
+   "file": "plant.glb",
+   "size": [
+    0.3168,
+    0.4302,
+    0.3026
+   ],
+   "parts": [],
+   "triangles": 2768,
+   "bytes": 185652
+  },
+  {
+   "name": "push_pin",
+   "file": "push_pin.glb",
+   "size": [
+    0.01,
+    0.01,
+    0.022
+   ],
+   "parts": [],
+   "triangles": 1728,
+   "bytes": 47304
+  },
+  {
+   "name": "remote",
+   "file": "remote.glb",
+   "size": [
+    0.045,
+    0.0185,
+    0.165
+   ],
+   "parts": [],
+   "triangles": 2980,
+   "bytes": 125072
+  },
+  {
+   "name": "scissors",
+   "file": "scissors.glb",
+   "size": [
+    0.0571,
+    0.009,
+    0.1864
+   ],
+   "parts": [],
+   "triangles": 2296,
+   "bytes": 82956
+  },
+  {
+   "name": "slippers",
+   "file": "slippers.glb",
+   "size": [
+    0.2255,
+    0.075,
+    0.2735
+   ],
+   "parts": [],
+   "triangles": 2976,
+   "bytes": 177756
+  },
+  {
+   "name": "tape_roll",
+   "file": "tape_roll.glb",
+   "size": [
+    0.1052,
+    0.024,
+    0.1064
+   ],
+   "parts": [],
+   "triangles": 1932,
+   "bytes": 74108
+  },
+  {
+   "name": "tissue_box",
+   "file": "tissue_box.glb",
+   "size": [
+    0.23,
+    0.1794,
+    0.1217
+   ],
+   "parts": [],
+   "triangles": 1480,
+   "bytes": 80048
+  },
+  {
+   "name": "tv",
+   "file": "tv.glb",
+   "size": [
+    0.97,
+    0.6495,
+    0.2403
+   ],
+   "parts": [
+    "tv__screen"
+   ],
+   "triangles": 1270,
+   "bytes": 60856
+  },
+  {
+   "name": "wall_switch",
+   "file": "wall_switch.glb",
+   "size": [
+    0.086,
+    0.086,
+    0.0159
+   ],
+   "parts": [
+    "wall_switch__rocker"
+   ],
+   "triangles": 308,
+   "bytes": 17152
+  },
+  {
+   "name": "waste_bin",
+   "file": "waste_bin.glb",
+   "size": [
+    0.2686,
+    0.281,
+    0.2686
+   ],
+   "parts": [],
+   "triangles": 2688,
+   "bytes": 161228
+  },
+  {
+   "name": "wood_block_01",
+   "file": "wood_block_01.glb",
+   "size": [
+    0.04,
+    0.04,
+    0.04
+   ],
+   "parts": [],
+   "triangles": 108,
+   "bytes": 12524
+  },
+  {
+   "name": "wood_block_02",
+   "file": "wood_block_02.glb",
+   "size": [
+    0.04,
+    0.04,
+    0.04
+   ],
+   "parts": [],
+   "triangles": 108,
+   "bytes": 6992
+  },
+  {
+   "name": "wood_block_03",
+   "file": "wood_block_03.glb",
+   "size": [
+    0.08,
+    0.04,
+    0.04
+   ],
+   "parts": [],
+   "triangles": 108,
+   "bytes": 7132
+  },
+  {
+   "name": "wood_block_04",
+   "file": "wood_block_04.glb",
+   "size": [
+    0.08,
+    0.04,
+    0.04
+   ],
+   "parts": [],
+   "triangles": 108,
+   "bytes": 12848
+  },
+  {
+   "name": "wood_block_05",
+   "file": "wood_block_05.glb",
+   "size": [
+    0.12,
+    0.02,
+    0.04
+   ],
+   "parts": [],
+   "triangles": 108,
+   "bytes": 7808
+  },
+  {
+   "name": "wood_block_06",
+   "file": "wood_block_06.glb",
+   "size": [
+    0.04,
+    0.08,
+    0.04
+   ],
+   "parts": [],
+   "triangles": 108,
+   "bytes": 7220
+  },
+  {
+   "name": "wood_block_07",
+   "file": "wood_block_07.glb",
+   "size": [
+    0.0402,
+    0.06,
+    0.0402
+   ],
+   "parts": [],
+   "triangles": 512,
+   "bytes": 29232
+  },
+  {
+   "name": "wood_block_08",
+   "file": "wood_block_08.glb",
+   "size": [
+    0.0402,
+    0.04,
+    0.0402
+   ],
+   "parts": [],
+   "triangles": 512,
+   "bytes": 23700
+  },
+  {
+   "name": "wood_block_09",
+   "file": "wood_block_09.glb",
+   "size": [
+    0.0807,
+    0.0402,
+    0.04
+   ],
+   "parts": [],
+   "triangles": 32,
+   "bytes": 5156
+  },
+  {
+   "name": "wood_block_10",
+   "file": "wood_block_10.glb",
+   "size": [
+    0.12,
+    0.06,
+    0.04
+   ],
+   "parts": [],
+   "triangles": 224,
+   "bytes": 16900
+  }
+ ]
+}

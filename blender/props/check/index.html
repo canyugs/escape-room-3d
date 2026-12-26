@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>模型檢查</title><style>body{margin:0;font:14px sans-serif;background:#ddd}canvas{display:block}</style>
+<pre id="o">載入中…</pre>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+// 在 Three.js 載入 manifest 內每個 .glb，檢查名稱、尺寸、轉軸與面數；結果在 window.result
+import * as THREE from 'three';
+import { GLTFLoader } from '/node_modules/three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from '/node_modules/three/examples/jsm/environments/RoomEnvironment.js';
+const errs = []; for (const k of ['error', 'warn']) { const f = console[k]; console[k] = (...a) => { errs.push(a.join(' ')); f(...a); }; }
+addEventListener('error', e => errs.push(e.message));
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1400, 860); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.prepend(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfccc6'); scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .6;
+const sun = new THREE.DirectionalLight('#fff1dd', 2); sun.position.set(-2, 4, 3); scene.add(sun);
+const base = '/public/models/props/', man = await (await fetch(base + 'manifest.json')).json(), L = new GLTFLoader(), bad = [], G = {};
+const boxOf = o => new THREE.Box3().setFromObject(o, true);
+const contract = { desk: [1.4, .74, .65], cabinet: [1.2, .5, .4], bookshelf: [.8, 1.8, .3] };
+await Promise.all(man.models.map(async m => {
+  const g = (await L.loadAsync(base + m.file)).scene; G[m.name] = g; const s = boxOf(g).getSize(new THREE.Vector3()).toArray();
+  if (!g.getObjectByName(m.name)) bad.push(m.name + ' 缺少根節點');
+  for (const p of m.parts) if (!g.getObjectByName(p)) bad.push('缺少 ' + p);
+  s.forEach((v, i) => { if (Math.abs(v - m.size[i]) > .003) bad.push(`${m.name} 尺寸 ${i} ${v} != ${m.size[i]}`); });
+  (contract[m.name] || []).forEach((v, i) => { if (Math.abs(s[i] - v) > .03) bad.push(`${m.name} 與約定差 ${(s[i] - v).toFixed(3)} 軸 ${'xyz'[i]}`); });
+  const lo = boxOf(g).min.y; if (!['ceiling_light', 'wall_switch', 'push_pin'].includes(m.name) && Math.abs(lo) > .004) bad.push(`${m.name} 底部 y=${lo.toFixed(4)}`);
+  if (m.name.match(/^(desk|chair|bed|cabinet|bookshelf|tv|computer|keyboard)$/) ? m.triangles > 15000 : m.triangles > 3000) bad.push(m.name + ' 面數超標');
+}));
+const P = (o, n) => G[o].getObjectByName(n), near = (a, b, t, e = .004) => { if (Math.abs(a - b) > e) bad.push(`${t}: ${a.toFixed(4)} != ${b}`); };
+for (const n of [1, 2, 3]) { const d = P('desk', 'desk__drawer_' + n), a = boxOf(d); d.position.z += .3; d.updateMatrixWorld(true); near(boxOf(d).max.z - a.max.z, .3, 'drawer ' + n); }
+for (const [n, s] of [['l', -1], ['r', 1]]) { const d = P('cabinet', 'cabinet__door_' + n); d.rotation.y = s * Math.PI / 2; d.updateMatrixWorld(true); const b = boxOf(d); near(Math.max(Math.abs(b.min.x), Math.abs(b.max.x)), .638, 'door outer ' + n, .004); if (b.max.z < .5) bad.push('門沒有往外開 ' + n); }
+{ const c = P('chair', 'chair__seat'), a = c.getWorldPosition(new THREE.Vector3()); near(a.x, 0, 'seat x'); near(a.z, 0, 'seat z'); const d = P('chair', 'chair__sit').getWorldDirection(new THREE.Vector3()).negate(); near(d.z, 1, 'sit dir'); c.rotation.y = .6; }
+{ const c = P('book_01', 'book_01__cover_front'); c.rotation.y = -1.9; c.updateMatrixWorld(true); if (boxOf(c).max.z < .08) bad.push('書封沒有往外翻'); }
+for (const n of ['tv', 'computer']) { const s = P(n, n + '__screen'), u = s.geometry.attributes.uv, q = s.geometry.attributes.position; s.geometry.computeBoundingBox(); const z = s.geometry.boundingBox.getSize(new THREE.Vector3()); near(z.x / z.y, 16 / 9, n + ' aspect', .01);
+  for (let i = 0; i < u.count; i++) { near(u.getX(i), q.getX(i) > 0 ? 1 : 0, n + ' u'); near(u.getY(i), q.getY(i) > 0 ? 0 : 1, n + ' v'); } }
+let x = -2.6; const put = (n, px, py, pz, ry = 0) => { G[n].position.set(px, py, pz); G[n].rotation.y = ry; scene.add(G[n]); };
+put('desk', -1.5, 0, 0); put('chair', -1.75, 0, .75, Math.PI); put('computer', -1.75, .74, -.12); put('keyboard', -1.75, .74, .12); put('mouse', -1.47, .74, .13); put('desk_lamp', -2.1, .74, -.15, .5); put('mug', -1.05, .74, 0); put('pen_cup', -.95, .74, -.2); put('cabinet', .1, 0, -.1); put('tv', .1, .5, -.1); put('bookshelf', 1.2, 0, -.1); put('bed', 2.5, 0, .6); put('cushion', 2.3, .55, 0, .4); put('plant', -.4, 0, .5); put('waste_bin', -.75, 0, .55); put('slippers', 1.6, 0, 1.2);
+for (let i = 1; i < 13; i++) { const n = 'book_' + String(i).padStart(2, 0); if (G[n]) put(n, .9 + i * .042, i > 6 ? .77 : 1.115, -.02, Math.PI / 2); }
+const cam = new THREE.PerspectiveCamera(38, 1400 / 860, .05, 50); cam.position.set(-.3, 2.3, 5.6); cam.lookAt(.1, .6, 0); r.render(scene, cam);
+window.result = { models: man.models.length, triangles: man.models.reduce((a, m) => a + m.triangles, 0), MB: +(man.models.reduce((a, m) => a + m.bytes, 0) / 1048576).toFixed(2), bad, consoleErrors: errs };
+document.getElementById('o').textContent = JSON.stringify(result, null, 1);
+</script>

@@ -1,0 +1,96 @@
+# 推上 main：建置 → 在 /escape-room-3d/ 子路徑下跑完整瀏覽器測試 → 全過才發布到 GitHub Pages。
+# 開 PR 時只建置和測試，不發布。模型與光照圖已經在 public/ 裡，這裡不需要 Blender。
+name: 測試與發布
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+# 同一個分支一次只跑一輪；main 不中斷進行中的發布，PR 有新 commit 就取消舊的
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: 建置
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+          retention-days: 7
+
+  test:
+    name: 測試（${{ matrix.part }}）
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45 # 沒有顯示卡，3D 畫面用軟體算，很慢
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: 桌機, id: desktop }
+          - { part: 手機, id: phone }
+          - { part: 操作, id: controls }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # 測的就是等一下要發布的那一包，不重新建置
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-pages
+          path: .site
+      - run: mkdir dist && tar -xf .site/artifact.tar -C dist
+      - run: google-chrome --version
+      - run: npm run test:site -- ${{ matrix.part }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-${{ matrix.id }}
+          path: tests/shots
+          if-no-files-found: ignore
+          retention-days: 7
+
+  deploy:
+    name: 發布
+    needs: [build, test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

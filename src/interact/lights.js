@@ -1,0 +1,11 @@
+// 檯燈、牆上開關、窗簾、日夜。
+import * as T from 'three';
+export function create(ctx) {
+  const { world } = ctx, { L } = world, mat = new T.MeshStandardMaterial({ color: '#e6dfd0', roughness: .95, side: T.DoubleSide }), panels = [-1, 1].map(s => { const m = new T.Mesh(new T.PlaneGeometry(1, 1, 120, 12), mat); m.name = 'curtain_' + (s < 0 ? 'l' : 'r'); m.castShadow = m.receiveShadow = true; m.userData.s = s; world.scene.add(m); return m; }); let open = 1, goal = 1;
+  const shape = () => { for (const m of panels) { const w = .3 + (1 - open) * .74, x0 = m.userData.s < 0 ? -1.33 : .73, p = m.geometry.attributes.position, amp = .02 + open * .03; for (let i = 0; i < p.count; i++) { const u = (i % 121) / 120, v = Math.floor(i / 121) / 12, f = Math.sin(u * 38 + Math.sin(v * 3) * .5) * amp * (.55 + v * .6) + Math.sin(u * 17 + 2) * .012 * v; p.setXYZ(i, x0 - m.userData.s * u * w * (1 + .04 * v), 2.325 - v * 2.24, -2.09 + f); } p.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox(); } };
+  shape(); const rocker = world.get('wall_switch__rocker'), tilt = () => { if (rocker) rocker.rotation.x = L.ceiling ? -.12 : .12; };
+  const api = { prompt: o => (o.name.startsWith('curtain') ? (goal ? '拉上窗簾' : '拉開窗簾') : o === world.props.desk_lamp ? (L.lamp ? '關檯燈' : '開檯燈') : L.ceiling ? '關吸頂燈' : '開吸頂燈'),
+    use(o) { if (o.name.startsWith('curtain')) { goal = +!goal; ctx.sound('curtain', o); } else { ctx.sound('switch', o); world.light(o === world.props.desk_lamp ? { lamp: !L.lamp } : { ceiling: !L.ceiling }); tilt(); } ctx.save(); }, night(on) { world.light({ night: on }); ctx.ambience(); ctx.save(); },
+    update(dt) { if (Math.abs(goal - open) < .001) return; open += Math.sign(goal - open) * Math.min(dt * .8, Math.abs(goal - open)); shape(); world.shadows(); if (Math.abs(goal - open) < .001) world.light({ curtain: open }); }, getState: () => ({ night: L.night, ceiling: L.ceiling, lamp: L.lamp, goal }), setState(s) { s ||= { night: false, ceiling: false, lamp: false, goal: 1 }; open = goal = s.goal; shape(); world.light({ night: s.night, ceiling: s.ceiling, lamp: s.lamp, curtain: open }); world.instant(); tilt(); } };
+  [...panels, world.props.desk_lamp, world.props.wall_switch, world.props.ceiling_light].forEach(o => ctx.register(o, api)); return api;
+}
