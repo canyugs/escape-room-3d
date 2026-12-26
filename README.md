@@ -12,14 +12,14 @@ npm run build      # 產生 dist/
 npm run preview    # 看建置結果 http://localhost:4173
 npm test           # 開著上面任一個，再跑整套互動測試（需要安裝 Chrome）
 ```
-`npm test -- 桌機`、`npm test -- 手機` 只跑一邊；後面再加組名就只跑那幾組，例如 `npm test -- 桌機 書本`。組有「抽屜」「走動」「燈光」「電腦」「書本」「畫畫」「小東西」「近看」「細節」「存檔」，各自從全新的房間開始；哪一項在哪一組寫在 `tests/checks.mjs`，新增檢查忘了分組，測試會失敗。`node tests/lock.mjs`（操作）另外檢查滑鼠鎖定、滾輪、快速鍵與聲音輸出，`node tests/livedin.mjs`（小物）檢查手機、水杯、雜誌、紙團的拿與放。網址不同時：`URL=http://localhost:4174/ npm test`。
+`npm test -- 桌機`、`npm test -- 手機` 只跑一邊；後面再加組名就只跑那幾組，例如 `npm test -- 桌機 書本`。組有「抽屜」「走動」「燈光」「電腦」「書本」「畫畫」「小東西」「近看」「細節」「面紙」「存檔」，各自從全新的房間開始；哪一項在哪一組寫在 `tests/checks.mjs`，新增檢查忘了分組，測試會失敗。`node tests/lock.mjs`（操作）另外檢查滑鼠鎖定、滾輪、快速鍵與聲音輸出，`node tests/livedin.mjs`（小物）檢查手機、水杯、雜誌、紙團的拿與放。網址不同時：`URL=http://localhost:4174/ npm test`。
 
 `npm run test:site` 把 `dist/` 放在跟 GitHub Pages 一樣的 `/escape-room-3d/` 子路徑下，跑完整測試（要先 `npm run build`）；也可以只跑一部分：`npm run test:site -- 桌機`、`手機`、`操作`、`小物`，或 `桌機 書本` 這樣一組。沒有顯示卡的機器加上 `SOFT=1` 改用軟體算圖，會慢很多。
 
 ## 發布
 推上 `main` 就會自動發布，流程寫在 `.github/workflows/pages.yml`：
 1. **建置**：`npm ci`、`npm run build`。
-2. **測試**：把建置結果放在 `/escape-room-3d/` 子路徑下，用 Chrome 同時跑 18 個工作：桌機十組各一個，手機「近看」「細節」各一個、其餘兩組一個，加上「操作」「小物」。
+2. **測試**：把建置結果放在 `/escape-room-3d/` 子路徑下，用 Chrome 同時跑 20 個工作：桌機十一組各一個，手機「近看」「細節」「面紙」各一個、其餘兩組一個，加上「操作」「小物」。
 3. **發布**：全部都過，才把同一包檔案放上 GitHub Pages。有一個沒過就不發布，網站維持上一版。
 
 - 開 PR 只會建置和測試，不會發布。要手動重新發布：GitHub 的 Actions 頁 → 「測試與發布」→ Run workflow，分支選 `main`。
@@ -56,7 +56,9 @@ npm test           # 開著上面任一個，再跑整套互動測試（需要�
 | 手機 | 關螢幕、點亮（顯示現在的時間） |
 | 水杯 | 喝一口（四口喝完，全部還原會補滿） |
 | 馬克杯、筆筒、垃圾桶 | 看裡面 |
-| 鬧鐘、鑰匙圈、面紙盒、抱枕 | 試鈴、搖一搖、抽一張、捏一下 |
+| 面紙盒 | 捏住面紙往上拉，或按「抽一張」。一盒 30 張，抽完就空了，「全部還原」才會補滿 |
+| 散落的面紙 | 揉成一團、丟進垃圾桶 |
+| 鬧鐘、鑰匙圈、抱枕 | 試鈴、搖一搖、捏一下 |
 | 其他 | 轉動、放大縮小 |
 
 每樣東西的擺法與動作寫在 `src/interact/items.js`。
@@ -70,7 +72,7 @@ blender/fabric/             重做窗簾、被子、枕頭、抱枕的布料模�
 src/outside.js              窗外街景與天空的顯示
 blender/export.py           輸出房間＋烘光照圖（只讀 .blend）
 src/config/room.json        每件東西擺在哪裡（唯一的清單）
-src/interact/*.js           一種互動一個檔：抽屜門、椅床、燈窗簾、螢幕、書、拿放、近看（inspect.js 與 items.js）、畫紙
+src/interact/*.js           一種互動一個檔：抽屜門、椅床、燈窗簾、螢幕、書、拿放、近看（inspect.js 與 items.js）、面紙（tissues.js；布料模擬在 cloth.js，碰撞表在 surfaces.js）、畫紙
 src/closeup.js              近看用的攝影棚與模糊背景
 src/modules/                電視與電腦、書與畫紙、聲音
 src/world.js  player.js  main.js   場景與光、走動與碰撞、介面與存檔

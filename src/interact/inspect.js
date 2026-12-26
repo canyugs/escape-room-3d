@@ -12,21 +12,23 @@ export function create(ctx) {
   const clampPan = () => cur.pan.clampLength(0, cur.R * Math.max(0, 1 - 1 / cur.zoom) * 1.15);
   const zoom = (k, x = innerWidth / 2, y = innerHeight / 2) => { const c = cur, z = T.MathUtils.clamp(c.zoom * k, MIN, MAX), s = c.d * c.f.t, nx = (x / innerWidth * 2 - 1) * cam.aspect * s, ny = (1 - y / innerHeight * 2 - c.f.y) * s; c.pan.x += nx / z - nx / c.zoom; c.pan.y += ny / z - ny / c.zoom; c.zoom = z; clampPan(); };
   const turn = (dx, dy) => { cur.goal.premultiply(new Q().setFromAxisAngle(Y, dx)).premultiply(new Q().setFromAxisAngle(X, dy)).normalize(); if (cur.inside) { cur.inside = false; ctx.rebar(); } };
-  const pts = new Map(), span = () => { const [a, b] = [...pts.values()]; return [Math.hypot(a[0] - b[0], a[1] - b[1]), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  let pulling = null; const pts = new Map(), span = () => { const [a, b] = [...pts.values()]; return [Math.hypot(a[0] - b[0], a[1] - b[1]), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
   const pointer = (type, e) => {
     if (type === 'wheel') return zoom(Math.exp(-T.MathUtils.clamp(e.deltaY, -240, 240) * .0016), e.clientX, e.clientY);
-    if (type === 'down') return void pts.set(e.pointerId, [e.clientX, e.clientY]); if (type === 'up') return void pts.delete(e.pointerId);
+    const paper = ctx.interact.tissues; if (type === 'down') { if (!pts.size && !pulling && cur.t > .7 && paper.grab(e)) { pulling = { id: e.pointerId }; return; } return void pts.set(e.pointerId, [e.clientX, e.clientY]); }
+    if (pulling?.id === e.pointerId) { if (type === 'up') { pulling = null; paper.release(); } else paper.drag(e); return; } if (type === 'up') return void pts.delete(e.pointerId); // 捏著面紙：拖曳是抽，不是轉
     const p = pts.get(e.pointerId); if (!p) return; const was = pts.size > 1 && span(), dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
     if (!was) { const s = 5.2 / Math.min(innerWidth, innerHeight, 800) / Math.max(1, cur.zoom * .6); return turn(dx * s, dy * s); }
     const now = span(), u = 2 * cur.d * cur.f.t / innerHeight / cur.zoom; zoom(now[0] / Math.max(1, was[0]), now[1], now[2]); cur.pan.x += (now[1] - was[1]) * u; cur.pan.y -= (now[2] - was[2]) * u; clampPan(); };
   // 離開：放回原位、拿著走（書不在書架上時多一個放回書架）。Esc 退回上一步：剛拿起就放回原位，從手上拿來細看就回到手上
   const out = how => () => { cur.exit = how; ctx.leave(); ctx.relock(); }, carry = out('carry'), putBack = out('back'), shelve = out('shelf');
   const exits = () => { const book = books()?.slot(cur.o), home = book && books().atHome(pickup.origin()); return [['拿著走', carry], ...(book && !home ? [['放回書架', shelve]] : []), [home ? '放回書架' : '放回原位', putBack]]; };
-  const done = () => { const { o, exit, yaw, reading } = cur; if (reading) books().close(); items.exit(o); cur = null; pts.clear(); pivot.clear(); closeup.stop(); cam.zoom = 1;
+  const done = () => { const { o, exit, yaw, reading } = cur; if (reading) books().close(); items.exit(o); ctx.interact.tissues.exit(o); cur = null; pulling = null; pts.clear(); pivot.clear(); closeup.stop(); cam.zoom = 1;
     if (exit === 'carry') { const c = world.camera; world.scene.add(o); o.position.copy(c.position).addScaledVector(c.getWorldDirection(new V()), .42); pickup.take(o, yaw); }
+    else if (exit === 'toss') { const c = world.camera; world.scene.add(o); o.position.copy(c.position).addScaledVector(c.getWorldDirection(new V()), .3).y -= .12; pickup.done(); pickup.settleAll(); ctx.interact.tissues.toss(o); }
     else if (exit === 'shelf') { books().shelve(o); pickup.done(); pickup.settleAll(); ctx.sound('putdown_wood', o); world.shadows(); } else pickup.back(); };
   const shut = () => { books().close(); cur.reading = false; ctx.swap(main); fit(); };
-  const tools = { get inside() { return cur?.inside; }, look(p, z) { cur.inside = !!p; cur.goal = p ? aim(p) : cur.front.clone(); cur.zoom = p ? z : 1; cur.pan.set(0, 0); }, refresh() { closeup.stale = true; },
+  const tools = { get inside() { return cur?.inside; }, look(p, z) { cur.inside = !!p; cur.goal = p ? aim(p) : cur.front.clone(); cur.zoom = p ? z : 1; cur.pan.set(0, 0); }, refresh() { closeup.stale = true; }, leave: how => out(how)(),
     // 樣子變了（紙團攤開）：照新的大小與擺法重新取景；null 就是回到原本的
     frame(n) { const c = cur, F = c.first ||= { R: c.R, pts: c.pts, front: c.front }; if (n) { const [x, y, z] = n.size.map(q => q / 2); Object.assign(c, { R: Math.hypot(x, y, z), front: aim(n.pose), pts: [-1, 1].flatMap(i => [-1, 1].flatMap(j => [-1, 1].map(k => new V(x * i, y * j, z * k)))) }); } else Object.assign(c, F); c.goal = c.front.clone(); c.zoom = 1; c.pan.set(0, 0); },
     read() { const m = books().read(cur.o, shut); cur.reading = true; ctx.swap({ ...m, done: null, bar: [...m.bar, ...exits().slice(1)], esc: shut, exit: done }); m.resize(); } };
@@ -38,7 +40,7 @@ export function create(ctx) {
   return { frame, items, content: o => items.content(o), get state() { return cur && { name: cur.o.userData.prop, zoom: cur.zoom, R: cur.R, inside: !!cur.inside, reading: !!cur.reading, moving: cur.t < 1, turn: cur.goal.toArray(), limits: [MIN, MAX] }; },
     open(o, hand) {
       world.scene.attach(o); const r = world.camera; r.updateMatrixWorld(); const m = measure(o), yaw = o.rotation.y, p0 = o.localToWorld(m.c.clone()).applyMatrix4(r.matrixWorld.clone().invert()), q0 = r.quaternion.clone().invert().multiply(o.quaternion), front = aim(items.pose(o));
-      cur = { o, hand, yaw, ...m, p0, q0, front, goal: front.clone(), zoom: 1, seen: 1, pan: new T.Vector2(), t: 0, f: frame() }; pivot.position.copy(p0); pivot.quaternion.copy(q0); pivot.add(o); o.position.copy(m.c).negate(); o.quaternion.identity(); closeup.start(); items.enter(o); ctx.mode(main); fit(); },
+      cur = { o, hand, yaw, ...m, p0, q0, front, goal: front.clone(), zoom: 1, seen: 1, pan: new T.Vector2(), t: 0, f: frame() }; pivot.position.copy(p0); pivot.quaternion.copy(q0); pivot.add(o); o.position.copy(m.c).negate(); o.quaternion.identity(); closeup.start(); items.enter(o); ctx.interact.tissues.enter(o, hand); ctx.mode(main); fit(); },
     update(dt) {
       items.update(dt, cur?.o); if (!cur || cur.reading) return; const c = cur, s = 1 - Math.exp(-dt * 26); c.t = Math.min(1, c.t + dt / .42); const k = ease(c.t); c.seen += (c.zoom - c.seen) * s; cam.fov = world.camera.fov + (FOV - world.camera.fov) * k; cam.zoom = 1 + (c.seen - 1) * k; cam.updateProjectionMatrix();
       const g = new V(c.pan.x, c.pan.y + c.f.y * c.f.t * c.d / c.seen, -c.d); if (c.t < 1) { pivot.position.lerpVectors(c.p0, g, k); pivot.quaternion.slerpQuaternions(c.q0, c.goal, k); } else { pivot.position.lerp(g, s); pivot.quaternion.slerp(c.goal, s); } },

@@ -1,0 +1,48 @@
+// 房間的實心範圍：每 1.25 公分見方一欄，記下每一段實心的底與頂。布料每一格要查上千個點，逐一射線太慢，查表就夠快。
+import { Vector3 } from 'three';
+const S = .0125, NX = 304, NZ = 368, X0 = -1.9, Z0 = -2.3, CELLS = NX * NZ, THIN = .05, SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export const cellOf = (x, z) => { const i = (x - X0) / S | 0, k = (z - Z0) / S | 0; return i < 0 || k < 0 || i >= NX || k >= NZ ? -1 : k * NX + i; };
+export function createSurfaces(scene) {
+  const known = new Map(), head = new Int32Array(CELLS).fill(-1), start = new Int32Array(CELLS + 1), peak = new Float32Array(CELLS + 1).fill(-9); let lo = new Float32Array(0), hi = lo, keep = null;
+  // 一個網格：每欄由上往下數，進去、出來配成一段；沒有底面的（地板、薄片）給一點厚度
+  function raster(q) {
+    const p = q.geometry.attributes.position, ix = q.geometry.index, n = ix ? ix.count : p.count, w = new Float32Array(p.count * 3), v = new Vector3(), cell = [], y = [], up = [], next = [], used = [], out = [], sheet = q.userData.tissue;
+    for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(q.matrixWorld).toArray(w, i * 3);
+    for (let t = 0; t < n; t += 3) {
+      const a = (ix ? ix.getX(t) : t) * 3, b = (ix ? ix.getX(t + 1) : t + 1) * 3, c = (ix ? ix.getX(t + 2) : t + 2) * 3, ax = w[a], az = w[a + 2], bx = w[b], bz = w[b + 2], cx = w[c], cz = w[c + 2], D = (bz - az) * (cx - ax) - (bx - ax) * (cz - az); if (Math.abs(D) < 1e-9) continue;
+      const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - X0) / S - .5)), i1 = Math.min(NX - 1, Math.floor((Math.max(ax, bx, cx) - X0) / S - .5)), k0 = Math.max(0, Math.ceil((Math.min(az, bz, cz) - Z0) / S - .5)), k1 = Math.min(NZ - 1, Math.floor((Math.max(az, bz, cz) - Z0) / S - .5));
+      for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+        const x = X0 + (i + .5) * S - ax, z = Z0 + (k + .5) * S - az, u = (z * (cx - ax) - x * (cz - az)) / D, s = ((bz - az) * x - (bx - ax) * z) / D; if (u < 0 || s < 0 || u + s > 1) continue;
+        const h = w[a + 1] + u * (w[b + 1] - w[a + 1]) + s * (w[c + 1] - w[a + 1]), f = sheet || D > 0, e = k * NX + i; let at = head[e], prev = -1; if (at < 0) used.push(e);
+        while (at >= 0 && y[at] > h) { prev = at; at = next[at]; } if ((at >= 0 && up[at] === f && y[at] > h - 4e-4) || (prev >= 0 && up[prev] === f && y[prev] < h + 4e-4)) continue;
+        cell.push(e); y.push(h); up.push(f); next.push(at); if (prev < 0) head[e] = y.length - 1; else next[prev] = y.length - 1;
+      }
+    }
+    for (const e of used) { let d = 0, T = 0; for (let at = head[e]; at >= 0; at = next[at]) if (sheet) out.push(e, y[at] - .004, y[at]); else if (up[at]) { if (!d++) T = y[at]; } else if (d && !--d) out.push(e, y[at], T); if (d) out.push(e, T - THIN, T); head[e] = -1; }
+    return out;
+  }
+  const far = o => { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius > 20; }; // 天空不算
+  const same = (a, b) => { for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-5) return false; return true; };
+  const api = {
+    // 只重算有移動的東西；keep 是正在近看、暫時不在房間裡，但位置還留著的那一樣
+    refresh(skip) {
+      let changed = false; const seen = new Set(), walk = o => { if (!o.visible || o === skip || o.isLight || o.isCamera) return; if (o.isMesh && !o.userData.ghost && !far(o)) { seen.add(o); const k = known.get(o); if (!k || k.g !== o.geometry || !same(k.m, o.matrixWorld.elements)) { known.set(o, { g: o.geometry, m: o.matrixWorld.elements.slice(), s: raster(o) }); changed = true; } } for (const c of o.children) walk(c); };
+      scene.updateMatrixWorld(); walk(scene); for (const o of known.keys()) if (!seen.has(o) && !keep?.has(o)) { known.delete(o); changed = true; } if (!changed) return false;
+      start.fill(0); let n = 0; for (const { s } of known.values()) { n += s.length / 3; for (let i = 0; i < s.length; i += 3) start[s[i] + 1]++; } for (let i = 0; i < CELLS; i++) start[i + 1] += start[i];
+      const at = start.slice(); peak.fill(-9); lo = new Float32Array(n); hi = new Float32Array(n); for (const { s } of known.values()) for (let i = 0; i < s.length; i += 3) { const j = at[s[i]]++; lo[j] = s[i + 1]; hi[j] = s[i + 2]; if (hi[j] > peak[s[i]]) peak[s[i]] = hi[j]; } return true;
+    },
+    keep(o) { keep = o && new Set(); o?.traverse(q => keep.add(q)); },
+    // 這一欄最高的地方：比它還高就不用查了
+    peak: c => peak[c],
+    // 從 from 掉到 y，中間最高的檯面；沒有就是 -9
+    top(c, from, y) { let t = -9; for (let j = start[c], e = start[c + 1]; j < e; j++) if (hi[j] > y && hi[j] <= from + .004 && hi[j] > t) t = hi[j]; return t; },
+    inside(c, y) { for (let j = start[c], e = start[c + 1]; j < e; j++) if (y < hi[j] - .001 && y > lo[j] + .001) return true; return false; },
+    // 這一欄從 y 往上，第一個不在實心裡的高度（枕頭疊在床上這種，會一路爬到最外面）
+    above(c, y) { for (let j = start[c], e = start[c + 1]; j < e; j++) if (y < hi[j] - .001 && y > lo[j] + .001) { y = hi[j]; j = start[c] - 1; } return y; },
+    // 陷在實心裡時最近的出口：往上，或往旁邊幾欄。寫進 out（x、y、z 要移動多少），回傳距離；太遠就是 0
+    exit(x, y, z, out, max = .1) {
+      const c = cellOf(x, z); if (c < 0) return 0; const up = api.above(c, y) - y; let found = 0; if (up < max) { out[0] = out[2] = 0; out[1] = found = up; }
+      for (let r = 1; r * S < (found || max); r++) for (const [i, k] of SIDES) { const o = cellOf(x + i * r * S, z + k * r * S); if (o >= 0 && !api.inside(o, y)) { out[0] = i * r * S; out[1] = 0; out[2] = k * r * S; return r * S; } } return found;
+    },
+  }; return api;
+}

@@ -1,11 +1,18 @@
 // 每樣小東西近看時的擺法、能做的事，以及湊近看才需要的細節（封面、螢幕、紙的皺褶）。沒有寫在這裡的東西就只有轉動與縮放。
 import * as T from 'three';
 const V = T.Vector3, FLAT = [1.22, 0, 0], SANS = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif', INSIDE = [1.32, 0, 0];
-const POSE = { remote: FLAT, phone: [1.3, 0, 0], magazine: [1.36, 0, 0], notebook: [1.3, 0, 0], scissors: [1.3, 0, 0], key_ring: [1.3, 0, 0], pencil: [.9, 0, .5], tape_roll: [.8, 0, 0], slippers: [.75, -.35, 0], cushion: [.95, 0, 0], photo_frame: [.06, -.2, 0], alarm_clock: [.12, -.2, 0], headphones: [.25, -.5, 0], book: [.1, -1.15, 0] };
+const POSE = { remote: FLAT, phone: [1.3, 0, 0], magazine: [1.36, 0, 0], notebook: [1.3, 0, 0], scissors: [1.3, 0, 0], key_ring: [1.3, 0, 0], pencil: [.9, 0, .5], tape_roll: [.8, 0, 0], slippers: [.75, -.35, 0], cushion: [.95, 0, 0], photo_frame: [.06, -.2, 0], alarm_clock: [.12, -.2, 0], headphones: [.25, -.5, 0], book: [.1, -1.15, 0], tissue: [1, -.3, 0] };
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }, texture = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 const rnd = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 // 揉過的紙：好幾組方向不同的摺痕疊在一起，每一組都是一折一折的平面，所以摺線是銳利的（0 到 1）
 const creases = (n, seed, dim, f0, f1) => { const r = rnd(seed), d = Array.from({ length: n }, (_, i) => { const v = [r() * 2 - 1, r() * 2 - 1, dim === 3 ? r() * 2 - 1 : 0], l = Math.hypot(...v) || 1, f = f0 + (f1 - f0) * i / (n - 1); return [...v.map(x => x / l * f), r(), 1 / (1 + i * .35)]; }), sum = d.reduce((t, q) => t + q[4], 0); return (x, y, z = 0) => d.reduce((t, q) => { const k = x * q[0] + y * q[1] + z * q[2] + q[3]; return t + Math.abs(k - Math.round(k)) * 2 * q[4]; }, 0) / sum; };
+// 揉成一團的紙：先亂推二十面體的頂點做出大摺面，再把每個面切 cuts 次、每次只推一點點，就是有大有小的皺褶。底部在 y = 0
+export function crumpled(R, seed, cuts) {
+  const r = rnd(seed), memo = new Map(), at = (v, amp) => { const k = v.toArray().map(x => Math.round(x * 1e4)).join(); let m = memo.get(k); if (!m) memo.set(k, m = v.clone().add(new V(r() - .5, r() - .5, r() - .5).multiplyScalar(amp))); return m; };
+  const g = new T.IcosahedronGeometry(1, 3), p = g.attributes.position, out = []; const cut = (a, b, c, n) => { if (!n) return void out.push(...a, ...b, ...c); const amp = n > 1 ? .085 : .03, mid = (x, y) => at(x.clone().add(y).multiplyScalar(.5), amp), ab = mid(a, b), bc = mid(b, c), ca = mid(c, a); cut(a, ab, ca, n - 1); cut(ab, b, bc, n - 1); cut(ca, bc, c, n - 1); cut(ab, bc, ca, n - 1); };
+  const corner = i => { const v = new V().fromBufferAttribute(p, i).normalize(), k = 'c' + v.toArray().map(x => Math.round(x * 1e4)).join(); let m = memo.get(k); if (!m) memo.set(k, m = v.add(new V(r() - .5, r() - .5, r() - .5).multiplyScalar(.2)).multiplyScalar(.78 + r() * .24)); return m; }; for (let i = 0; i < p.count; i += 3) cut(corner(i), corner(i + 1), corner(i + 2), cuts);
+  g.deleteAttribute('uv'); g.setAttribute('position', new T.Float32BufferAttribute(out.map(x => x * R), 3)); g.computeVertexNormals(); g.computeBoundingBox(); g.translate(0, -g.boundingBox.min.y, 0); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+}
 export function createItems(ctx) {
   const { world, modules } = ctx, P = world.props, A = modules.activities, kind = o => o.userData.prop.replace(/_\d+$/, ''), find = (o, name) => { let m = null; o?.traverse(q => { if (q.isMesh && q.material.name === name) m = q; }); return m; };
   const cover = (o, w, h, y, tex, extra) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: tex, ...extra })); m.position.y = y; m.receiveShadow = true; o.add(m); return m; };
@@ -35,11 +42,7 @@ export function createItems(ctx) {
   const paint = () => { if (!screen) return; const g = screen.getContext('2d'), w = 536, h = 1168, now = new Date(), t = [now.getHours(), now.getMinutes()].map(n => String(n).padStart(2, '0')).join(':'); if (phone.at === t + phone.on) return; phone.at = t + phone.on; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); if (phone.on) { const b = g.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#2b3f52'); b.addColorStop(.55, '#7a6a6c'); b.addColorStop(1, '#2a2230'); g.fillStyle = b; g.fillRect(0, 0, w, h); g.fillStyle = '#1d2733'; g.beginPath(); g.moveTo(0, 860); g.lineTo(150, 740); g.lineTo(270, 830); g.lineTo(400, 700); g.lineTo(w, 820); g.lineTo(w, h); g.lineTo(0, h); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `300 150px ${SANS}`; g.fillText(t, w / 2, 330); g.font = `500 36px ${SANS}`; g.fillText(now.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }), w / 2, 180); g.globalAlpha = .7; g.fillRect(w / 2 - 80, h - 34, 160, 8); g.globalAlpha = 1; } screenTex.needsUpdate = true; }; paint();
 
   // 紙團：重做成有折痕的樣子；攤開是一張寫壞的紙
-  let sheet = null, ball = null, fold = 0, foldTo = 0; const crumple = o => { ball = null; o.traverse(q => { if (q.isMesh) ball ||= q; }); if (!ball) return; const R = .035, r = rnd(17), memo = new Map(), at = (v, amp) => { const k = v.toArray().map(x => Math.round(x * 1e4)).join(); let m = memo.get(k); if (!m) memo.set(k, m = v.clone().add(new V(r() - .5, r() - .5, r() - .5).multiplyScalar(amp))); return m; };
-    // 先亂推二十面體的頂點做出大摺面，再把每個面切兩次、每次只推一點點，就是有大有小的皺褶
-    const g = new T.IcosahedronGeometry(1, 3), p = g.attributes.position, out = []; const cut = (a, b, c, n) => { if (!n) return void out.push(...a, ...b, ...c); const amp = n > 1 ? .085 : .03, mid = (x, y) => at(x.clone().add(y).multiplyScalar(.5), amp), ab = mid(a, b), bc = mid(b, c), ca = mid(c, a); cut(a, ab, ca, n - 1); cut(ab, b, bc, n - 1); cut(ca, bc, c, n - 1); cut(ab, bc, ca, n - 1); };
-    const corner = i => { const v = new V().fromBufferAttribute(p, i).normalize(), k = 'c' + v.toArray().map(x => Math.round(x * 1e4)).join(); let m = memo.get(k); if (!m) memo.set(k, m = v.add(new V(r() - .5, r() - .5, r() - .5).multiplyScalar(.2)).multiplyScalar(.78 + r() * .24)); return m; }; for (let i = 0; i < p.count; i += 3) cut(corner(i), corner(i + 1), corner(i + 2), 2);
-    g.deleteAttribute('uv'); g.setAttribute('position', new T.Float32BufferAttribute(out.map(x => x * R), 3)); g.computeVertexNormals(); g.computeBoundingBox(); g.translate(0, -g.boundingBox.min.y, 0); g.computeBoundingSphere(); ball.geometry = g; ball.position.set(0, 0, 0); ball.quaternion.identity(); ball.scale.setScalar(1); ball.material = new T.MeshStandardMaterial({ color: '#e2ddd0', roughness: .92, flatShading: true }); };
+  let sheet = null, ball = null, fold = 0, foldTo = 0; const crumple = o => { ball = null; o.traverse(q => { if (q.isMesh) ball ||= q; }); if (!ball) return; ball.geometry = crumpled(.035, 17, 2); ball.position.set(0, 0, 0); ball.quaternion.identity(); ball.scale.setScalar(1); ball.material = new T.MeshStandardMaterial({ color: '#e2ddd0', roughness: .92, flatShading: true }); };
   if (P.paper_ball) crumple(P.paper_ball);
   const makeSheet = () => { const W = .148, H = .21, nx = 60, ny = 84, g = new T.PlaneGeometry(W, H, nx, ny).rotateX(-Math.PI / 2), p = g.attributes.position, a = p.array.slice(), b = a.slice(), c1 = creases(5, 7, 2, .5, 1.3), c2 = creases(5, 13, 2, 1.8, 3); ball.geometry.computeBoundingSphere(); const mid = ball.geometry.boundingSphere.center;
     for (let i = 0; i < p.count; i++) { const u = a[i * 3] / W * 2, v = a[i * 3 + 2] / H * 2; a[i * 3 + 1] = .02 * c1(u, v) + .008 * c2(u, v) + mid.y - .013; const th = u * 3.4, ph = (v * .5 + .5) * Math.PI, r = .024 + .007 * Math.sin(u * 9 + v * 5) * Math.cos(v * 11); b[i * 3] = Math.sin(ph) * Math.cos(th) * r; b[i * 3 + 1] = Math.cos(ph) * r + mid.y; b[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * r; }
@@ -50,8 +53,7 @@ export function createItems(ctx) {
   // 水杯：每喝一口水面低一點
   const FULL = 4, water = find(P.water_cup, 'lived_plastic'), wy = water && (water.geometry = water.geometry.clone()).attributes.position.array.slice(); let level = FULL, seen = FULL;
   const pour = l => { seen = l; if (!water) return; const p = water.geometry.attributes.position; let lo = 9, hi = -9; for (let i = 1; i < wy.length; i += 3) { lo = Math.min(lo, wy[i]); hi = Math.max(hi, wy[i]); } const k = Math.max(.02, l / FULL); for (let i = 1; i < wy.length; i += 3) p.array[i] = lo + (wy[i] - lo) * k; p.needsUpdate = true; water.visible = l > .02; };
-  // 面紙：抽走一張，下一張跟著冒出來
-  const tissue = find(P.tissue_box, 'tissue'); let pull = 1, ring = 0, squash = 0, tilt = 0; const ty = tissue?.position.y || 0;
+  let ring = 0, squash = 0, tilt = 0;
   const look = (t, z = 1.5) => ({ label: t.inside ? '看外面' : '看裡面', fn: () => t.look(t.inside ? null : INSIDE, z) }), tv = () => ctx.interact.screens, say = m => ctx.ui.toast(m);
   const ACT = {
     book: t => [{ label: '翻開來看', fn: t.read }], magazine: t => (EXTRA.magazine.data ? [{ label: '翻開來看', fn: t.read }] : []), notebook: t => (EXTRA.notebook.data ? [{ label: '翻開來看', fn: t.read }] : []),
@@ -61,21 +63,20 @@ export function createItems(ctx) {
     mug: t => [look(t)], pen_cup: t => [look(t)], waste_bin: t => [look(t, 1.25)],
     water_cup: () => (level ? [{ label: '喝一口', fn: () => { level--; tilt = 1; ctx.sound('sip', P.water_cup); if (!level) say('喝完了。'); ctx.save(); } }] : []),
     alarm_clock: () => [{ label: '試鈴', fn: () => { ring = 1.25; ctx.sound('alarm', P.alarm_clock); } }], key_ring: () => [{ label: '搖一搖', fn: () => { ring = .5; ctx.sound('keys', P.key_ring); } }],
-    tissue_box: () => [{ label: '抽一張', fn: () => { pull = 0; ctx.sound('paper', P.tissue_box, .6); } }], cushion: () => [{ label: '捏一下', fn: () => { squash = 1; ctx.sound('putdown_soft', P.cushion); } }],
+    tissue_box: () => ctx.interact.tissues.actions(), tissue: (t, o) => ctx.interact.tissues.sheetActions(o, t), cushion: () => [{ label: '捏一下', fn: () => { squash = 1; ctx.sound('putdown_soft', P.cushion); } }],
   };
   // 放大時貼圖斜看也要清楚
   const best = world.renderer.capabilities.getMaxAnisotropy(), sharpen = o => o.traverse(q => { if (q.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap']) { const t = q.material[k]; if (t && t.anisotropy < best) { t.anisotropy = best; t.needsUpdate = true; } } });
   const still = o => { o.children.forEach(c => { if (c.userData.rest) { c.position.copy(c.userData.rest.p); c.rotation.copy(c.userData.rest.r); c.scale.copy(c.userData.rest.s); } }); }, rest = o => o.children.forEach(c => { c.userData.rest ||= { p: c.position.clone(), r: c.rotation.clone(), s: c.scale.clone() }; });
   return {
-    pose: o => POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t) || [], content: o => EXTRA[kind(o)],
-    enter(o) { sharpen(o); rest(o); paint(); }, exit(o) { ring = squash = tilt = 0; pull = 1; still(o); if (tissue) { tissue.position.y = ty; tissue.scale.setScalar(1); } foldTo = 0; setFold(0); pour(level); phone.on = true; paint(); },
+    pose: o => POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t, o) || [], content: o => EXTRA[kind(o)],
+    enter(o) { sharpen(o); rest(o); paint(); }, exit(o) { ring = squash = tilt = 0; still(o); foldTo = 0; setFold(0); pour(level); phone.on = true; paint(); },
     update(dt, o) {
       if (!o) return; const n = kind(o); if (n === 'phone') paint(); if (n === 'remote' && tv()?.list.tv?.unit.isOn() && (tv.t = (tv.t || 0) + dt) > .5) { tv.t = 0; world.closeup.stale = true; }
       if (n === 'paper_ball' && fold !== foldTo) setFold(T.MathUtils.clamp(fold + Math.sign(foldTo - fold) * dt / .7, 0, 1));
       if (n === 'water_cup') { if (Math.abs(seen - level) > .001) pour(seen + (level - seen) * Math.min(1, dt * 5)); if (tilt > 0) { tilt = Math.max(0, tilt - dt / .9); o.children.forEach(c => c.rotation.x = c.userData.rest.r.x + Math.sin(tilt * Math.PI) * .35); } }
       if (ring > 0) { ring = Math.max(0, ring - dt); o.children.forEach(c => c.rotation.z = c.userData.rest.r.z + Math.sin(ring * (n === 'key_ring' ? 34 : 90)) * (n === 'key_ring' ? .12 : .025) * Math.min(1, ring * 5)); }
       if (squash > 0) { squash = Math.max(0, squash - dt / .8); const s = Math.sin(squash * Math.PI) * .28; o.children.forEach(c => c.scale.set(1 + s * .12, 1 - s, 1 + s * .12)); }
-      if (pull < 1 && tissue) { pull = Math.min(1, pull + dt / .9); const a = pull < .5; tissue.position.y = ty + (a ? pull * .34 : -.05 * (1 - (pull - .5) * 2)); tissue.scale.setScalar(a ? Math.max(.001, 1 - (pull * 2) ** 4) : .5 + (pull - .5)); }
     },
     getState: () => ({ water: level }), setState(s) { level = Number.isInteger(s?.water) ? T.MathUtils.clamp(s.water, 0, FULL) : FULL; pour(level); },
   };
