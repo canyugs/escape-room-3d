@@ -69,7 +69,8 @@ jobs:
           - { part: 手機 近看, id: phone-closeup }
           - { part: 手機 細節, id: phone-details }
           - { part: 手機 面紙, id: phone-tissues }
-          - { part: 手機 丟撞 收拾, id: phone-throwing }
+          - { part: 手機 丟撞, id: phone-throwing }
+          - { part: 手機 收拾, id: phone-tidying }
           - { part: 操作, id: controls }
           - { part: 小物, id: small-items }
     steps:
