@@ -52,28 +52,28 @@ export function createItems(ctx) {
   const pour = l => { seen = l; if (!water) return; const p = water.geometry.attributes.position; let lo = 9, hi = -9; for (let i = 1; i < wy.length; i += 3) { lo = Math.min(lo, wy[i]); hi = Math.max(hi, wy[i]); } const k = Math.max(.02, l / FULL); for (let i = 1; i < wy.length; i += 3) p.array[i] = lo + (wy[i] - lo) * k; p.needsUpdate = true; water.visible = l > .02; };
   // 面紙：抽走一張，下一張跟著冒出來
   const tissue = find(P.tissue_box, 'tissue'); let pull = 1, ring = 0, squash = 0, tilt = 0; const ty = tissue?.position.y || 0;
-  const look = (t, z = 1.5) => ({ label: t.inside ? '看外面' : '看裡面', fn: () => t.look(t.inside ? null : INSIDE, z) }), tv = () => ctx.interact.screens, say = m => ctx.ui.toast(m);
+  const look = (t, z = 1.5) => ({ label: t.inside ? '看外面' : '看裡面', fn: () => t.look(t.inside ? null : INSIDE, z) }), tv = () => ctx.interact.screens, say = m => ctx.ui.toast(m), gag = n => ctx.interact.gags[n];
   const ACT = {
     book: t => [{ label: '翻開來看', fn: t.read }], magazine: t => (EXTRA.magazine.data ? [{ label: '翻開來看', fn: t.read }] : []), notebook: t => (EXTRA.notebook.data ? [{ label: '翻開來看', fn: t.read }] : []),
-    remote: t => { const S = tv(); if (!S?.list.tv) return []; const off = () => say('電視沒有開，先按電源。'), press = f => () => { ctx.sound('key_click', P.remote, .6); f(); t.refresh(); }, tune = d => press(() => { const n = S.tune(d); n ? say(`電視：第 ${n} 台`) : off(); }), loud = d => press(() => { const n = S.loud(d); n === false ? off() : say(`電視音量 ${n}`); }); return [{ label: '電源', fn: press(() => { S.power(); say(S.list.tv.unit.isOn() ? '電視打開了' : '電視關掉了'); }) }, { label: '上一台', fn: tune(-1) }, { label: '下一台', fn: tune(1) }, { label: '小聲', fn: loud(-.1) }, { label: '大聲', fn: loud(.1) }]; },
+    remote: t => { const S = tv(); if (!S?.list.tv) return []; const off = () => say('電視沒有開，先按電源。'), press = f => () => { ctx.sound('key_click', P.remote, .6); const idle = f(); t.refresh(); if (idle) gag('remote').press(); }, tune = d => press(() => { const n = S.tune(d); n ? say(`電視：第 ${n} 台`) : off(); return !n; }), loud = d => press(() => { const n = S.loud(d); n === false ? off() : say(`電視音量 ${n}`); return n === false; }); if (gag('remote').on) return [{ label: '對房間按', fn: gag('remote').zap }, { label: '拍一拍', fn: gag('remote').pat }]; return [{ label: '電源', fn: press(() => { S.power(); say(S.list.tv.unit.isOn() ? '電視打開了' : '電視關掉了'); return true; }) }, { label: '上一台', fn: tune(-1) }, { label: '下一台', fn: tune(1) }, { label: '小聲', fn: loud(-.1) }, { label: '大聲', fn: loud(.1) }]; },
     phone: () => [{ label: phone.on ? '關螢幕' : '點亮螢幕', fn: () => { phone.on = !phone.on; paint(); ctx.sound('mouse_click', P.phone, .5); } }],
     paper_ball: t => [{ label: foldTo ? '揉回去' : '攤開', fn: () => { if (!sheet) makeSheet(); foldTo = +!foldTo; t.frame(foldTo ? { pose: [1.3, 0, 0], size: [.148, .02, .21] } : null); ctx.sound('paper', P.paper_ball); } }],
     mug: t => [look(t)], pen_cup: t => [look(t)], waste_bin: t => [look(t, 1.25)],
     water_cup: () => (level ? [{ label: '喝一口', fn: () => { level--; tilt = 1; ctx.sound('sip', P.water_cup); if (!level) say('喝完了。'); ctx.save(); } }] : []),
-    alarm_clock: () => [{ label: '試鈴', fn: () => { ring = 1.25; ctx.sound('alarm', P.alarm_clock); } }], key_ring: () => [{ label: '搖一搖', fn: () => { ring = .5; ctx.sound('keys', P.key_ring); } }],
-    tissue_box: () => [{ label: '抽一張', fn: () => { pull = 0; ctx.sound('paper', P.tissue_box, .6); } }], cushion: () => [{ label: '捏一下', fn: () => { squash = 1; ctx.sound('putdown_soft', P.cushion); } }],
+    alarm_clock: () => (gag('clock').state === 'mad' ? [] : [{ label: '試鈴', fn: () => { ring = gag('clock').ring() ? 1.8 : 1.25; ctx.sound('alarm', P.alarm_clock); } }]), key_ring: () => [{ label: '搖一搖', fn: () => { ring = .5; ctx.sound('keys', P.key_ring); } }],
+    tissue_box: () => [{ label: '抽一張', fn: () => { pull = 0; ctx.sound('paper', P.tissue_box, .6); } }], cushion: () => [{ label: '捏一下', fn: () => { squash = 1; ctx.sound('putdown_soft', P.cushion); gag('cushion').squeeze(); } }],
   };
   // 放大時貼圖斜看也要清楚
   const best = world.renderer.capabilities.getMaxAnisotropy(), sharpen = o => o.traverse(q => { if (q.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap']) { const t = q.material[k]; if (t && t.anisotropy < best) { t.anisotropy = best; t.needsUpdate = true; } } });
   const still = o => { o.children.forEach(c => { if (c.userData.rest) { c.position.copy(c.userData.rest.p); c.rotation.copy(c.userData.rest.r); c.scale.copy(c.userData.rest.s); } }); }, rest = o => o.children.forEach(c => { c.userData.rest ||= { p: c.position.clone(), r: c.rotation.clone(), s: c.scale.clone() }; });
   return {
     pose: o => POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t) || [], content: o => EXTRA[kind(o)],
-    enter(o) { sharpen(o); rest(o); paint(); }, exit(o) { ring = squash = tilt = 0; pull = 1; still(o); if (tissue) { tissue.position.y = ty; tissue.scale.setScalar(1); } foldTo = 0; setFold(0); pour(level); phone.on = true; paint(); },
+    enter(o) { sharpen(o); rest(o); paint(); }, exit(o) { ctx.interact.gags.exit(o); ring = squash = tilt = 0; pull = 1; still(o); if (tissue) { tissue.position.y = ty; tissue.scale.setScalar(1); } foldTo = 0; setFold(0); pour(level); phone.on = true; paint(); },
     update(dt, o) {
       if (!o) return; const n = kind(o); if (n === 'phone') paint(); if (n === 'remote' && tv()?.list.tv?.unit.isOn() && (tv.t = (tv.t || 0) + dt) > .5) { tv.t = 0; world.closeup.stale = true; }
       if (n === 'paper_ball' && fold !== foldTo) setFold(T.MathUtils.clamp(fold + Math.sign(foldTo - fold) * dt / .7, 0, 1));
       if (n === 'water_cup') { if (Math.abs(seen - level) > .001) pour(seen + (level - seen) * Math.min(1, dt * 5)); if (tilt > 0) { tilt = Math.max(0, tilt - dt / .9); o.children.forEach(c => c.rotation.x = c.userData.rest.r.x + Math.sin(tilt * Math.PI) * .35); } }
-      if (ring > 0) { ring = Math.max(0, ring - dt); o.children.forEach(c => c.rotation.z = c.userData.rest.r.z + Math.sin(ring * (n === 'key_ring' ? 34 : 90)) * (n === 'key_ring' ? .12 : .025) * Math.min(1, ring * 5)); }
+      if (ring > 0) { ring = Math.max(0, ring - dt); o.children.forEach(c => c.rotation.z = c.userData.rest.r.z + Math.sin(ring * (n === 'key_ring' ? 34 : 90)) * (n === 'key_ring' ? .12 : gag('clock').state === 'mad' ? .09 : .025) * Math.min(1, ring * 5)); }
       if (squash > 0) { squash = Math.max(0, squash - dt / .8); const s = Math.sin(squash * Math.PI) * .28; o.children.forEach(c => c.scale.set(1 + s * .12, 1 - s, 1 + s * .12)); }
       if (pull < 1 && tissue) { pull = Math.min(1, pull + dt / .9); const a = pull < .5; tissue.position.y = ty + (a ? pull * .34 : -.05 * (1 - (pull - .5) * 2)); tissue.scale.setScalar(a ? Math.max(.001, 1 - (pull * 2) ** 4) : .5 + (pull - .5)); }
     },

@@ -63,7 +63,7 @@ export function createAudio() {}             // { unlock(), play(name, {volume, 
 ```
 
 - States are plain JSON, under 300 KB each.
-- Sound names: `drawer_open`, `drawer_close`, `door_open`, `door_close`, `switch`, `chair_sit`, `chair_roll`, `bed_sit`, `footstep`, `page_turn`, `book_open`, `book_close`, `pickup`, `putdown_wood`, `putdown_soft`, `curtain`, `pencil`, `paper`, `pin`, `block`, `key_click`, `mouse_click`, `tv_on`, `tv_off`, `alarm`, `keys`, `sip`; loops `room_day`, `room_night`, `computer_fan`, `tv_channel_1..n`.
+- Sound names: `drawer_open`, `drawer_close`, `door_open`, `door_close`, `switch`, `chair_sit`, `chair_roll`, `bed_sit`, `footstep`, `page_turn`, `book_open`, `book_close`, `pickup`, `putdown_wood`, `putdown_soft`, `curtain`, `pencil`, `paper`, `pin`, `block`, `key_click`, `mouse_click`, `tv_on`, `tv_off`, `alarm`, `keys`, `sip`, `eyelid`, `squeak`, `raspberry`, `flipflop`; loops `room_day`, `room_night`, `computer_fan`, `tv_channel_1..n`.
 
 ## Notes for wiring
 - Screens: Chinese and phone text input go through a native textarea (`acceptsText()`, `key({type:'composition'|'text', text})`), and movement keys pause while typing. See `src/modules/screens/README.md`.

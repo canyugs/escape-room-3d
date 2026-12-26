@@ -71,5 +71,5 @@ export async function createWorld(host, config, quality) {
     }
     if (!contact) probe.dispose();
   };
-  const api = { dim: 1, closeup, warmLights, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, L, tv, missing, shadows() { r.shadowMap.needsUpdate = true; }, instant() { exposure = target; }, render(dt) { exposure += (target * api.dim - exposure) * Math.min(1, dt * 2.5); r.info.autoReset = false; r.info.reset(); closeup.render(dt, draw); } }; return api;
+  const api = { dim: 1, channel: outside.channels, setChannel(n) { outside.channels.set(n); light(); }, closeup, warmLights, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, L, tv, missing, shadows() { r.shadowMap.needsUpdate = true; }, instant() { exposure = target; }, render(dt) { exposure += (target * api.dim - exposure) * Math.min(1, dt * 2.5); r.info.autoReset = false; r.info.reset(); closeup.render(dt, draw); } }; return api;
 }
