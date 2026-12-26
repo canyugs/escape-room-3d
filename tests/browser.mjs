@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core';
 export const URL0 = process.env.URL || 'http://localhost:4173/', soft = !!(process.env.SOFT || process.env.CI), slow = +process.env.SLOW || (soft ? 15 : 1);
 export const launch = () => chromium.launch({ channel: 'chrome', args: soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : ['--enable-gpu'] });
 // 等 ms 毫秒，而且房間也真的往前走了 ms 毫秒（慢機器一格最多只算 50 毫秒）
-export const waiter = p => async ms => { const t = await p.evaluate(() => window.room?.stats.time ?? null); await p.waitForTimeout(ms); if (t !== null) await p.waitForFunction(t => room.stats.time >= t, t + ms / 1000 - .03, { timeout: 5000 + ms * 4 * slow }); };
+export const waiter = p => async ms => { const t = await p.evaluate(() => window.room?.stats.time ?? null); await p.waitForTimeout(ms); if (t !== null) await p.waitForFunction(t => room.stats.time >= t, t + ms / 1000 - .03, { timeout: (5000 + ms * 4) * slow }); };
 // 記下錯誤、警告、缺檔、跑到網站以外的請求
 export function watch(p, bad) {
   p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) bad.push(m.text().slice(0, 300)); }); p.on('pageerror', e => bad.push(String(e.stack).slice(0, 400)));
