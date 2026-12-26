@@ -2,8 +2,27 @@
 import { chromium } from 'playwright-core';
 export const URL0 = process.env.URL || 'http://localhost:4173/', soft = !!(process.env.SOFT || process.env.CI), slow = +process.env.SLOW || (soft ? 15 : 1);
 export const launch = () => chromium.launch({ channel: 'chrome', args: soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : ['--enable-gpu'] });
+// 等到 f(arg) 成立。期限看房間裡的時間：房間走了 limit 毫秒還不成立就是失敗，跟機器快慢無關。
+// 另外三種也會停：時鐘上限（畫面極慢或整頁卡死）、房間的鐘不走了、room 還沒出現（這時沒有房間時間，只能看時鐘）。失敗訊息會寫明是哪一種。
+const probe = (f, a, id, limit, wall, load) => {
+  const R = window.room, now = performance.now(), w = window.__wait?.id === id ? window.__wait : (window.__wait = { id, now, frames: 0, idle: 0 });
+  if (R) { const t = R.stats.time; if (w.t0 === undefined) { w.t0 = w.t = t; w.moved = now; } else if (t !== w.t) { w.t = t; w.frames++; w.idle = 0; w.moved = now; } else w.idle++; }
+  const v = f(a); if (v) return { ok: true };
+  const real = now - w.now, gone = R ? (w.t - w.t0) * 1000 : 0, why = !R ? real >= load && '房間一直沒有載入' : gone >= limit ? '房間時間到了還是不成立' : w.idle > 60 && now - w.moved > 3000 ? '房間的鐘停了' : real >= wall && '畫面太慢，到了時鐘上限'; if (!why) return null;
+  const s = !R ? '' : JSON.stringify({ 模式: R.mode?.id ?? null, 坐著: !!R.player.seat, 手上: R.I.pickup.held?.userData.prop ?? null, 燈光: R.world.L, 窗簾目標: R.I.lights.getState().goal, 開關中: R.I.parts.parts.filter(x => x.t > 0 && x.t < 1).map(x => x.o.name) });
+  return { why, text: `房間走了 ${(gone / 1000).toFixed(1)} 秒、實際 ${(real / 1000).toFixed(1)} 秒、${w.frames} 格（每秒 ${(w.frames / real * 1000).toFixed(1)} 格）；現在 ${s || '沒有 room'}` };
+};
+let ids = 0; const wallCap = ms => (5000 + ms * 5) * slow;
+// 整頁卡死時 Playwright 自己的逾時也不會觸發，所以在這一側另外計時
+export const within = (job, ms, what) => { let k; job.catch(() => {}); return Promise.race([job, new Promise((_, no) => { k = setTimeout(() => no(Object.assign(Error(`等不到「${what}」：整頁沒有回應，實際等了 ${(ms / 1000).toFixed(0)} 秒`), { frozen: true })), ms); })]).finally(() => clearTimeout(k)); };
+async function wait(p, f, a, limit, wall, load, what) {
+  const src = `(${probe})(${f}, ${JSON.stringify(a) ?? 'undefined'}, ${++ids}, ${limit}, ${wall}, ${load})`;
+  const r = await within(p.waitForFunction(src, null, { timeout: 0 }).then(h => h.jsonValue()), Math.max(wall, load) + 5000 * slow, what);
+  if (!r.ok) throw Error(`等不到「${what}」：${r.why}；${r.text}`);
+}
+export const waitUntil = p => (f, a, ms = 6000) => wait(p, f, a, ms, wallCap(ms), ms * slow, String(f).replace(/^\(?\w*\)?\s*=>\s*/, '').slice(0, 160) + (a == null ? '' : `（${JSON.stringify(a)}）`));
 // 等 ms 毫秒，而且房間也真的往前走了 ms 毫秒（慢機器一格最多只算 50 毫秒）
-export const waiter = p => async ms => { const t = await p.evaluate(() => window.room?.stats.time ?? null); await p.waitForTimeout(ms); if (t !== null) await p.waitForFunction(t => room.stats.time >= t, t + ms / 1000 - .03, { timeout: (5000 + ms * 4) * slow }); };
+export const waiter = p => async ms => { const t = await within(p.evaluate(() => window.room?.stats.time ?? null), wallCap(ms), '房間的時間'); await p.waitForTimeout(ms); if (t !== null) await wait(p, t => room.stats.time >= t, t + ms / 1000 - .03, 1e9, wallCap(ms), wallCap(ms), `房間往前走 ${ms} 毫秒`); };
 // 記下錯誤、警告、缺檔、跑到網站以外的請求
 export function watch(p, bad) {
   p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) bad.push(m.text().slice(0, 300)); }); p.on('pageerror', e => bad.push(String(e.stack).slice(0, 400)));

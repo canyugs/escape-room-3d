@@ -1,8 +1,8 @@
 // 真的滑鼠鎖定、滾輪轉動、空白鍵起身、N／M 快速鍵、聲音是否真的有輸出（需要伺服器開著）
-import { launch, slow, URL0, waiter, watch } from './browser.mjs';
+import { launch, slow, URL0, waiter, waitUntil, watch } from './browser.mjs';
 const bad = [], br = await launch(), p = await br.newPage({ viewport: { width: 1280, height: 800 } }), E = f => p.evaluate(f), W = waiter(p); let fail = 0; const ok = (n, v) => { if (!v) fail++; console.log(v ? '✓' : '✗', n); }; p.setDefaultTimeout(9000 * slow); watch(p, bad);
 await p.addInitScript(() => { const C = AudioContext, o = C.prototype.createGain; window.__ctx = []; window.AudioContext = class extends C { constructor(...a) { super(...a); window.__ctx.push(this); } }; const cn = AudioNode.prototype.connect; AudioNode.prototype.connect = function (d, ...r) { if (d === this.context.destination && this.context === window.__ctx[0]) { const a = window.__an ||= this.context.createAnalyser(); cn.call(this, a); } return cn.call(this, d, ...r); }; });
-await p.goto(URL0 + '?debug'); await p.waitForFunction(() => window.room); await p.click('#enter'); await W(500); if (!await E(() => !!document.pointerLockElement)) { await p.mouse.click(640, 400); await W(500); }
+await p.goto(URL0 + '?debug'); await waitUntil(p)(() => window.room, null, 9000); await p.click('#enter'); await W(500); if (!await E(() => !!document.pointerLockElement)) { await p.mouse.click(640, 400); await W(500); }
 ok('滑鼠鎖定', await E(() => !!document.pointerLockElement)); const y = await E(() => room.player.yaw); await p.mouse.move(700, 400); await p.mouse.move(800, 420); await W(200); ok('鎖定時移動滑鼠會轉頭', await E(() => room.player.yaw) !== y);
 await E(() => room.act(room.world.props.mug)); await W(200); const r = await E(() => room.I.pickup.held.rotation.y); await p.mouse.wheel(0, 120); await W(200); ok('滾輪轉動手上的東西', await E(() => room.I.pickup.held.rotation.y) !== r);
 const peak = () => E(async () => { let m = 0; const a = window.__an, b = new Float32Array(a?.fftSize || 32); for (let i = 0; i < 40; i++) { a?.getFloatTimeDomainData(b); for (const v of b) m = Math.max(m, Math.abs(v)); await new Promise(r => setTimeout(r, 16)); } return m; });

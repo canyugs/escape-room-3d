@@ -1,8 +1,8 @@
 // 生活小物：四件可拿的東西拿得起、放得下；手機拿走後充電線仍貼著桌面。URL=… node tests/livedin.mjs
 // （下面每列最後兩個數是放下的位置：各放各的，不然會被「放不下」擋住）
-import { launch, slow, URL0, waiter, watch } from './browser.mjs'; import { mkdirSync } from 'fs'; mkdirSync('tests/shots', { recursive: true });
+import { launch, slow, URL0, waiter, waitUntil, watch } from './browser.mjs'; import { mkdirSync } from 'fs'; mkdirSync('tests/shots', { recursive: true });
 const br = await launch(), p = await br.newPage({ viewport: { width: 1280, height: 800 } }), W = waiter(p), errs = []; watch(p, errs); p.setDefaultTimeout(9000 * slow); let bad = 0; const say = (ok, n, x = '') => { bad += !ok; console.log((ok ? '✓ ' : '✗ ') + n, x); };
-await p.goto(URL0 + '?debug&nolock'); await p.waitForFunction(() => window.room, null, { timeout: 40000 * slow }); await p.click('#enter'); await p.evaluate(() => { localStorage.clear(); room.reset(); }); await W(200);
+await p.goto(URL0 + '?debug&nolock'); await waitUntil(p)(() => window.room, null, 40000); await p.click('#enter'); await p.evaluate(() => { localStorage.clear(); room.reset(); }); await W(200);
 { const m = await p.evaluate(() => room.world.missing.join('、')); say(!m, '模型都到齊', m); }
 for (const [n, x, z, dz, yaw] of [['phone', -.7, -1.5, .9, 0], ['water_cup', -.75, -.2, .9, .5], ['magazine', .15, -.9, 1.45, 0], ['paper_ball', -.8, .2, 1.45, .5]]) {
   await p.evaluate(([n, x, z]) => { const { player: q, world, T } = room, c = new T.Box3().setFromObject(world.props[n]).getCenter(new T.Vector3()); q.pos.set(x, 1.6, z); const d = c.clone().sub(q.pos); q.yaw = Math.atan2(-d.x, -d.z); q.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); q.jump(); }, [n, x, z]); await W(500);
