@@ -132,11 +132,6 @@ const ONE = {
   mouse_click: [0.18, 0.35, (k, r) => { click(k, 0.002, 0.8, 3000 + r() * 500); click(k, 0.09 + r() * 0.02, 0.5, 3500 + r() * 500); }],
   tv_on: [0.9, 0.4, (k, r) => { click(k, 0.002, 0.6, 1200); thud(k, 0.04, 0.25, 70); k.add(k.noise(0.3, 'hp', 2500, 0.7, p => Math.exp(-p * 5) * Math.min(1, p * 20)), 0.08, 0.3); k.add(k.tone(0.7, 120, 180, bell), 0.1, 0.1); }],
   tv_off: [0.5, 0.4, (k, r) => { click(k, 0.002, 0.8, 1200); k.add(k.tone(0.25, 420, 60, p => (1 - p) ** 2 * Math.min(1, p * 20)), 0.02, 0.2); k.add(k.noise(0.2, 'hp', 3000, 0.7, p => (1 - p) ** 4), 0.02, 0.2); thud(k, 0.03, 0.12, 80); }],
-  // 怪事用：眼皮、橡皮繃緊、洩氣、拖鞋偷走
-  eyelid: [0.35, 0.3, (k, r) => { for (let i = 0; i < 7; i++) k.add(k.tone(0.03 + r() * 0.03, 260 + r() * 300, 700 + r() * 700, bell), 0.01 + i * 0.028 + r() * 0.01, 0.5 + r() * 0.5); k.add(k.noise(0.2, 'bp', 900, 2, lumpy(r, 9, bell)), 0.01, 0.5); }],
-  squeak: [0.4, 0.3, (k, r) => { const f = 620 + r() * 120; for (let i = 0; i < 4; i++) k.add(k.tone(0.075, f * (1 + i * 0.12), f * (1.25 + i * 0.12), bell), 0.01 + i * 0.07, 0.8); k.add(k.noise(0.32, 'bp', 2200, 3, lumpy(r, 20, bell)), 0.01, 0.35); }],
-  raspberry: [1.1, 0.5, (k, r) => { let t = 0.005; while (t < 0.98) { const p = t / 0.98, f = 210 - 90 * p + 25 * Math.sin(p * 21); k.add(k.modes([[f, 0.012, 1], [f * 2.1, 0.008, 0.6], [f * 4.3, 0.004, 0.35]], 0.05), t, (1 - p * 0.6) * (0.7 + r() * 0.3)); t += 1 / (62 - 26 * p + 9 * Math.sin(p * 33) + r() * 7); } k.add(k.noise(0.95, 'bp', 1300, 0.9, lumpy(r, 26)), 0.01, 0.22); }],
-  flipflop: [0.3, 0.35, (k, r) => { k.add(k.noise(0.09, 'bp', 700 + r() * 200, 0.8, bell), 0.005, 0.5); thud(k, 0.09, 0.4, 130); k.add(k.noise(0.03, 'bp', 1700, 0.9, hit), 0.09, 0.9); }],
 };
 export const SOUND_NAMES = Object.keys(ONE);
 

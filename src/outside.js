@@ -1,7 +1,6 @@
 // 窗外：真的有遠近的街景（outside.glb）與天空。光已經烘在貼圖裡，不吃房間的燈，也不參與點選。
 // 材質借位：map=外牆圖集（alpha：0 鏤空、.75 玻璃、1 牆）、emissiveMap=白天的光、roughnessMap.g=夜晚的光、uv2.x=每扇窗的亂數。
 import * as T from 'three';
-import { createChannels } from './interact/gags/channels.js';
 const tail = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 const skyColor = `uniform float night;float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+1.),f.x),f.y);}
@@ -36,5 +35,5 @@ c+=glass*(1.-night)*vec3(.10,.13,.16)*(.4+s);                                 //
 float w=fract(s*7.31),on=step(.66,s)*glass*night;c+=on*k*mix(vec3(1.,.62,.28),vec3(.75,.88,1.),step(.72,w))*(.35+1.1*fract(s*31.7));
 c=mix(haze(),c,exp(-max(dist-6.,0.)*mix(.0024,.005,night)));gl_FragColor=vec4(c*gain,cut);${tail}}` }); });
   if (model) group.add(model); group.traverse(o => { o.castShadow = o.receiveShadow = false; o.raycast = () => {}; }); scene.add(group);
-  return { channels: createChannels(group, u), set(night, gain) { u.night.value = +night; u.gain.value = gain; } };
+  return { set(night, gain) { u.night.value = +night; u.gain.value = gain; } };
 }
