@@ -12,14 +12,14 @@ npm run build      # 產生 dist/
 npm run preview    # 看建置結果 http://localhost:4173
 npm test           # 開著上面任一個，再跑整套互動測試（需要安裝 Chrome）
 ```
-`npm test -- 桌機`、`npm test -- 手機` 只跑一邊；後面再加組名就只跑那幾組，例如 `npm test -- 桌機 書本`。組有「抽屜」「走動」「燈光」「電腦」「書本」「畫畫」「小東西」「近看」「細節」「面紙」「存檔」「丟撞」「翻動」「墊紙」「收拾」，各自從全新的房間開始；哪一項在哪一組寫在 `tests/checks.mjs`，新增檢查忘了分組，測試會失敗。`node tests/lock.mjs`（操作）另外檢查滑鼠鎖定、滾輪、快速鍵與聲音輸出，`node tests/livedin.mjs`（小物）檢查手機、水杯、雜誌、紙團的拿與放。網址不同時：`URL=http://localhost:4174/ npm test`。
+`npm test -- 桌機`、`npm test -- 手機` 只跑一邊；後面再加組名就只跑那幾組，例如 `npm test -- 桌機 書本`。組有「抽屜」「走動」「燈光」「電腦」「書本」「畫畫」「小東西」「近看」「細節」「面紙」「存檔」「丟撞」「翻動」「墊紙」「拖曳」「半開」「收拾」，各自從全新的房間開始；哪一項在哪一組寫在 `tests/checks.mjs`，新增檢查忘了分組，測試會失敗。`node tests/lock.mjs`（操作）另外檢查滑鼠鎖定、滾輪、快速鍵與聲音輸出，`node tests/livedin.mjs`（小物）檢查手機、水杯、雜誌、紙團的拿與放。網址不同時：`URL=http://localhost:4174/ npm test`。
 
 `npm run test:site` 把 `dist/` 放在跟 GitHub Pages 一樣的 `/escape-room-3d/` 子路徑下，跑完整測試（要先 `npm run build`）；也可以只跑一部分：`npm run test:site -- 桌機`、`手機`、`操作`、`小物`，或 `桌機 書本` 這樣一組。沒有顯示卡的機器加上 `SOFT=1` 改用軟體算圖，會慢很多。
 
 ## 發布
 推上 `main` 就會自動發布，流程寫在 `.github/workflows/pages.yml`：
 1. **建置**：`npm ci`、`npm run build`。
-2. **測試**：把建置結果放在 `/escape-room-3d/` 子路徑下，用 Chrome 同時跑 28 個工作：桌機十五組各一個，手機「近看」「細節」「面紙」「丟撞」「翻動」「墊紙」「收拾」各一個、其餘兩組一個，加上「操作」「小物」。
+2. **測試**：把建置結果放在 `/escape-room-3d/` 子路徑下，用 Chrome 同時跑 32 個工作：桌機十七組各一個，手機「近看」「細節」「面紙」「丟撞」「翻動」「墊紙」「拖曳」「半開」「收拾」各一個、其餘兩組一個，加上「操作」「小物」。
 3. **發布**：全部都過，才把同一包檔案放上 GitHub Pages。有一個沒過就不發布，網站維持上一版。
 
 - 開 PR 只會建置和測試，不會發布。要手動重新發布：GitHub 的 Actions 頁 → 「測試與發布」→ Run workflow，分支選 `main`。
@@ -32,6 +32,7 @@ npm test           # 開著上面任一個，再跑整套互動測試（需要�
 |---|---|---|
 | 走動 | WASD 或方向鍵 | 左下搖桿 |
 | 看四周 | 移動滑鼠 | 在畫面上拖曳 |
+| 開關抽屜和門 | 點一下；按住拖曳可以只開一半 | 點一下；按住拖曳可以只開一半 |
 | 使用、拿起、放下 | 點一下或 E | 點那個東西，或右下按鈕 |
 | 近看時轉動 | 拖曳或方向鍵 | 一指拖曳 |
 | 近看時放大縮小 | 滾輪或 +／− | 兩指 |
@@ -100,7 +101,7 @@ src/world.js  player.js  main.js   場景與光、走動與碰撞、介面與存
    ```
    - `pos` 是 [左右, 高度, 前後] 公尺，房間中央的地板是 0；`rot` 是角度。
    - `loose: true` 可以拿起來、丟出去，外形由模型自動算出；重量與材質寫在 `src/physics.js` 的 `SPEC`，沒寫就當木頭、由體積推算；`solid: true` 會擋路；`in` 填抽屜名稱就會放在抽屜裡跟著滑動。
-4. 想要新的互動，在 `src/interact/` 加一個檔，用 `ctx.register(物件, { prompt, use })` 登記。`parts.js` 最短，可以當範本。
+4. 想要新的互動，在 `src/interact/` 加一個檔，用 `ctx.register(物件, { prompt, use })` 登記。`lights.js` 很短，可以當範本；要能按住拖曳，看 `parts.js` 的 `grab`。
    名稱含 `__drawer_` 或 `__door_` 的 Empty 不用寫程式，會自動變成可以拉開的抽屜或門。
 
 ## 用 Blender 修改

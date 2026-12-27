@@ -63,6 +63,8 @@ jobs:
           - { part: 桌機 丟撞, id: desktop-throwing }
           - { part: 桌機 翻動, id: desktop-rummaging }
           - { part: 桌機 墊紙, id: desktop-paper-under }
+          - { part: 桌機 拖曳, id: desktop-dragging }
+          - { part: 桌機 半開, id: desktop-halfway }
           - { part: 桌機 收拾, id: desktop-tidying }
           - { part: 手機 抽屜 走動, id: phone-drawers }
           - { part: 手機 燈光 電腦, id: phone-lights }
@@ -74,6 +76,8 @@ jobs:
           - { part: 手機 丟撞, id: phone-throwing }
           - { part: 手機 翻動, id: phone-rummaging }
           - { part: 手機 墊紙, id: phone-paper-under }
+          - { part: 手機 拖曳, id: phone-dragging }
+          - { part: 手機 半開, id: phone-halfway }
           - { part: 手機 收拾, id: phone-tidying }
           - { part: 操作, id: controls }
           - { part: 小物, id: small-items }

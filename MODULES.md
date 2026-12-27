@@ -64,12 +64,36 @@ export function createAudio() {}             // { unlock(), play(name, {volume, 
 ```
 
 - States are plain JSON, under 300 KB each.
-- Sound names: `drawer_open`, `drawer_close`, `door_open`, `door_close`, `switch`, `chair_sit`, `chair_roll`, `bed_sit`, `footstep`, `page_turn`, `book_open`, `book_close`, `pickup`, `putdown_wood`, `putdown_soft`, `curtain`, `pencil`, `paper`, `tissue_pop`, `pin`, `block`, `key_click`, `mouse_click`, `tv_on`, `tv_off`, `alarm`, `keys`, `sip`, `toss`, `hit_ceramic`, `hit_glass`, `hit_metal`, `hit_wood`, `hit_plastic`, `hit_paper`, `hit_soft`, `hit_keys`; loops `room_day`, `room_night`, `computer_fan`, `tv_channel_1..n`.
+- Sound names: `drawer_open`, `drawer_close`, `door_open`, `door_close`, `switch`, `chair_sit`, `chair_roll`, `bed_sit`, `footstep`, `page_turn`, `book_open`, `book_close`, `pickup`, `putdown_wood`, `putdown_soft`, `curtain`, `pencil`, `paper`, `tissue_pop`, `pin`, `block`, `key_click`, `mouse_click`, `tv_on`, `tv_off`, `alarm`, `keys`, `sip`, `toss`, `hit_ceramic`, `hit_glass`, `hit_metal`, `hit_wood`, `hit_plastic`, `hit_paper`, `hit_soft`, `hit_keys`; loops `room_day`, `room_night`, `computer_fan`, `tv_channel_1..n`, `drawer_slide`, `door_swing`.
+
+## Press and hold to drag
+`src/interact/hold.js` (`ctx.interact.hold`) turns a held mouse button, finger or E key into a hand. It only knows where the hand is and when it grabs and lets go; how a thing follows the hand is up to the thing. To make something draggable, give the api passed to `ctx.register(object, api)` one more method:
+
+```js
+grab(o, point) {            // o: the registered object; point: Vector3 in world space, where it was pressed
+  return null;              // not now: the drag turns the view, or charges a push, exactly as without grab
+  return {
+    move(ray, dt) {},       // every frame until release, also when the hand is still. ray: THREE.Ray in world space from the eye
+                            // through the hand (reused, do not keep it); dt: room seconds. Return false to let go
+    end() {},               // called exactly once: released, move() returned false, focus lost, a mode opened, or the room was reset
+  };
+}
+hint(o) { return ''; }      // optional: short text under the prompt while aiming at it
+```
+
+- A press that hardly moves is still a tap: `use(o)`, on release. For things physics can move, holding still and releasing is still a push.
+- A tap uses the target, which may be a small thing near the pointer. A drag asks the target first, and if it has no `grab`, the registered object actually under the pointer, so a drawer can be pulled by the spot next to a pencil.
+- `grab` is asked once per press, when the pointer has moved 9 px (12 px with the mouse locked), or when the player has walked 5 cm after holding for 0.28 s. A push that was charging is cancelled if `grab` returns something.
+- While dragging, the view does not turn, the target stays on `o` and nothing else can be used. Walking is allowed and moves the ray. With the mouse locked, the crosshair becomes the hand; the view turns only when it reaches the edge of the screen.
+- `move` runs before `parts`, `seats` and `physics` update in the same frame. The hold saves the room after `end()`.
+- Never grabbed: anything while the player holds an item or a mode is open. Check for other conditions (seated, too far) in `grab` or `move`.
 
 ## Physics
 - `createPhysics(ctx)` in `src/physics.js` owns every body. General rules only: nothing in it knows what should happen to a particular object, only what it weighs and is made of (`SPEC`, `MAT`).
 - Loose objects are dynamic bodies. Furniture and walls are fixed. The chair slides on the floor and turns but never tips. The player is a capsule that pushes loose objects.
 - Each drawer and door has two bodies: a fixed one while it is still, and a kinematic one that follows the node moved by `parts.js`. Only one of them is enabled at a time.
+- `parts.js` keeps how far each part is open as 0..1 and saves it that way, so older saves holding 0 or 1 still load. A tap closes a part that is open at all, even halfway, and opens it only when it is fully closed; the prompt says the same. Dragging pulls the part towards the pointer with limited force, so it lags a little, coasts briefly after release, and stops at the end stops.
+- `k.jam` is how deep, in metres, a moving part presses into loose objects, or presses the objects it touches into fixed furniture. It is measured only on frames where the part moved. Above 7 mm and still growing, a dragged part backs off by that depth and stops; pushing on only retries gently, and moving the other way is always allowed. A tapped part returns to where it started.
 - Sleeping is all or nothing. Never force a single body to sleep while others are awake: Rapier then drops its contacts and things fall through shelves. What has stayed put is damped more and more until everything can sleep together.
 - Everything is put to sleep no later than 12 s after the last real impact, push or throw, or a few seconds more when something is wedged: just before sleeping, `ease()` moves anything wedged more than 5 mm into something else back out and lets it settle again, at most six times. While flying, `update()` pushes an item back as soon as it is 8 mm into a wall or the floor.
 - Tissues are shared. Flat sheets belong to the cloth simulation in `tissues.js` (`userData.sim`) and physics ignores them; crumpled balls are ordinary bodies. Items neither push nor rest on flat sheets, so the paper gives way instead: `tissues.wake()` runs while bodies move and once when they stop. It presses a sheet flat where something landed on it, and lets it fall again when any point that was supported loses its support, also inside drawers (a sheet that travels with its drawer keeps its support). `drape.js` lifts a sheet that has just settled so that corners, rims and pencils under it do not poke through; `surfaces.js` closes small openings such as a mug's mouth.

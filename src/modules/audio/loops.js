@@ -76,6 +76,9 @@ const LOOPS = {
     for (let t = 0; t < 16; t += 1) k.add(k.modes([[t % 2 ? 1900 : 2300, 0.006, 1]], 0.03), t + 0.25, 0.014, true);
   }); return out; }],
   computer_fan: [0.14, (sr, r) => { const out = bed(8, sr, r, [['lp', 500, 0.7, 0.2, 0.6], ['bp', 1800, 0.8, 0.025]]); hum(out, sr, 118, 0.016, 0.15); hum(out, sr, 236, 0.008); return out; }],
+  // 拖動抽屜和門：音量由 src/interact/parts.js 依速度決定。聲音短，第一次拖的時候才不會頓一下
+  drawer_slide: [0.3, (sr, r) => bed(2, sr, r, [['bp', 420, 0.9, 0.5, 14], ['bp', 1500, 1.2, 0.16, 24], ['lp', 160, 0.7, 0.7, 8]])],
+  door_swing: [0.12, (sr, r) => bed(2, sr, r, [['lp', 300, 0.7, 0.4, 5], ['bp', 640, 7, 0.35, 17], ['bp', 1180, 9, 0.1, 21]])],
 };
 
 export const LOOP_NAMES = [...Object.keys(LOOPS), ...CHANNELS.map((_, i) => `tv_channel_${i + 1}`)];
