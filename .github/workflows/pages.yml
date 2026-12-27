@@ -99,6 +99,11 @@ jobs:
           - { part: 桌機 推著走, id: desktop-pushing }
           - { part: 桌機 電線, id: desktop-cords }
           - { part: 桌機 搬完, id: desktop-after-moving }
+          - { part: 桌機 抽丟, id: desktop-paper-throw }
+          - { part: 桌機 抽完, id: desktop-paper-empty }
+          - { part: 桌機 坐著丟, id: desktop-seated-throw }
+          - { part: 桌機 丟紙, id: desktop-paper-flight }
+          - { part: 桌機 連進, id: desktop-in-a-row }
           - { part: 手機 讀取, id: phone-loading }
           - { part: 手機 抽屜 走動, id: phone-drawers }
           - { part: 手機 燈光 電腦, id: phone-lights }
@@ -145,6 +150,11 @@ jobs:
           - { part: 手機 推著走, id: phone-pushing }
           - { part: 手機 電線, id: phone-cords }
           - { part: 手機 搬完, id: phone-after-moving }
+          - { part: 手機 抽丟, id: phone-paper-throw }
+          - { part: 手機 抽完, id: phone-paper-empty }
+          - { part: 手機 坐著丟, id: phone-seated-throw }
+          - { part: 手機 丟紙, id: phone-paper-flight }
+          - { part: 手機 連進, id: phone-in-a-row }
           - { part: 操作, id: controls }
           - { part: 小物, id: small-items }
     steps:

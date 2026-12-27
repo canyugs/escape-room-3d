@@ -122,6 +122,20 @@ hint(o) { return ''; }      // optional: short text under the prompt while aimin
 - Saves: `pickup` entries are `[name, parent, x, y, z, qx, qy, qz, qw]`, plus a trailing `1` if it was still moving. `physics` holds the chair. Saves without `physics` still load. The format did not change for containers or stacks: while one is held or in close-up, it and what it carries are saved where they were before it was picked up, and what it carries is worked out again from the positions.
 - The build emits the WebAssembly file as a separate asset on the same origin (`rapier-wasm` in `vite.config.js`).
 
+## One hand holds, the other throws
+
+`src/interact/toss.js` (`interact.toss`) runs the two-handed flow: the held box moves to the left hand, a sheet comes into the right hand, is crumpled, aimed and thrown, and the box never has to be put down. It works standing, sitting and lying down. It only moves the hands; after release everything is physics, with no steering and no help from the bin.
+
+To add another paper item, give the flow a source and a sheet. Nothing in `toss.js` needs to know what the paper is.
+
+- **Source**, added to the `sources` list: `{ from, label, left, empty(), pull(done), stop() }`. `from` is the held object it belongs to, `label` the words for taking one, `left` how many remain, `empty()` says that none are left, `pull(done)` animates taking one and calls `done(mesh)`, and `stop()` abandons a pull that is still running. `tissues.source` is the first one.
+- **Sheet**, on `mesh.userData.sim`: `shapes` (the words for forming it), `form()` starts forming, `forming()` is true meanwhile, `ball()` is true once it is ready to throw, `carry(point)` holds it at a world point, and `release(v, w)` lets go.
+- `pickup.thrust(k, kg, dir)` turns a charge of 0 to 1 into `{ v, w }`. Every throw uses it. The direction is from the hand to the point under the crosshair, because the hand is beside the eye.
+- `pickup.cast(from, dir, far, skip)` is the ray test the hands use so they do not go through walls. `pickup.face(yaw, dt)` keeps the box turned with the body. When the box would touch an armrest or a desk edge, `LIFT` in `pickup.js` raises it a little instead of pulling it into the face.
+- **Air drag**: bodies whose material is `ball` get `i.air` from their size and mass. While nothing touches them, `physics.wind()` slows them with the square of their speed and turns the rolling damping off. On contact the old damping returns.
+- **In a row**: `thrown(mesh, from)` records any crumpled paper thrown from at least `FAR` (1 m) from the bin mouth, whichever flow threw it. Once it is at rest, `cargo.inside(bin)` decides, in the order thrown. Paper picked up before it stops is skipped. The count shows from two up and is never saved.
+- The older `tissues.toss` still plays a fixed arc. Only the "丟進垃圾桶" action uses it, it always goes in, and it never counts.
+
 ## Notes for wiring
 - Screens: Chinese and phone text input go through a native textarea (`acceptsText()`, `key({type:'composition'|'text', text})`), and movement keys pause while typing. See `src/modules/screens/README.md`.
 - Models: axes, pivots and notes are in `blender/props/README.md`. The bed is 1.35x2.06x0.58 with bedding. `renderCover()` goes on `book_XX__cover_front` (0-1 UV).
