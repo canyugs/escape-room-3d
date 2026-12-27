@@ -63,11 +63,11 @@ export async function createWorld(host, config, quality) {
       for (let i = 0; i < meshes.length;) {
         await idle(); const was = [ceil.visible, desk.visible, scene.environment, r.getRenderTarget()], t = performance.now();
         ceil.visible = c; desk.visible = d; if (!env) scene.environment = null; r.setRenderTarget(env ? contact?.target || null : probe);
-        while (i < meshes.length && performance.now() - t < budget) r.compile(meshes[i++], camera, scene);
+        while (i < meshes.length && performance.now() - t < budget) { const m = meshes[i++]; if (m.parent) r.compile(m, camera, scene); }
         [ceil.visible, desk.visible, scene.environment] = was; r.setRenderTarget(was[3]);
       }
       let t = 0; while (!r.info.programs.every(p => p.isReady())) await new Promise(k => setTimeout(k, 50));
-      for (const p of [...r.info.programs]) if (!ready.has(p)) { ready.add(p); if (performance.now() - t > budget) { await idle(); t = performance.now(); } p.getUniforms(); } // 第一次用到時的檢查也先做
+      for (const p of [...r.info.programs]) if (!ready.has(p)) { ready.add(p); if (performance.now() - t > budget) { await idle(); t = performance.now(); } if (r.info.programs.includes(p)) p.getUniforms(); } // 第一次用到時的檢查也先做；等空檔時可能已經刪掉（例如乾掉的水漬）
     }
     if (!contact) probe.dispose();
   };

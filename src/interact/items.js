@@ -50,9 +50,8 @@ export function createItems(ctx) {
     sheet = new T.Mesh(g, new T.MeshStandardMaterial({ map, color: '#eeeae0', side: T.DoubleSide, roughness: .92, flatShading: true })); sheet.castShadow = sheet.receiveShadow = true; sheet.frustumCulled = false; sheet.userData.shapes = [b, a]; sheet.visible = false; P.paper_ball.add(sheet); };
   const setFold = k => { if (!sheet) return; fold = k; const [b, a] = sheet.userData.shapes, p = sheet.geometry.attributes.position, e = k * k * (3 - 2 * k); for (let i = 0; i < a.length; i++) p.array[i] = b[i] + (a[i] - b[i]) * e; p.needsUpdate = true; sheet.geometry.computeVertexNormals(); sheet.visible = k > 0; ball.visible = k <= .04; };
 
-  // 水杯：每喝一口水面低一點
-  const FULL = 4, water = find(P.water_cup, 'lived_plastic'), wy = water && (water.geometry = water.geometry.clone()).attributes.position.array.slice(); let level = FULL, seen = FULL;
-  const pour = l => { seen = l; if (!water) return; const p = water.geometry.attributes.position; let lo = 9, hi = -9; for (let i = 1; i < wy.length; i += 3) { lo = Math.min(lo, wy[i]); hi = Math.max(hi, wy[i]); } const k = Math.max(.02, l / FULL); for (let i = 1; i < wy.length; i += 3) p.array[i] = lo + (wy[i] - lo) * k; p.needsUpdate = true; water.visible = l > .02; };
+  // 水杯：水量、水面和灑出來的水在 water.js；這裡只管喝。每一口少四分之一
+  let sips = 4; const water = () => ctx.interact.water, drink = o => (water()?.wet(o) ? [{ label: '喝一口', fn: () => { const left = water().sip(o); tilt = 1; ctx.sound('sip', o); if (!left) say('喝完了。'); ctx.save(); } }] : []);
   let ring = 0, squash = 0, tilt = 0;
   const look = (t, z = 1.5) => ({ label: t.inside ? '看外面' : '看裡面', fn: () => t.look(t.inside ? null : INSIDE, z) }), tv = () => ctx.interact.screens, say = m => ctx.ui.toast(m);
   const ACT = {
@@ -60,8 +59,8 @@ export function createItems(ctx) {
     remote: t => { const S = tv(); if (!S?.list.tv) return []; const off = () => say('電視沒有開，先按電源。'), press = f => () => { ctx.sound('key_click', P.remote, .6); f(); t.refresh(); }, tune = d => press(() => { const n = S.tune(d); n ? say(`電視：第 ${n} 台`) : off(); }), loud = d => press(() => { const n = S.loud(d); n === false ? off() : say(`電視音量 ${n}`); }); return [{ label: '電源', fn: press(() => { S.power(); say(S.list.tv.unit.isOn() ? '電視打開了' : '電視關掉了'); }) }, { label: '上一台', fn: tune(-1) }, { label: '下一台', fn: tune(1) }, { label: '小聲', fn: loud(-.1) }, { label: '大聲', fn: loud(.1) }]; },
     phone: () => [{ label: phone.on ? '關螢幕' : '點亮螢幕', fn: () => { phone.on = !phone.on; paint(); ctx.sound('mouse_click', P.phone, .5); } }],
     paper_ball: t => [{ label: foldTo ? '揉回去' : '攤開', fn: () => { if (!sheet) makeSheet(); foldTo = +!foldTo; t.frame(foldTo ? { pose: [1.3, 0, 0], size: [.148, .02, .21] } : null); ctx.sound('paper', P.paper_ball); } }],
-    mug: t => [look(t)], pen_cup: t => [look(t)], waste_bin: t => [look(t, 1.25)],
-    water_cup: () => (level ? [{ label: '喝一口', fn: () => { level--; tilt = 1; ctx.sound('sip', P.water_cup); if (!level) say('喝完了。'); ctx.save(); } }] : []),
+    mug: (t, o) => [...drink(o), look(t)], pen_cup: t => [look(t)], waste_bin: t => [look(t, 1.25)],
+    water_cup: (t, o) => drink(o),
     alarm_clock: () => [{ label: '試鈴', fn: () => { ring = 1.25; ctx.sound('alarm', P.alarm_clock); } }], key_ring: () => [{ label: '搖一搖', fn: () => { ring = .5; ctx.sound('keys', P.key_ring); } }],
     tissue_box: () => ctx.interact.tissues.actions(), tissue: (t, o) => ctx.interact.tissues.sheetActions(o, t), cushion: () => [{ label: '捏一下', fn: () => { squash = 1; ctx.sound('putdown_soft', P.cushion); } }],
   };
@@ -71,14 +70,14 @@ export function createItems(ctx) {
   const still = o => { o.children.forEach(c => { if (c.userData.rest) { c.position.copy(c.userData.rest.p); c.rotation.copy(c.userData.rest.r); c.scale.copy(c.userData.rest.s); if (c.userData.prop) delete c.userData.rest; } }); }, rest = o => o.children.forEach(c => { c.userData.rest ||= { p: c.position.clone(), r: c.rotation.clone(), s: c.scale.clone() }; });
   return {
     pose: o => POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t, o) || [], content: o => EXTRA[kind(o)],
-    enter(o) { sharpen(o); rest(o); paint(); }, exit(o) { ring = squash = tilt = 0; still(o); foldTo = 0; setFold(0); pour(level); phone.on = true; paint(); },
+    enter(o) { sharpen(o); rest(o); paint(); }, exit(o) { ring = squash = tilt = 0; still(o); foldTo = 0; setFold(0); phone.on = true; paint(); },
     update(dt, o) {
       if (!o) return; const n = kind(o); if (n === 'phone') paint(); if (n === 'remote' && tv()?.list.tv?.unit.isOn() && (tv.t = (tv.t || 0) + dt) > .5) { tv.t = 0; world.closeup.stale = true; }
       if (n === 'paper_ball' && fold !== foldTo) setFold(T.MathUtils.clamp(fold + Math.sign(foldTo - fold) * dt / .7, 0, 1));
-      if (n === 'water_cup') { if (Math.abs(seen - level) > .001) pour(seen + (level - seen) * Math.min(1, dt * 5)); if (tilt > 0) { tilt = Math.max(0, tilt - dt / .9); const a = Math.sin(tilt * Math.PI) * .35, q = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), a); o.children.forEach(c => { const r = c.userData.rest; if (c.userData.prop) { c.position.copy(r.p).applyQuaternion(q); c.quaternion.setFromEuler(r.r).premultiply(q); } else c.rotation.x = r.r.x + a; }); } }
+      if (n === 'water_cup' || n === 'mug') { if (tilt > 0) { tilt = Math.max(0, tilt - dt / .9); const a = Math.sin(tilt * Math.PI) * .35, q = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), a); o.children.forEach(c => { const r = c.userData.rest; if (c.userData.prop) { c.position.copy(r.p).applyQuaternion(q); c.quaternion.setFromEuler(r.r).premultiply(q); } else c.rotation.x = r.r.x + a; }); } }
       if (ring > 0) { ring = Math.max(0, ring - dt); o.children.forEach(c => c.rotation.z = c.userData.rest.r.z + Math.sin(ring * (n === 'key_ring' ? 34 : 90)) * (n === 'key_ring' ? .12 : .025) * Math.min(1, ring * 5)); }
       if (squash > 0) { squash = Math.max(0, squash - dt / .8); const s = Math.sin(squash * Math.PI) * .28; o.children.forEach(c => c.scale.set(1 + s * .12, 1 - s, 1 + s * .12)); }
     },
-    getState: () => ({ water: level }), setState(s) { level = Number.isInteger(s?.water) ? T.MathUtils.clamp(s.water, 0, FULL) : FULL; pour(level); },
+    getState: () => ({ water: water() ? water().level() : sips }), setState(s) { sips = Number.isInteger(s?.water) ? T.MathUtils.clamp(s.water, 0, 4) : 4; water()?.fill(sips); },
   };
 }

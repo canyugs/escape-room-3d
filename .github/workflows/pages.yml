@@ -71,6 +71,8 @@ jobs:
           - { part: 桌機 半開, id: desktop-halfway }
           - { part: 桌機 收拾, id: desktop-tidying }
           - { part: 桌機 容器, id: desktop-containers }
+          - { part: 桌機 丟容器, id: desktop-containers-throw }
+          - { part: 桌機 容器存, id: desktop-containers-save }
           - { part: 桌機 倒出來, id: desktop-pouring }
           - { part: 桌機 疊著拿, id: desktop-stacks }
           - { part: 桌機 疊著轉, id: desktop-stacks-turn }
@@ -81,6 +83,13 @@ jobs:
           - { part: 桌機 疊著存, id: desktop-stacks-save }
           - { part: 桌機 疊著還原, id: desktop-stacks-reset }
           - { part: 桌機 疊著放, id: desktop-stacks-back }
+          - { part: 桌機 水, id: desktop-water }
+          - { part: 桌機 倒水, id: desktop-pour-water }
+          - { part: 桌機 接水, id: desktop-catch-water }
+          - { part: 桌機 濕痕, id: desktop-puddles }
+          - { part: 桌機 乾掉, id: desktop-drying }
+          - { part: 桌機 灑水, id: desktop-spill-water }
+          - { part: 桌機 端水, id: desktop-carry-water }
           - { part: 手機 讀取, id: phone-loading }
           - { part: 手機 抽屜 走動, id: phone-drawers }
           - { part: 手機 燈光 電腦, id: phone-lights }
@@ -99,6 +108,8 @@ jobs:
           - { part: 手機 半開, id: phone-halfway }
           - { part: 手機 收拾, id: phone-tidying }
           - { part: 手機 容器, id: phone-containers }
+          - { part: 手機 丟容器, id: phone-containers-throw }
+          - { part: 手機 容器存, id: phone-containers-save }
           - { part: 手機 倒出來, id: phone-pouring }
           - { part: 手機 疊著拿, id: phone-stacks }
           - { part: 手機 疊著轉, id: phone-stacks-turn }
@@ -109,6 +120,13 @@ jobs:
           - { part: 手機 疊著存, id: phone-stacks-save }
           - { part: 手機 疊著還原, id: phone-stacks-reset }
           - { part: 手機 疊著放, id: phone-stacks-back }
+          - { part: 手機 水, id: phone-water }
+          - { part: 手機 倒水, id: phone-pour-water }
+          - { part: 手機 接水, id: phone-catch-water }
+          - { part: 手機 濕痕, id: phone-puddles }
+          - { part: 手機 乾掉, id: phone-drying }
+          - { part: 手機 灑水, id: phone-spill-water }
+          - { part: 手機 端水, id: phone-carry-water }
           - { part: 操作, id: controls }
           - { part: 小物, id: small-items }
     steps:
