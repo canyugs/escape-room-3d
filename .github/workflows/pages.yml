@@ -69,6 +69,7 @@ jobs:
           - { part: 桌機 椅子, id: desktop-chair }
           - { part: 桌機 半開, id: desktop-halfway }
           - { part: 桌機 收拾, id: desktop-tidying }
+          - { part: 桌機 容器, id: desktop-containers }
           - { part: 手機 讀取, id: phone-loading }
           - { part: 手機 抽屜 走動, id: phone-drawers }
           - { part: 手機 燈光 電腦, id: phone-lights }
@@ -85,6 +86,7 @@ jobs:
           - { part: 手機 椅子, id: phone-chair }
           - { part: 手機 半開, id: phone-halfway }
           - { part: 手機 收拾, id: phone-tidying }
+          - { part: 手機 容器, id: phone-containers }
           - { part: 操作, id: controls }
           - { part: 小物, id: small-items }
     steps:

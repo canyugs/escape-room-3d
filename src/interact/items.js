@@ -67,14 +67,15 @@ export function createItems(ctx) {
   };
   // 放大時貼圖斜看也要清楚
   const best = world.renderer.capabilities.getMaxAnisotropy(), sharpen = o => o.traverse(q => { if (q.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap']) { const t = q.material[k]; if (t && t.anisotropy < best) { t.anisotropy = best; t.needsUpdate = true; } } });
-  const still = o => { o.children.forEach(c => { if (c.userData.rest) { c.position.copy(c.userData.rest.p); c.rotation.copy(c.userData.rest.r); c.scale.copy(c.userData.rest.s); } }); }, rest = o => o.children.forEach(c => { c.userData.rest ||= { p: c.position.clone(), r: c.rotation.clone(), s: c.scale.clone() }; });
+  // 杯子裡裝的東西也掛在它下面：只借用這次近看期間的位置，離開就忘掉
+  const still = o => { o.children.forEach(c => { if (c.userData.rest) { c.position.copy(c.userData.rest.p); c.rotation.copy(c.userData.rest.r); c.scale.copy(c.userData.rest.s); if (c.userData.prop) delete c.userData.rest; } }); }, rest = o => o.children.forEach(c => { c.userData.rest ||= { p: c.position.clone(), r: c.rotation.clone(), s: c.scale.clone() }; });
   return {
     pose: o => POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t, o) || [], content: o => EXTRA[kind(o)],
     enter(o) { sharpen(o); rest(o); paint(); }, exit(o) { ring = squash = tilt = 0; still(o); foldTo = 0; setFold(0); pour(level); phone.on = true; paint(); },
     update(dt, o) {
       if (!o) return; const n = kind(o); if (n === 'phone') paint(); if (n === 'remote' && tv()?.list.tv?.unit.isOn() && (tv.t = (tv.t || 0) + dt) > .5) { tv.t = 0; world.closeup.stale = true; }
       if (n === 'paper_ball' && fold !== foldTo) setFold(T.MathUtils.clamp(fold + Math.sign(foldTo - fold) * dt / .7, 0, 1));
-      if (n === 'water_cup') { if (Math.abs(seen - level) > .001) pour(seen + (level - seen) * Math.min(1, dt * 5)); if (tilt > 0) { tilt = Math.max(0, tilt - dt / .9); o.children.forEach(c => c.rotation.x = c.userData.rest.r.x + Math.sin(tilt * Math.PI) * .35); } }
+      if (n === 'water_cup') { if (Math.abs(seen - level) > .001) pour(seen + (level - seen) * Math.min(1, dt * 5)); if (tilt > 0) { tilt = Math.max(0, tilt - dt / .9); const a = Math.sin(tilt * Math.PI) * .35, q = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), a); o.children.forEach(c => { const r = c.userData.rest; if (c.userData.prop) { c.position.copy(r.p).applyQuaternion(q); c.quaternion.setFromEuler(r.r).premultiply(q); } else c.rotation.x = r.r.x + a; }); } }
       if (ring > 0) { ring = Math.max(0, ring - dt); o.children.forEach(c => c.rotation.z = c.userData.rest.r.z + Math.sin(ring * (n === 'key_ring' ? 34 : 90)) * (n === 'key_ring' ? .12 : .025) * Math.min(1, ring * 5)); }
       if (squash > 0) { squash = Math.max(0, squash - dt / .8); const s = Math.sin(squash * Math.PI) * .28; o.children.forEach(c => c.scale.set(1 + s * .12, 1 - s, 1 + s * .12)); }
     },
