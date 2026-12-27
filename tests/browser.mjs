@@ -1,7 +1,8 @@
 // 測試共用：開瀏覽器、等待、抓錯誤。沒有顯示卡的機器（CI，或自己設 SOFT=1）改用軟體算圖，畫面很慢，所以等待看「房間裡的時間」，不只看時鐘。
 import { chromium } from 'playwright-core';
 export const URL0 = process.env.URL || 'http://localhost:4173/', soft = !!(process.env.SOFT || process.env.CI), slow = +process.env.SLOW || (soft ? 15 : 1);
-export const launch = () => chromium.launch({ channel: 'chrome', args: soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : ['--enable-gpu'] });
+// 分頁當掉時 Playwright 只說 Target crashed；把 Chrome 給的原因和代碼也印出來
+export const launch = async () => { const b = await chromium.launch({ channel: 'chrome', args: soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : ['--enable-gpu'] }); const s = await b.newBrowserCDPSession(); s.on('Target.targetCrashed', e => console.log(`! 分頁當掉：${e.status}，代碼 ${e.errorCode}`)); await s.send('Target.setDiscoverTargets', { discover: true }); return b; };
 // 等到 f(arg) 成立。期限看房間裡的時間：房間走了 limit 毫秒還不成立就是失敗，跟機器快慢無關。
 // 另外三種也會停：時鐘上限（畫面極慢或整頁卡死）、房間的鐘不走了、room 還沒出現（這時沒有房間時間，只能看時鐘）。失敗訊息會寫明是哪一種。
 const probe = (f, a, id, limit, wall, load) => {

@@ -49,6 +49,7 @@ jobs:
       fail-fast: false
       matrix: # 組名對應 tests/checks.mjs，少一組測試就會失敗
         include:
+          - { part: 桌機 讀取, id: desktop-loading }
           - { part: 桌機 抽屜, id: desktop-drawers }
           - { part: 桌機 走動, id: desktop-walking }
           - { part: 桌機 燈光, id: desktop-lights }
@@ -68,6 +69,7 @@ jobs:
           - { part: 桌機 椅子, id: desktop-chair }
           - { part: 桌機 半開, id: desktop-halfway }
           - { part: 桌機 收拾, id: desktop-tidying }
+          - { part: 手機 讀取, id: phone-loading }
           - { part: 手機 抽屜 走動, id: phone-drawers }
           - { part: 手機 燈光 電腦, id: phone-lights }
           - { part: 手機 書本 畫畫, id: phone-books }

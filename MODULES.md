@@ -13,6 +13,7 @@ UI text and docs: Traditional Chinese (Taiwan). No real brands. Static site, no 
 | Screens | `src/modules/screens/` | computer desktop, TV channels |
 | Activities | `src/modules/activities/`, `src/modules/audio/` | books, drawing paper, sounds |
 
+- `src/boot.js` is the one classic script and the one global (`window.roomLoad`): the build inlines it into `index.html` so it runs before any module. It downloads every model, texture and the physics engine once (`get(url)` returns the bytes) and owns the loading bar (`step(name)`, `parsed()`, `ready()`). New start-up files go through `get()`, never a plain `fetch`.
 - Modules do not import from each other; `src/interact/` connects them to the room. The runtime dependencies are Three.js and Rapier (`@dimforge/rapier3d-compat`, WebAssembly). Both are bundled and served from the site itself.
 - Dev server ports used in the docs: room 4173, screens demo 4181, activities demo 4182.
 
