@@ -90,6 +90,15 @@ jobs:
           - { part: 桌機 乾掉, id: desktop-drying }
           - { part: 桌機 灑水, id: desktop-spill-water }
           - { part: 桌機 端水, id: desktop-carry-water }
+          - { part: 桌機 搬動, id: desktop-moving }
+          - { part: 桌機 搬重物, id: desktop-heavy }
+          - { part: 桌機 搬一疊, id: desktop-heavy-stacks }
+          - { part: 桌機 搬盒子, id: desktop-box-stacks }
+          - { part: 桌機 濕著搬, id: desktop-moving-wet }
+          - { part: 桌機 搬螢幕, id: desktop-screens }
+          - { part: 桌機 推著走, id: desktop-pushing }
+          - { part: 桌機 電線, id: desktop-cords }
+          - { part: 桌機 搬完, id: desktop-after-moving }
           - { part: 手機 讀取, id: phone-loading }
           - { part: 手機 抽屜 走動, id: phone-drawers }
           - { part: 手機 燈光 電腦, id: phone-lights }
@@ -127,6 +136,15 @@ jobs:
           - { part: 手機 乾掉, id: phone-drying }
           - { part: 手機 灑水, id: phone-spill-water }
           - { part: 手機 端水, id: phone-carry-water }
+          - { part: 手機 搬動, id: phone-moving }
+          - { part: 手機 搬重物, id: phone-heavy }
+          - { part: 手機 搬一疊, id: phone-heavy-stacks }
+          - { part: 手機 搬盒子, id: phone-box-stacks }
+          - { part: 手機 濕著搬, id: phone-moving-wet }
+          - { part: 手機 搬螢幕, id: phone-screens }
+          - { part: 手機 推著走, id: phone-pushing }
+          - { part: 手機 電線, id: phone-cords }
+          - { part: 手機 搬完, id: phone-after-moving }
           - { part: 操作, id: controls }
           - { part: 小物, id: small-items }
     steps:

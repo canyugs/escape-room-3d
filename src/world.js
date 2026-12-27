@@ -43,10 +43,12 @@ export async function createWorld(host, config, quality) {
   const ceil = lamp(at('ceiling_light__bulb').setY(2.32), 6, '#ffe2bd', low ? 512 : 1024), desk = lamp(at('desk_lamp__bulb'), 1.3, '#ffc98f', 512), tv = new T.PointLight('#a8c4ff', 0, 5, 2); tv.position.set(.95, .95, 1.55); scene.add(tv);
   const sun = new T.DirectionalLight('#fff', 3); sun.position.set(3.5, 7.2, -7); sun.target.position.set(0, 1.2, 0); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 4, far: 15 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .02; sun.shadow.radius = 3; scene.add(sun, sun.target);
   const pm = new T.PMREMGenerator(r); let env, exposure = 1, target = 1; const L = { night: false, ceiling: false, lamp: false, curtain: 1, tv: 0 }, glow = (n, on, col) => { const root = get(n); root?.traverse(b => { if (b.isMesh) { b.material.emissive.set(on ? col : '#000'); b.material.emissiveIntensity = 3; } }); };
+  // 烘好的檯燈光只對檯燈原本的位置是對的：它被搬走（away 0..1）就淡掉，換成一點均勻的暖光
+  let away = 0; const bounce = I => { const W = weights.value; W[1].set(1, .86, .68).multiplyScalar(I[1] * L.ceiling * 1.6).addScaledVector(C(1, .74, .47), I[1] * L.lamp * away * .22); W[2].set(1, .74, .47).multiplyScalar(I[2] * L.lamp * 2 * (1 - away)); };
   function light(ch = {}) {
     Object.assign(L, ch); const I = lmi?.intensity || [0, 0, 0], d = L.night ? .014 : .1 + .9 * L.curtain, W = weights.value;
     if (flat) flat.intensity = L.night ? .05 + .7 * L.ceiling + .12 * L.lamp : .3 + .6 * L.curtain + .3 * L.ceiling;
-    W[0].set(1, .975, .94).multiplyScalar(I[0] * d * 3); if (L.night) W[0].multiply(C(.6, .8, 1.3)); W[1].set(1, .86, .68).multiplyScalar(I[1] * L.ceiling * 1.6); W[2].set(1, .74, .47).multiplyScalar(I[2] * L.lamp * 2);
+    W[0].set(1, .975, .94).multiplyScalar(I[0] * d * 3); if (L.night) W[0].multiply(C(.6, .8, 1.3)); bounce(I);
     sun.color.set(L.night ? '#8fb0ff' : '#fff0d8'); sun.intensity = L.night ? .06 : 6; ceil.visible = L.ceiling; desk.visible = L.lamp; ceil.intensity = 6; glow('ceiling_light__bulb', L.ceiling, '#ffe6c4'); { const b = get('ceiling_light__bulb'); if (b?.material && !L.ceiling) { b.material.emissive.set('#fff3df'); b.material.emissiveIntensity = L.night ? .004 : .16 * L.curtain + .02; } } glow('ceiling_light__diffuser', L.ceiling, '#ffe6c4'); glow('desk_lamp__bulb', L.lamp, '#ffd7a0');
     target = !L.night ? 2.8 - 1.2 * L.ceiling - .2 * L.lamp + .9 * (1 - L.curtain) : L.ceiling ? 1.45 : L.lamp ? 2.7 : 5; r.shadowMap.needsUpdate = true;
     camera.visible = false; const old = env; scene.environment = null; outside.set(L.night, L.night ? .45 : 1.75); env = pm.fromScene(scene, .02, .05, 200, { position: C(0, 1.3, .2) }); outside.set(L.night, L.night ? (L.ceiling ? .55 : .5) : .7); scene.environment = env.texture; old?.dispose(); camera.visible = true;
@@ -71,5 +73,5 @@ export async function createWorld(host, config, quality) {
     }
     if (!contact) probe.dispose();
   };
-  const api = { dim: 1, closeup, warmLights, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, L, tv, missing, shadows() { r.shadowMap.needsUpdate = true; }, instant() { exposure = target; }, render(dt) { exposure += (target * api.dim - exposure) * Math.min(1, dt * 2.5); r.info.autoReset = false; r.info.reset(); closeup.render(dt, draw); } }; return api;
+  const api = { dim: 1, closeup, warmLights, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, L, tv, desk, lampAway(k) { if (Math.abs(k - away) > .004 || k !== away && !(k % 1)) { away = k; bounce(lmi?.intensity || [0, 0, 0]); } }, missing, shadows() { r.shadowMap.needsUpdate = true; }, instant() { exposure = target; }, render(dt) { exposure += (target * api.dim - exposure) * Math.min(1, dt * 2.5); r.info.autoReset = false; r.info.reset(); closeup.render(dt, draw); } }; return api;
 }
