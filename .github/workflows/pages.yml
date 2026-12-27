@@ -72,6 +72,15 @@ jobs:
           - { part: 桌機 收拾, id: desktop-tidying }
           - { part: 桌機 容器, id: desktop-containers }
           - { part: 桌機 倒出來, id: desktop-pouring }
+          - { part: 桌機 疊著拿, id: desktop-stacks }
+          - { part: 桌機 疊著轉, id: desktop-stacks-turn }
+          - { part: 桌機 疊著抽, id: desktop-stacks-middle }
+          - { part: 桌機 疊著盒子, id: desktop-stacks-box }
+          - { part: 桌機 滑下來, id: desktop-stacks-fall }
+          - { part: 桌機 撞散, id: desktop-stacks-bump }
+          - { part: 桌機 疊著存, id: desktop-stacks-save }
+          - { part: 桌機 疊著還原, id: desktop-stacks-reset }
+          - { part: 桌機 疊著放, id: desktop-stacks-back }
           - { part: 手機 讀取, id: phone-loading }
           - { part: 手機 抽屜 走動, id: phone-drawers }
           - { part: 手機 燈光 電腦, id: phone-lights }
@@ -91,6 +100,15 @@ jobs:
           - { part: 手機 收拾, id: phone-tidying }
           - { part: 手機 容器, id: phone-containers }
           - { part: 手機 倒出來, id: phone-pouring }
+          - { part: 手機 疊著拿, id: phone-stacks }
+          - { part: 手機 疊著轉, id: phone-stacks-turn }
+          - { part: 手機 疊著抽, id: phone-stacks-middle }
+          - { part: 手機 疊著盒子, id: phone-stacks-box }
+          - { part: 手機 滑下來, id: phone-stacks-fall }
+          - { part: 手機 撞散, id: phone-stacks-bump }
+          - { part: 手機 疊著存, id: phone-stacks-save }
+          - { part: 手機 疊著還原, id: phone-stacks-reset }
+          - { part: 手機 疊著放, id: phone-stacks-back }
           - { part: 操作, id: controls }
           - { part: 小物, id: small-items }
     steps:
