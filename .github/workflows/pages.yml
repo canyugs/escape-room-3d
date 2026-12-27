@@ -42,7 +42,7 @@ jobs:
     name: 測試（${{ matrix.part }}）
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 25 # 沒有顯示卡，3D 畫面用軟體算，很慢；每組平常約 10 分鐘內
+    timeout-minutes: 35 # 沒有顯示卡，3D 畫面用軟體算，很慢；每組平常約 10 分鐘內，遇到慢的機器會到兩倍多
     permissions:
       contents: read
     strategy:
@@ -66,10 +66,12 @@ jobs:
           - { part: 桌機 墊紙, id: desktop-paper-under }
           - { part: 桌機 拖曳, id: desktop-dragging }
           - { part: 桌機 姿勢, id: desktop-postures }
+          - { part: 桌機 蹲下, id: desktop-crouching }
           - { part: 桌機 椅子, id: desktop-chair }
           - { part: 桌機 半開, id: desktop-halfway }
           - { part: 桌機 收拾, id: desktop-tidying }
           - { part: 桌機 容器, id: desktop-containers }
+          - { part: 桌機 倒出來, id: desktop-pouring }
           - { part: 手機 讀取, id: phone-loading }
           - { part: 手機 抽屜 走動, id: phone-drawers }
           - { part: 手機 燈光 電腦, id: phone-lights }
@@ -83,10 +85,12 @@ jobs:
           - { part: 手機 墊紙, id: phone-paper-under }
           - { part: 手機 拖曳, id: phone-dragging }
           - { part: 手機 姿勢, id: phone-postures }
+          - { part: 手機 蹲下, id: phone-crouching }
           - { part: 手機 椅子, id: phone-chair }
           - { part: 手機 半開, id: phone-halfway }
           - { part: 手機 收拾, id: phone-tidying }
           - { part: 手機 容器, id: phone-containers }
+          - { part: 手機 倒出來, id: phone-pouring }
           - { part: 操作, id: controls }
           - { part: 小物, id: small-items }
     steps:

@@ -38,7 +38,7 @@ export async function loading(T, br, main, phone, dev, shot) {
 
   const c = gate(), held = new Set(['bed.glb', 'desk.glb', 'chair.glb']);
   await check('讀取條：網路停住會提醒，恢復就接著走', n => held.has(n) ? { wait: c.wait } : {}, async o => {
-    await o.go(); await o.says('網路好像停住了'); const n = await o.n(); if (!await o.p.isVisible('#retry')) throw Error('沒有「重試」'); c.go(); await o.done(); await o.enter(); const many = [...o.link.hits].filter(x => x[1] > 1); if (many.length) throw Error('恢復後又重新下載 ' + many.join(' ')); return `停在 ${n}%`; });
+    o.p.setDefaultTimeout(60000 * slow); /* 安靜 20 秒才會提醒，前面還要先真的下載完其他檔案 */ await o.go(); await o.says('網路好像停住了'); const n = await o.n(); if (!await o.p.isVisible('#retry')) throw Error('沒有「重試」'); c.go(); await o.done(); await o.enter(); const many = [...o.link.hits].filter(x => x[1] > 1); if (many.length) throw Error('恢復後又重新下載 ' + many.join(' ')); return `停在 ${n}%`; });
 
   let d = gate(); const sizes = phone ? [[390, 844], [844, 390], [320, 568], [667, 375]] : [[1280, 800], [900, 500], [1920, 1080]];
   await check('讀取條：直向橫向都不破版，有無障礙屬性、尊重減少動態效果', (n, k) => n === 'bed.glb' ? k < 2 ? { wait: d.wait, cut: .5, length: true } : { wait: d.wait } : {}, async o => {
