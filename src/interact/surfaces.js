@@ -19,6 +19,12 @@ export function createSurfaces(scene) {
       }
     }
     for (const e of used) { let d = 0, T = 0; for (let at = head[e]; at >= 0; at = next[at]) if (sheet) out.push(e, y[at] - .004, y[at]); else if (up[at]) { if (!d++) T = y[at]; } else if (d && !--d) out.push(e, y[at], T); if (d) out.push(e, T - THIN, T); head[e] = -1; }
+    // 杯口、膠帶邊、剪刀這種比一欄還細的，欄位中心量不到：用頂點補上；鉛筆的筆桿中間沒有頂點，沿著長邊補
+    if (!sheet && q.geometry.boundingSphere.radius < .12) { const tops = new Map(), rim = new Map(), has = (e, h) => (tops.get(e) ?? -9) > h - .004; for (let i = 0; i < out.length; i += 3) tops.set(out[i], Math.max(out[i + 2], tops.get(out[i]) ?? -9)); let foot = 9; const spot = (x, h, z) => { const e = cellOf(x, z); if (e >= 0 && h > (rim.get(e) ?? -9) && !has(e, h) && !has(e - 1, h) && !has(e + 1, h) && !has(e - NX, h) && !has(e + NX, h)) rim.set(e, h); }; for (let i = 0; i < w.length; i += 3) { spot(w[i], w[i + 1], w[i + 2]); foot = Math.min(foot, w[i + 1]); }
+      for (let t = 0; t < n; t++) { const a = (ix ? ix.getX(t) : t) * 3, j = t % 3 < 2 ? t + 1 : t - 2, b = (ix ? ix.getX(j) : j) * 3, dx = w[b] - w[a], dy = w[b + 1] - w[a + 1], dz = w[b + 2] - w[a + 2], m = Math.hypot(dx, dz) / S * 2 | 0; for (let q = 1; q < m; q++) spot(w[a] + dx * q / m, w[a + 1] + dy * q / m, w[a + 2] + dz * q / m); }
+      for (const [e, h] of rim) { out.push(e, Math.max(h - .02, Math.min(foot, h - .002)), h); tops.set(e, h); }
+      // 杯口、膠帶中間的洞比面紙小很多：紙會架在上面，稍微往下垂，不會整張掉進去
+      let R = -9, i0 = NX, i1 = 0, k0 = NZ, k1 = 0; for (const [e, h] of tops) { if (h > R) R = h; const i = e % NX, k = e / NX | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); k0 = Math.min(k0, k); k1 = Math.max(k1, k); } const edge = (i, k) => (tops.get(k * NX + i) ?? -9) > R - .005; for (let k = k0 + 1; k < k1; k++) for (let i = i0 + 1; i < i1; i++) { if (edge(i, k) || (tops.get(k * NX + i) ?? -9) > R - .01) continue; const ring = SIDES.every(([a, b]) => { for (let x = i + a, z = k + b; x >= i0 && x <= i1 && z >= k0 && z <= k1; x += a, z += b) if (edge(x, z)) return true; return false; }); if (ring) out.push(k * NX + i, R - .02, R - .004); } }
     return out;
   }
   const far = o => { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius > 20; }; // 天空不算
@@ -37,6 +43,8 @@ export function createSurfaces(scene) {
     // 從 from 掉到 y，中間最高的檯面；沒有就是 -9
     top(c, from, y) { let t = -9; for (let j = start[c], e = start[c + 1]; j < e; j++) if (hi[j] > y && hi[j] <= from + .004 && hi[j] > t) t = hi[j]; return t; },
     inside(c, y) { for (let j = start[c], e = start[c + 1]; j < e; j++) if (y < hi[j] - .001 && y > lo[j] + .001) return true; return false; },
+    // 原本躺在 base 上、高度到 y 的紙，中間有沒有東西壓進來（馬克杯是空心的，杯底比紙的皺摺還低也算）
+    covers(c, base, y) { for (let j = start[c], e = start[c + 1]; j < e; j++) if (lo[j] > base - .012 && lo[j] < y && hi[j] > base + .003) return true; return false; },
     // 這一欄從 y 往上，第一個不在實心裡的高度（枕頭疊在床上這種，會一路爬到最外面）
     above(c, y) { for (let j = start[c], e = start[c + 1]; j < e; j++) if (y < hi[j] - .001 && y > lo[j] + .001) { y = hi[j]; j = start[c] - 1; } return y; },
     // 陷在實心裡時最近的出口：往上，或往旁邊幾欄。寫進 out（x、y、z 要移動多少），回傳距離；太遠就是 0
