@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 const S = .0125, NX = 304, NZ = 368, X0 = -1.9, Z0 = -2.3, CELLS = NX * NZ, THIN = .05, SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const cellOf = (x, z) => { const i = (x - X0) / S | 0, k = (z - Z0) / S | 0; return i < 0 || k < 0 || i >= NX || k >= NZ ? -1 : k * NX + i; };
 export function createSurfaces(scene) {
-  const known = new Map(), head = new Int32Array(CELLS).fill(-1), start = new Int32Array(CELLS + 1), peak = new Float32Array(CELLS + 1).fill(-9); let lo = new Float32Array(0), hi = lo, keep = null;
+  const known = new Map(), head = new Int32Array(CELLS).fill(-1), start = new Int32Array(CELLS + 1), peak = new Float32Array(CELLS + 1).fill(-9); let lo = new Float32Array(0), hi = lo, thin = new Uint8Array(0), keep = null;
   // 一個網格：每欄由上往下數，進去、出來配成一段；沒有底面的（地板、薄片）給一點厚度
   function raster(q) {
     const p = q.geometry.attributes.position, ix = q.geometry.index, n = ix ? ix.count : p.count, w = new Float32Array(p.count * 3), v = new Vector3(), cell = [], y = [], up = [], next = [], used = [], out = [], sheet = q.userData.tissue;
@@ -27,30 +27,32 @@ export function createSurfaces(scene) {
       let R = -9, i0 = NX, i1 = 0, k0 = NZ, k1 = 0; for (const [e, h] of tops) { if (h > R) R = h; const i = e % NX, k = e / NX | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); k0 = Math.min(k0, k); k1 = Math.max(k1, k); } const edge = (i, k) => (tops.get(k * NX + i) ?? -9) > R - .005; for (let k = k0 + 1; k < k1; k++) for (let i = i0 + 1; i < i1; i++) { if (edge(i, k) || (tops.get(k * NX + i) ?? -9) > R - .01) continue; const ring = SIDES.every(([a, b]) => { for (let x = i + a, z = k + b; x >= i0 && x <= i1 && z >= k0 && z <= k1; x += a, z += b) if (edge(x, z)) return true; return false; }); if (ring) out.push(k * NX + i, R - .02, R - .004); } }
     return out;
   }
+  // 垃圾桶這種寬口容器的壁：布料另外照形狀算（cloth.js 的 wall），查表時可以跳過（bare），才不會兩邊互推
+  const walls = (o, s, cups) => { const w = new Uint8Array(s.length / 3); let k = null; for (let q = o; q && !k; q = q.parent) k = cups.find(c => c.o === q); if (!k) return w; const e = k.to; for (let i = 0; i < w.length; i++) { const c = s[i * 3], x = X0 + (c % NX + .5) * S, y = s[i * 3 + 2], z = Z0 + ((c / NX | 0) + .5) * S, h = e[1] * x + e[5] * y + e[9] * z + e[13]; w[i] = h > k.floor + .006 && Math.hypot(e[0] * x + e[4] * y + e[8] * z + e[12], e[2] * x + e[6] * y + e[10] * z + e[14]) > k.hole(h) - S; } return w; };
   const far = o => { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius > 20; }; // 天空不算
   const same = (a, b) => { for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-5) return false; return true; };
   const api = {
     // 只重算有移動的東西；keep 是正在近看、暫時不在房間裡，但位置還留著的那一樣
-    refresh(skip) {
-      let changed = false; const seen = new Set(), walk = o => { if (!o.visible || o === skip || o.isLight || o.isCamera) return; if (o.isMesh && !o.userData.ghost && !far(o)) { seen.add(o); const k = known.get(o); if (!k || k.g !== o.geometry || !same(k.m, o.matrixWorld.elements)) { known.set(o, { g: o.geometry, m: o.matrixWorld.elements.slice(), s: raster(o) }); changed = true; } } for (const c of o.children) walk(c); };
+    refresh(skip, cups = []) {
+      let changed = false; const seen = new Set(), walk = o => { if (!o.visible || o === skip || o.isLight || o.isCamera) return; if (o.isMesh && !o.userData.ghost && !far(o)) { seen.add(o); const k = known.get(o); if (!k || k.g !== o.geometry || !same(k.m, o.matrixWorld.elements)) { const s = raster(o); known.set(o, { g: o.geometry, m: o.matrixWorld.elements.slice(), s, w: walls(o, s, cups) }); changed = true; } } for (const c of o.children) walk(c); };
       scene.updateMatrixWorld(); walk(scene); for (const o of known.keys()) if (!seen.has(o) && !keep?.has(o)) { known.delete(o); changed = true; } if (!changed) return false;
       start.fill(0); let n = 0; for (const { s } of known.values()) { n += s.length / 3; for (let i = 0; i < s.length; i += 3) start[s[i] + 1]++; } for (let i = 0; i < CELLS; i++) start[i + 1] += start[i];
-      const at = start.slice(); peak.fill(-9); lo = new Float32Array(n); hi = new Float32Array(n); for (const { s } of known.values()) for (let i = 0; i < s.length; i += 3) { const j = at[s[i]]++; lo[j] = s[i + 1]; hi[j] = s[i + 2]; if (hi[j] > peak[s[i]]) peak[s[i]] = hi[j]; } return true;
+      const at = start.slice(); peak.fill(-9); lo = new Float32Array(n); hi = new Float32Array(n); thin = new Uint8Array(n); for (const { s, w } of known.values()) for (let i = 0; i < s.length; i += 3) { const j = at[s[i]]++; lo[j] = s[i + 1]; hi[j] = s[i + 2]; thin[j] = w[i / 3]; if (hi[j] > peak[s[i]]) peak[s[i]] = hi[j]; } return true;
     },
     keep(o) { keep = o && new Set(); o?.traverse(q => keep.add(q)); },
     // 這一欄最高的地方：比它還高就不用查了
     peak: c => peak[c],
     // 從 from 掉到 y，中間最高的檯面；沒有就是 -9
-    top(c, from, y) { let t = -9; for (let j = start[c], e = start[c + 1]; j < e; j++) if (hi[j] > y && hi[j] <= from + .004 && hi[j] > t) t = hi[j]; return t; },
-    inside(c, y) { for (let j = start[c], e = start[c + 1]; j < e; j++) if (y < hi[j] - .001 && y > lo[j] + .001) return true; return false; },
+    top(c, from, y, bare) { let t = -9; for (let j = start[c], e = start[c + 1]; j < e; j++) if (hi[j] > y && hi[j] <= from + .004 && hi[j] > t && !(bare && thin[j])) t = hi[j]; return t; },
+    inside(c, y, bare) { for (let j = start[c], e = start[c + 1]; j < e; j++) if (y < hi[j] - .001 && y > lo[j] + .001 && !(bare && thin[j])) return true; return false; },
     // 原本躺在 base 上、高度到 y 的紙，中間有沒有東西壓進來（馬克杯是空心的，杯底比紙的皺摺還低也算）
     covers(c, base, y) { for (let j = start[c], e = start[c + 1]; j < e; j++) if (lo[j] > base - .012 && lo[j] < y && hi[j] > base + .003) return true; return false; },
     // 這一欄從 y 往上，第一個不在實心裡的高度（枕頭疊在床上這種，會一路爬到最外面）
-    above(c, y) { for (let j = start[c], e = start[c + 1]; j < e; j++) if (y < hi[j] - .001 && y > lo[j] + .001) { y = hi[j]; j = start[c] - 1; } return y; },
+    above(c, y, bare) { for (let j = start[c], e = start[c + 1]; j < e; j++) if (y < hi[j] - .001 && y > lo[j] + .001 && !(bare && thin[j])) { y = hi[j]; j = start[c] - 1; } return y; },
     // 陷在實心裡時最近的出口：往上，或往旁邊幾欄。寫進 out（x、y、z 要移動多少），回傳距離；太遠就是 0
-    exit(x, y, z, out, max = .1) {
-      const c = cellOf(x, z); if (c < 0) return 0; const up = api.above(c, y) - y; let found = 0; if (up < max) { out[0] = out[2] = 0; out[1] = found = up; }
-      for (let r = 1; r * S < (found || max); r++) for (const [i, k] of SIDES) { const o = cellOf(x + i * r * S, z + k * r * S); if (o >= 0 && !api.inside(o, y)) { out[0] = i * r * S; out[1] = 0; out[2] = k * r * S; return r * S; } } return found;
+    exit(x, y, z, out, bare, max = .1) {
+      const c = cellOf(x, z); if (c < 0) return 0; const up = api.above(c, y, bare) - y; let found = 0; if (up < max) { out[0] = out[2] = 0; out[1] = found = up; }
+      for (let r = 1; r * S < (found || max); r++) for (const [i, k] of SIDES) { const o = cellOf(x + i * r * S, z + k * r * S); if (o >= 0 && !api.inside(o, y, bare)) { out[0] = i * r * S; out[1] = 0; out[2] = k * r * S; return r * S; } } return found;
     },
   }; return api;
 }

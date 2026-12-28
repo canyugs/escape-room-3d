@@ -1,7 +1,7 @@
 // 面紙：一盒 30 張，抽一張少一張。抽出來的每一張都是真的布料模擬，飄落、癱在碰到的東西上，停了就定住不再計算。
 // 30 張各有一筆紀錄，永遠剛好在其中一種狀態：box 盒裡、hand 捏著、fall 落下、rest 散落、out 近看、toss 丟出去、bin 垃圾桶裡。所以總數不會變。
 import * as T from 'three';
-import { M, N, SIZE, STEP, cloth, skin, step } from './cloth.js';
+import { M, N, SIZE, STEP, cloth, skin, step, trim } from './cloth.js';
 import { drape } from './drape.js';
 import { cellOf, createSurfaces } from './surfaces.js';
 import { crumpled } from './items.js';
@@ -48,7 +48,7 @@ export function create(ctx) {
     const cam = world.camera, f = cam.getWorldDirection(new V()).setY(0).normalize(), yaw = Math.atan2(-f.x, -f.z); refresh(); for (let d = .5; d >= 0; d -= .1) { anchor.copy(cam.position).addScaledVector(f, d); anchor.set(T.MathUtils.clamp(anchor.x, -1.45, 1.45), cam.position.y - .2, T.MathUtils.clamp(anchor.z, -1.85, 1.85)); const e = cellOf(anchor.x, anchor.z); if (!field.inside(e, anchor.y) && field.top(e, anchor.y + .1, anchor.y - .3) < -8) break; }
     stage.quaternion.setFromAxisAngle(new V(1, 0, 0), UPRIGHT).multiply(new T.Quaternion().setFromAxisAngle(new V(0, 1, 0), -yaw)); inner.position.copy(anchor).negate();
   }, sync = () => { stage.position.copy(box.parent.position); stage.updateMatrixWorld(true); box.updateWorldMatrix(true, false); }, toRoom = p => inner.worldToLocal(p), boxPoint = (x, y, z) => { const p = box.localToWorld(new V(x, y, z)); return open ? toRoom(p) : p; }; // 盒子拿在手上時本來就在房間裡，不用換算
-  const refresh = () => { stale = 0; return field.refresh(pickup.held); };
+  const refresh = () => { stale = 0; return field.refresh(pickup.held, cups()); };
 
   // 從盒子裡冒出來的樣子：像折起來的扇子，上寬下窄
   const start = s => { const c = s.c = cloth(); for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) { const w = .56 - k * .03, L = SIZE / (N - 1), q = boxPoint((i - 4) * L * w + pull.side * .3 * (1 - k / N), SLOT + TIP + pull.lift - k * L * .97, (i % 2 - .5) * L * Math.sqrt(1 - w * w) + Math.sin(i * 1.3 + s.id) * .004); q.toArray(c.p, (k * N + i) * 3); } s.prev = c.p.slice(); };
@@ -84,8 +84,10 @@ export function create(ctx) {
   const binned = (s, k) => { place(s); pickup.remove(s.mesh); phys.remove(s.mesh, true); s.st = 'bin'; s.c = null; P.waste_bin.add(s.mesh); s.mesh.position.copy(nook(k)); s.mesh.rotation.set(s.id * 1.7, s.id * 2.3, s.id); s.proxy.removeFromParent(); };
   const toss = s => { if (s.crush) crushed(s); s.ball = true; shape(s); s.st = 'toss'; s.c = s.keep = null; world.scene.attach(s.mesh); const to = P.waste_bin.getWorldPosition(new V()).add(new V(0, .24, 0)), d = to.clone().sub(s.mesh.position), t = .42 + d.length() * .16; s.fly = { t: 0, end: t, from: s.mesh.position.clone(), v: d.divideScalar(t).add(new V(0, 4.9 * t, 0)) }; ctx.sound('paper', s.mesh, .5); ctx.save(); };
 
+  // 放得進一張紙的容器現在在哪裡（杯子、筆筒太小，紙只會架在上面，照查表就好）
+  const cups = () => { const l = []; for (const o of pickup.items) { const k = o !== pickup.held && phys.live.get(o)?.cup && pickup.cargo.cavity(o); if (!k || k.hole(k.rim) < .07 || !o.visible) continue; o.updateWorldMatrix(true, false); l.push({ ...k, o, to: inv0.copy(o.matrixWorld).invert().elements.slice(), from: o.matrixWorld.elements }); } return l; }, inv0 = new T.Matrix4();
   // 停下來就定住：補出來的點若陷進東西裡就抬上來；每張再錯開一點點，疊在一起才不會閃
-  const freeze = s => { s.st = 'rest'; s.base = null; s.pressed = false; fresh = true; still(s, true); if (!s.ball) { const g = s.sheet, a = g.attributes.position.array, m = (draw(s, s.c.p), s.mesh.position); for (let i = 0; i < a.length; i += 3) { const y = a[i + 1] + m.y, t = field.top(cellOf(a[i] + m.x, a[i + 2] + m.z), y + .02, y - .0012); if (t > -8) a[i + 1] = t + .0012 - m.y; else { const e = cellOf(a[i] + m.x, a[i + 2] + m.z), u = e < 0 ? y : field.above(e, y); if (u > y && u < y + .03) a[i + 1] = u + .0012 - m.y; } } m.y += s.id * .00011; finish(g, a, g.attributes.normal.array); } s.c = null; if (!s.ball) pickup.adopt(s.mesh); stale = Math.max(stale, .1); ctx.save(); };
+  const freeze = s => { s.st = 'rest'; s.base = null; s.pressed = false; fresh = true; still(s, true); if (!s.ball) { const g = s.sheet, a = g.attributes.position.array, m = (draw(s, s.c.p), s.mesh.position); for (let i = 0; i < a.length; i += 3) { const y = a[i + 1] + m.y, t = field.top(cellOf(a[i] + m.x, a[i + 2] + m.z), y + .02, y - .0012, true); if (t > -8) a[i + 1] = t + .0012 - m.y; else { const e = cellOf(a[i] + m.x, a[i + 2] + m.z), u = e < 0 ? y : field.above(e, y, true); if (u > y && u < y + .03) a[i + 1] = u + .0012 - m.y; } } trim(a, m, cups()); m.y += s.id * .00011; finish(g, a, g.attributes.normal.array); } s.c = null; if (!s.ball) pickup.adopt(s.mesh); stale = Math.max(stale, .1); ctx.save(); };
   // 東西落在紙上：紙很軟，被蓋住的地方就貼平在原本躺的那一面上，皺摺才不會從書或杯子裡穿出來。under 是剛停下來時每個點底下的高度，-9 是懸空或本來就貼著東西的，不管它
   const moved = (s, r) => { const p = points(s), m = new T.Matrix4().compose(r.pos, r.quat, new V(1, 1, 1)).multiply(s.mesh.matrixWorld.clone().invert()); for (let i = 0; i < p.length; i += 3) v.fromArray(p, i).applyMatrix4(m).toArray(p, i); return p; };
   const near = (x, z, t, y) => { for (let i = -1; i < 2; i++) for (let k = -1; k < 2; k++) { const e = cellOf(x + i * .0125, z + k * .0125); if (e >= 0 && field.covers(e, t, y)) return true; } return false; }; // 連旁邊一格：鉛筆比網格細，只看正下方會漏掉
@@ -104,10 +106,10 @@ export function create(ctx) {
     for (let i = 0; i < C * 3; i += 3) { v.fromArray(p, i).applyMatrix4(inv); if (Math.abs(v.x) > HX + .003 || Math.abs(v.z) > HZ + .003 || v.y > SLOT + .004 || v.y < 0) continue; if (!free && Math.abs(v.x) < .07 && Math.abs(v.z) < .02) continue; if (v.y > SLOT - .02) v.y = SLOT + .004; else { const dx = HX - Math.abs(v.x), dz = HZ - Math.abs(v.z); if (dx < dz) v.x = Math.sign(v.x) * (HX + .003); else v.z = Math.sign(v.z) * (HZ + .003); } v.applyMatrix4(fwd).toArray(p, i); if (free) { w[i] += ax * .12; w[i + 2] += az * .12; w[i + 1] = Math.max(-.3, w[i + 1]); } }
   };
   const tick = () => {
-    for (const s of S) {
+    const rims = cups(); for (const s of S) {
       if (s.st !== 'hand' && s.st !== 'fall') continue; if (s.crush) continue; if (s.ball) { if (s.st === 'fall') { if (!phys.live.get(s.mesh)?.body.isEnabled()) solid(s, false); else if (!s.mesh.userData.fall) freeze(s); } continue; }
       const c = s.c; s.prev.set(c.p); if (s.st === 'hand') { const d = v.copy(s.to).sub(s.at); d.clampLength(0, 3.4 * STEP); s.at.add(d); let j = 0; for (const q of c.pins.values()) q.lerp(d.copy(s.at).add(right).addScaledVector(right, j++ - 2), .5); }
-      const done = step(c, field, s.st === 'hand'); if (open ? s.session === session : pickup.held === box) avoid(s); if (done && s.st === 'fall') freeze(s);
+      const done = step(c, field, s.st === 'hand', rims); if (open ? s.session === session : pickup.held === box) avoid(s); if (done && s.st === 'fall') freeze(s);
     }
   }, right = new V();
 

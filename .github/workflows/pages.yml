@@ -1,19 +1,18 @@
-# 推上 main：建置 → 在 /escape-room-3d/ 子路徑下跑完整瀏覽器測試 → 全過才發布到 GitHub Pages。
-# 開 PR 時只建置和測試，不發布。模型與光照圖已經在 public/ 裡，這裡不需要 Blender。
+# 推上 main：建置 → 在 /escape-room-3d/ 子路徑下跑瀏覽器測試 → 全過才發布到 GitHub Pages。模型與光照圖已經在 public/ 裡，這裡不需要 Blender。
+# 測試分給一台有顯示卡的 Mac（room3d-checks）和很多台 GitHub 的電腦同時跑，分工寫在 tests/checks.mjs。那台 Mac 是自己的，會執行這裡的程式，所以不接受 pull_request 觸發。
 name: 測試與發布
 
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions: {}
 
-# 同一個分支一次只跑一輪；main 不中斷進行中的發布，PR 有新 commit 就取消舊的
+# 同一個分支一次只跑一輪，不中斷進行中的發布
 concurrency:
   group: site-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -22,6 +21,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    outputs:
+      github: ${{ steps.split.outputs.github }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,7 +32,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node tests/checks.mjs # 每一項檢查都有分組，下面的矩陣也沒有漏掉哪一組
+      - run: node tests/checks.mjs # 每一項檢查都有分組，每一組至少在一邊跑到
+      - id: split
+        run: node tests/checks.mjs --matrix >> "$GITHUB_OUTPUT"
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -39,166 +42,54 @@ jobs:
           retention-days: 7
 
   test:
-    name: 測試（${{ matrix.part }}）
+    name: 測試（Mac）
+    needs: build
+    runs-on: [self-hosted, macOS, ARM64, room3d-checks]
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      HOST_NAME: ${{ secrets.CHECKS_HOST_NAME }} # 只為了讓紀錄遮住電腦名稱
+    steps:
+      - uses: actions/checkout@v7 # 會先刪掉上一輪留下的所有檔案
+        with:
+          persist-credentials: false
+          clean: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --cache "$RUNNER_TEMP/npm"
+      # 測的就是等一下要發布的那一包，不重新建置
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-pages
+          path: .site
+      - run: mkdir dist && tar -xf .site/artifact.tar -C dist
+      - run: node tests/all.mjs mac
+        env:
+          CI: '' # 這台有顯示卡，照正常速度跑，不用軟體算圖
+          PARALLEL: 6
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-mac
+          path: tests/shots
+          if-no-files-found: ignore
+          retention-days: 7
+      - if: always()
+        run: git clean -ffdxq
+
+  github:
+    name: 測試（${{ matrix.parts }}）
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 35 # 沒有顯示卡，3D 畫面用軟體算，很慢；每組平常約 10 分鐘內，遇到慢的機器會到兩倍多
+    timeout-minutes: 40 # 沒有顯示卡，3D 畫面用軟體算，很慢
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      matrix: # 組名對應 tests/checks.mjs，少一組測試就會失敗
-        include:
-          - { part: 桌機 讀取, id: desktop-loading }
-          - { part: 桌機 抽屜, id: desktop-drawers }
-          - { part: 桌機 走動, id: desktop-walking }
-          - { part: 桌機 燈光, id: desktop-lights }
-          - { part: 桌機 電腦, id: desktop-computer }
-          - { part: 桌機 書本, id: desktop-books }
-          - { part: 桌機 畫畫, id: desktop-drawing }
-          - { part: 桌機 小東西, id: desktop-items }
-          - { part: 桌機 近看, id: desktop-closeup }
-          - { part: 桌機 細節, id: desktop-details }
-          - { part: 桌機 面紙, id: desktop-tissues }
-          - { part: 桌機 存檔, id: desktop-saving }
-          - { part: 桌機 丟撞, id: desktop-throwing }
-          - { part: 桌機 翻動, id: desktop-rummaging }
-          - { part: 桌機 亂丟, id: desktop-tossing-about }
-          - { part: 桌機 墊紙, id: desktop-paper-under }
-          - { part: 桌機 拖曳, id: desktop-dragging }
-          - { part: 桌機 姿勢, id: desktop-postures }
-          - { part: 桌機 蹲下, id: desktop-crouching }
-          - { part: 桌機 椅子, id: desktop-chair }
-          - { part: 桌機 半開, id: desktop-halfway }
-          - { part: 桌機 收拾, id: desktop-tidying }
-          - { part: 桌機 容器, id: desktop-containers }
-          - { part: 桌機 丟容器, id: desktop-containers-throw }
-          - { part: 桌機 容器存, id: desktop-containers-save }
-          - { part: 桌機 倒出來, id: desktop-pouring }
-          - { part: 桌機 疊著拿, id: desktop-stacks }
-          - { part: 桌機 疊著轉, id: desktop-stacks-turn }
-          - { part: 桌機 疊著抽, id: desktop-stacks-middle }
-          - { part: 桌機 疊著盒子, id: desktop-stacks-box }
-          - { part: 桌機 滑下來, id: desktop-stacks-fall }
-          - { part: 桌機 撞散, id: desktop-stacks-bump }
-          - { part: 桌機 疊著存, id: desktop-stacks-save }
-          - { part: 桌機 疊著還原, id: desktop-stacks-reset }
-          - { part: 桌機 疊著放, id: desktop-stacks-back }
-          - { part: 桌機 水, id: desktop-water }
-          - { part: 桌機 倒水, id: desktop-pour-water }
-          - { part: 桌機 接水, id: desktop-catch-water }
-          - { part: 桌機 濕痕, id: desktop-puddles }
-          - { part: 桌機 乾掉, id: desktop-drying }
-          - { part: 桌機 灑水, id: desktop-spill-water }
-          - { part: 桌機 端水, id: desktop-carry-water }
-          - { part: 桌機 搬動, id: desktop-moving }
-          - { part: 桌機 搬重物, id: desktop-heavy }
-          - { part: 桌機 搬一疊, id: desktop-heavy-stacks }
-          - { part: 桌機 搬盒子, id: desktop-box-stacks }
-          - { part: 桌機 濕著搬, id: desktop-moving-wet }
-          - { part: 桌機 搬螢幕, id: desktop-screens }
-          - { part: 桌機 推著走, id: desktop-pushing }
-          - { part: 桌機 電線, id: desktop-cords }
-          - { part: 桌機 搬完, id: desktop-after-moving }
-          - { part: 桌機 抽丟, id: desktop-paper-throw }
-          - { part: 桌機 抽完, id: desktop-paper-empty }
-          - { part: 桌機 坐著丟, id: desktop-seated-throw }
-          - { part: 桌機 丟紙, id: desktop-paper-flight }
-          - { part: 桌機 連進, id: desktop-in-a-row }
-          - { part: 桌機 撕紙, id: desktop-paper-tear }
-          - { part: 桌機 撕完, id: desktop-paper-bits }
-          - { part: 桌機 紙片, id: desktop-paper-scraps }
-          - { part: 桌機 紙捲, id: desktop-paper-roll }
-          - { part: 桌機 紙片存, id: desktop-paper-saved }
-          - { part: 桌機 收紙, id: desktop-paper-put-away }
-          - { part: 桌機 推紙箱, id: desktop-paper-in-carton }
-          - { part: 桌機 推紙籃, id: desktop-paper-in-basket }
-          - { part: 桌機 疊紙, id: desktop-paper-pressed }
-          - { part: 桌機 坐著撕, id: desktop-paper-seated }
-          - { part: 桌機 坐床撕, id: desktop-paper-on-bed }
-          - { part: 桌機 橡皮筋, id: desktop-band }
-          - { part: 桌機 搭著射, id: desktop-band-loaded }
-          - { part: 桌機 彈射, id: desktop-band-shots }
-          - { part: 桌機 搭面紙團, id: desktop-loading-a-tissue }
-          - { part: 桌機 丟完再搭, id: desktop-loading-a-thrown-tissue }
-          - { part: 桌機 坐著射, id: desktop-shooting-seated }
-          - { part: 桌機 坐床射, id: desktop-shooting-from-bed }
-          - { part: 桌機 反覆玩, id: desktop-playing-again-and-again }
-          - { part: 桌機 橡皮筋存, id: desktop-band-saved }
-          - { part: 手機 讀取, id: phone-loading }
-          - { part: 手機 抽屜 走動, id: phone-drawers }
-          - { part: 手機 燈光 電腦, id: phone-lights }
-          - { part: 手機 書本 畫畫, id: phone-books }
-          - { part: 手機 小東西 存檔, id: phone-items }
-          - { part: 手機 近看, id: phone-closeup }
-          - { part: 手機 細節, id: phone-details }
-          - { part: 手機 面紙, id: phone-tissues }
-          - { part: 手機 丟撞, id: phone-throwing }
-          - { part: 手機 翻動, id: phone-rummaging }
-          - { part: 手機 亂丟, id: phone-tossing-about }
-          - { part: 手機 墊紙, id: phone-paper-under }
-          - { part: 手機 拖曳, id: phone-dragging }
-          - { part: 手機 姿勢, id: phone-postures }
-          - { part: 手機 蹲下, id: phone-crouching }
-          - { part: 手機 椅子, id: phone-chair }
-          - { part: 手機 半開, id: phone-halfway }
-          - { part: 手機 收拾, id: phone-tidying }
-          - { part: 手機 容器, id: phone-containers }
-          - { part: 手機 丟容器, id: phone-containers-throw }
-          - { part: 手機 容器存, id: phone-containers-save }
-          - { part: 手機 倒出來, id: phone-pouring }
-          - { part: 手機 疊著拿, id: phone-stacks }
-          - { part: 手機 疊著轉, id: phone-stacks-turn }
-          - { part: 手機 疊著抽, id: phone-stacks-middle }
-          - { part: 手機 疊著盒子, id: phone-stacks-box }
-          - { part: 手機 滑下來, id: phone-stacks-fall }
-          - { part: 手機 撞散, id: phone-stacks-bump }
-          - { part: 手機 疊著存, id: phone-stacks-save }
-          - { part: 手機 疊著還原, id: phone-stacks-reset }
-          - { part: 手機 疊著放, id: phone-stacks-back }
-          - { part: 手機 水, id: phone-water }
-          - { part: 手機 倒水, id: phone-pour-water }
-          - { part: 手機 接水, id: phone-catch-water }
-          - { part: 手機 濕痕, id: phone-puddles }
-          - { part: 手機 乾掉, id: phone-drying }
-          - { part: 手機 灑水, id: phone-spill-water }
-          - { part: 手機 端水, id: phone-carry-water }
-          - { part: 手機 搬動, id: phone-moving }
-          - { part: 手機 搬重物, id: phone-heavy }
-          - { part: 手機 搬一疊, id: phone-heavy-stacks }
-          - { part: 手機 搬盒子, id: phone-box-stacks }
-          - { part: 手機 濕著搬, id: phone-moving-wet }
-          - { part: 手機 搬螢幕, id: phone-screens }
-          - { part: 手機 推著走, id: phone-pushing }
-          - { part: 手機 電線, id: phone-cords }
-          - { part: 手機 搬完, id: phone-after-moving }
-          - { part: 手機 抽丟, id: phone-paper-throw }
-          - { part: 手機 抽完, id: phone-paper-empty }
-          - { part: 手機 坐著丟, id: phone-seated-throw }
-          - { part: 手機 丟紙, id: phone-paper-flight }
-          - { part: 手機 連進, id: phone-in-a-row }
-          - { part: 手機 撕紙, id: phone-paper-tear }
-          - { part: 手機 撕完, id: phone-paper-bits }
-          - { part: 手機 紙片, id: phone-paper-scraps }
-          - { part: 手機 紙捲, id: phone-paper-roll }
-          - { part: 手機 紙片存, id: phone-paper-saved }
-          - { part: 手機 收紙, id: phone-paper-put-away }
-          - { part: 手機 推紙箱, id: phone-paper-in-carton }
-          - { part: 手機 推紙籃, id: phone-paper-in-basket }
-          - { part: 手機 疊紙, id: phone-paper-pressed }
-          - { part: 手機 坐著撕, id: phone-paper-seated }
-          - { part: 手機 坐床撕, id: phone-paper-on-bed }
-          - { part: 手機 橡皮筋, id: phone-band }
-          - { part: 手機 搭著射, id: phone-band-loaded }
-          - { part: 手機 彈射, id: phone-band-shots }
-          - { part: 手機 搭面紙團, id: phone-loading-a-tissue }
-          - { part: 手機 丟完再搭, id: phone-loading-a-thrown-tissue }
-          - { part: 手機 坐著射, id: phone-shooting-seated }
-          - { part: 手機 坐床射, id: phone-shooting-from-bed }
-          - { part: 手機 反覆玩, id: phone-playing-again-and-again }
-          - { part: 手機 橡皮筋存, id: phone-band-saved }
-          - { part: 操作, id: controls }
-          - { part: 小物, id: small-items }
+      matrix: ${{ fromJSON(needs.build.outputs.github) }} # tests/checks.mjs 的 GITHUB
     steps:
       - uses: actions/checkout@v7
         with:
@@ -215,19 +106,21 @@ jobs:
           path: .site
       - run: mkdir dist && tar -xf .site/artifact.tar -C dist
       - run: google-chrome --version
-      - run: npm run test:site -- ${{ matrix.part }}
+      - run: node tests/all.mjs github ${{ strategy.job-index }} ${{ strategy.job-total }}
+        env:
+          PARALLEL: 1
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: screenshots-${{ matrix.id }}
+          name: screenshots-github-${{ strategy.job-index }}
           path: tests/shots
           if-no-files-found: ignore
           retention-days: 7
 
   deploy:
     name: 發布
-    needs: [build, test]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [build, test, github]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

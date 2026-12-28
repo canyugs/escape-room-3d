@@ -1,10 +1,10 @@
-// 搬動：檯燈、螢幕、電視、鍵盤、盆栽這些有重量的東西，按住拖曳就跟著手走，越重越慢；點一下仍是原本的功能。
+// 搬動：檯燈、螢幕、鍵盤、盆栽這些有重量的東西，按住拖曳就跟著手走，越重越慢；點一下仍是原本的功能。電視固定在電視櫃上，不在這裡。
 // 也管掛在牆上的東西（拿下來、掛回去）、燈光跟著燈走，以及離開原位的擺設不再套用烘好的光照。
 import * as T from 'three';
 import { createCords } from './cords.js';
 const V = T.Vector3, Q = T.Quaternion, UP = new V(0, 1, 0), LIFT = 8, REACH = 1.9;   // 超過 LIFT 公斤抬不起來，只能在地上推
-export const HEAVY = ['keyboard', 'mouse', 'desk_lamp', 'computer', 'tv', 'plant', 'laundry_basket', 'carton', 'pc_tower'];
-const HUNG = /^(picture|calendar|sticky_note)/, BULKY = ['desk_lamp', 'computer', 'tv', 'plant', 'laundry_basket', 'carton', 'pc_tower'];
+export const HEAVY = ['keyboard', 'mouse', 'desk_lamp', 'computer', 'plant', 'laundry_basket', 'carton', 'pc_tower'];
+const HUNG = /^(picture|calendar|sticky_note)/, BULKY = ['desk_lamp', 'computer', 'plant', 'laundry_basket', 'carton', 'pc_tower'];
 export function create(ctx) {
   const { world, physics: P, player, pickup } = ctx, { props, scene } = world, { W, R } = P, home = new Map(), a = new V(), q = new Q(), heavy = new Set(HEAVY.map(n => props[n]).filter(Boolean)); let haul = null, down = null, warned = -9, clock = 0, dark = false;
   const note = o => { o.updateWorldMatrix(true, false); const p = new V(), r = new Q(); o.matrixWorld.decompose(p, r, a); home.set(o, { p, q: r }); }; for (const o of pickup.items) note(o);
@@ -14,8 +14,8 @@ export function create(ctx) {
   // 書架、牆上的擺設原本套著烘好的光照（含它自己落在牆上、架上的影子）；離開原位就換成一般材質，放回去再換回來
   const lit = []; for (const o of pickup.items) { if (!o.userData.split) continue; const ms = []; o.traverse(m => { if (m.isMesh && m.userData.lit) ms.push({ m, baked: m.material, plain: null }); }); if (ms.length) lit.push({ o, ms, on: true }); }
   const bake = (l, on) => { if (l.on === on) return; l.on = on; for (const e of l.ms) { if (!on && !e.plain) { e.plain = e.baked.clone(); e.plain.lightMap = null; e.plain.onBeforeCompile = () => {}; e.plain.envMapIntensity = 1; e.plain.needsUpdate = true; } e.m.material = on ? e.baked : e.plain; e.m.userData.lit = on; } };
-  // 檯燈和電視的光源記在它們自己的座標裡，搬到哪裡就從哪裡亮
-  const glow = [[props.desk_lamp, world.desk], [props.tv, world.tv]].filter(([o, l]) => o && l).map(([o, l]) => { o.updateWorldMatrix(true, false); return { o, l, at: o.worldToLocal(l.position.clone()) }; });
+  // 檯燈的光源記在它自己的座標裡，搬到哪裡就從哪裡亮
+  const glow = [[props.desk_lamp, world.desk]].filter(([o, l]) => o && l).map(([o, l]) => { o.updateWorldMatrix(true, false); return { o, l, at: o.worldToLocal(l.position.clone()) }; });
   // 重的東西擋得住人，走過去就推得動；離開地面、拿在手上時不擋路
   const bulky = BULKY.map(n => props[n]).filter(Boolean).map(o => { let b = player.boxes.find(b => b.of === o); if (!b) player.boxes.push(b = Object.assign(new T.Box3(), { of: o })); let stuck = 0, air = 0; const e = { o, b, was: new T.Matrix4(), grip: null, near: 0 }; b.push = (x, z, dt) => { e.near = .7; const i = P.live.get(o), B = i.body, v = B.linvel(), c = B.worldCom(); P.wake(i);
     // 腿貼著下半部推：力氣有限，出力的位置低，站著的東西才會滑過去，不會從頂端被推倒
@@ -28,7 +28,7 @@ export function create(ctx) {
   const upright = o => { o.getWorldQuaternion(q); const z = new V(0, 0, 1).applyQuaternion(q); if (Math.hypot(z.x, z.z) < .3) z.copy(UP).applyQuaternion(q).multiplyScalar(-Math.sign(z.y) || 1); return new Q().setFromAxisAngle(UP, Math.atan2(z.x, z.z)); };
   // 就這樣放手站得住嗎：底面踩到東西的那些點，要從各個方向圍住重心，範圍至少有底座自己的一半（只壓到鍵盤一角、一半懸在桌外都不算）
   const DOWN = { x: 0, y: -1, z: 0 }, RIM = [...Array(12)].map((_, k) => [Math.cos(k * Math.PI / 6), Math.sin(k * Math.PI / 6)]);
-  // 底座著地的那幾塊（電視是兩片細腳），各取一格格的點；東西的外形不會變，算一次就好
+  // 底座著地的那幾塊，各取一格格的點；東西的外形不會變，算一次就好
   const sole = i => (i.sole ??= (() => { const inv = i.body.rotation(), t = i.body.translation(), bs = i.cols.map(c => { const v = c.shape.vertices, b = new T.Box3(); if (!v) return i.local.clone(); let y = 9; for (let k = 1; k < v.length; k += 3) y = Math.min(y, v[k]); for (let k = 0; k < v.length; k += 3) if (v[k + 1] < y + .013) b.expandByPoint(a.set(v[k], v[k + 1], v[k + 2])); return b; }), low = Math.min(...bs.map(b => b.min.y)), out = [];
     bs.forEach((b, n) => { if (b.min.y > low + .013) return; const m = b.getCenter(new V()), h = b.getSize(new V()).multiplyScalar(.49); for (let j = -4; j <= 4; j++) for (let k = -4; k <= 4; k++) { const p = new V(m.x + h.x * j / 4, low - .02, m.z + h.z * k / 4), o = p.clone().applyQuaternion(inv).add(t), d = i.cols[n].castRay(new R.Ray(o, UP.clone().applyQuaternion(inv)), .04, true); if (d >= 0) out.push(p.setY(p.y + d)); } }); return out; })());
   const borne = i => { const t = i.body.translation(), c = i.body.worldCom(), own = sole(i).map(p => p.clone().applyQuaternion(i.body.rotation()).add(t)), feet = own.map(p => { const h = W.castRay(new R.Ray({ x: p.x, y: p.y + .02, z: p.z }, DOWN), .1, true, undefined, (4 << 16) | (1 | 2 | 4), undefined, i.body); return h ? h.timeOfImpact : 9; }), low = Math.min(...feet); /* 高低差會讓它歪：重心越高越不能容許。像鍵盤這樣又低又平的，一頭壓在紙上也站得住；檯燈踩到手機邊上就不行 */ const h = c.y - t.y, lean = h < .03 ? .01 : Math.min(.007, .0015 / h); if (low > .06) return false;
@@ -54,8 +54,8 @@ export function create(ctx) {
         cords.limit(o, to, turn); P.grip(o, to); i.grip.max = max; i.grip.q.copy(turn); late = far > .6 ? late + dt : 0; return late < 1.6; } }; };
   // 螢幕倒了、面對牆，就沒辦法坐到它前面用
   const blocked = o => { const m = world.get('computer__screen'); if (!m) return null; const n = new V().fromBufferAttribute(m.geometry.attributes.normal, 0).transformDirection(m.matrixWorld), c = new T.Box3().setFromObject(m).getCenter(new V()); if (Math.abs(n.y) > .5) return '螢幕倒了，先把它扶正。'; return W.castRay(new R.Ray(c.addScaledVector(n, .03), n), .4, true, undefined, (4 << 16) | (1 | 2)) ? '螢幕前面沒有空間，先把它轉過來。' : null; };
-  const lights = ctx.interact.lights, screens = ctx.interact.screens, WORK = { desk_lamp: lights, computer: screens, tv: screens, keyboard: screens, mouse: screens };
-  for (const o of heavy) { const n = o.userData.prop, w = WORK[n] || null; ctx.register(o, { reach: w === screens && w && !/keyboard|mouse/.test(n) ? w.reach : undefined, prompt: () => (haul?.o === o ? '搬動' + name(o) : w ? w.prompt(o) : '搬動' + name(o)), use() { if (!w) return ctx.ui.toast('按住拖曳，就能搬動' + name(o) + '。'); const no = w === screens && n !== 'tv' && blocked(o); if (no) return ctx.ui.toast(no); w.use(o); }, hint: () => (haul ? '' : '按住拖曳 搬動'), grab }); }
+  const lights = ctx.interact.lights, screens = ctx.interact.screens, WORK = { desk_lamp: lights, computer: screens, keyboard: screens, mouse: screens };
+  for (const o of heavy) { const n = o.userData.prop, w = WORK[n] || null; ctx.register(o, { reach: w === screens && w && !/keyboard|mouse/.test(n) ? w.reach : undefined, prompt: () => (haul?.o === o ? '搬動' + name(o) : w ? w.prompt(o) : '搬動' + name(o)), use() { if (!w) return ctx.ui.toast('按住拖曳，就能搬動' + name(o) + '。'); const no = w === screens && blocked(o); if (no) return ctx.ui.toast(no); w.use(o); }, hint: () => (haul ? '' : '按住拖曳 搬動'), grab }); }
   // 重心：樹冠幾乎沒有重量，檯燈的重量大半在底座（不然燈罩伸出去就自己倒了）
   const weigh = (o, part, share) => { const i = P.live.get(o); if (!i || i.cols.length < 2) return; const up = part === 'crown', all = i.cols.map(c => { const v = c.shape.vertices; let y = 0, n = 0; if (v) for (; n * 3 < v.length; n++) y += v[n * 3 + 1]; return { c, y: c.translationWrtParent().y + y / (n || 1), vol: c.volume() }; }), big = all.filter(e => e.vol > 5e-5), e = big.reduce((x, y) => ((y.y > x.y) === up ? y : x)), rest = all.reduce((s, x) => s + (x === e ? 0 : x.vol), 0); if (!rest) return; for (const x of all) x.c.setDensity(x === e ? i.kg * share / e.vol : i.kg * (1 - share) / rest); i.body.recomputeMassPropertiesFromColliders(); };
   const api = { HEAVY, stands: o => borne(P.live.get(o)), weigh() { weigh(props.plant, 'crown', 0); weigh(props.desk_lamp, 'base', .72); P.live.get(props.desk_lamp)?.body.setAdditionalSolverIterations(8); }, home, moved, cords, get hauling() { return !!haul; }, get lowering() { return !!down; }, get riders() { return haul || down ? [...seen.keys()] : []; },
