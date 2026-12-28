@@ -16,7 +16,7 @@ export function create(ctx) {
     // 下一步能做什麼：給 Q 鍵和手機按鈕用。空字串是沒有
     get next() { const s = source(); return !s || pulling ? '' : !o ? s.label : ready() || sim(o).forming() ? '' : sim(o).shapes; },
     step() { if (o) sim(o).form(); else pull(); }, start() { if (!api.on) return; want = true; pull(); }, turn(a) { off += a; },
-    // 拿盒子的那隻手：靠在左下角
+    spot, // 拿盒子的那隻手：靠在左下角
     rest: () => spot(-.27, -.25, .55),
     letGo() { const x = release(); if (x) ctx.sound('paper', x, .3); },
     // 朝準心看著的那一點丟：手在眼睛旁邊，不這樣算會整條偏一邊。還沒揉好就放開，紙留在手上

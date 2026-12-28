@@ -68,7 +68,7 @@ export function createAudio() {}             // { unlock(), play(name, {volume, 
 ```
 
 - States are plain JSON, under 300 KB each.
-- Sound names: `drawer_open`, `drawer_close`, `door_open`, `door_close`, `switch`, `chair_sit`, `chair_roll`, `bed_sit`, `footstep`, `page_turn`, `book_open`, `book_close`, `pickup`, `putdown_wood`, `putdown_soft`, `curtain`, `pencil`, `paper`, `tissue_pop`, `pin`, `block`, `key_click`, `mouse_click`, `tv_on`, `tv_off`, `alarm`, `keys`, `sip`, `water_pour`, `water_drop`, `toss`, `hit_ceramic`, `hit_glass`, `hit_metal`, `hit_wood`, `hit_plastic`, `hit_paper`, `hit_soft`, `hit_keys`; loops `room_day`, `room_night`, `computer_fan`, `tv_channel_1..n`, `drawer_slide`, `door_swing`.
+- Sound names: `drawer_open`, `drawer_close`, `door_open`, `door_close`, `switch`, `chair_sit`, `chair_roll`, `bed_sit`, `footstep`, `page_turn`, `book_open`, `book_close`, `pickup`, `putdown_wood`, `putdown_soft`, `curtain`, `pencil`, `paper`, `tissue_pop`, `pin`, `block`, `key_click`, `mouse_click`, `tv_on`, `tv_off`, `alarm`, `keys`, `sip`, `water_pour`, `water_drop`, `toss`, `band_snap`, `hit_ceramic`, `hit_glass`, `hit_metal`, `hit_wood`, `hit_plastic`, `hit_paper`, `hit_soft`, `hit_keys`; loops `room_day`, `room_night`, `computer_fan`, `tv_channel_1..n`, `drawer_slide`, `door_swing`.
 
 ## Press and hold to drag
 `src/interact/hold.js` (`ctx.interact.hold`) turns a held mouse button, finger or E key into a hand. It only knows where the hand is and when it grabs and lets go; how a thing follows the hand is up to the thing. To make something draggable, give the api passed to `ctx.register(object, api)` one more method:
@@ -135,6 +135,18 @@ To add another paper item, give the flow a source and a sheet. Nothing in `toss.
 - **Air drag**: bodies whose material is `ball` get `i.air` from their size and mass. While nothing touches them, `physics.wind()` slows them with the square of their speed and turns the rolling damping off. On contact the old damping returns.
 - **In a row**: `thrown(mesh, from)` records any crumpled paper thrown from at least `FAR` (1 m) from the bin mouth, whichever flow threw it. Once it is at rest, `cargo.inside(bin)` decides, in the order thrown. Paper picked up before it stops is skipped. The count shows from two up and is never saved.
 - The older `tissues.toss` still plays a fixed arc. Only the "丟進垃圾桶" action uses it, it always goes in, and it never counts.
+
+## The rubber band
+
+`src/interact/band.js` (`interact.band`) is one pickup item (`rubber_band`, built in code) plus whatever is loaded on it.
+
+- While held, the band is the hand's item (`pickup.held`) and `band.ammo` is what the other hand holds against it. `pairs(held, target)` tells `main.js` when a tap means "load". `pickup.fetch()` picks the ammunition up without putting the band down; `pickup.trade()` does it the other way round.
+- `fits()` accepts paper balls, rolls and any pickup item of at most 30 g whose second longest side is under 8 cm. Flat sheets and unfolded tissues are refused.
+- Pulling reuses the throw press (`pickup.power`). The pull depth gives the length of the loop, the length gives the stored energy, and `speed()` turns the energy into a speed for that mass. The shot leaves along the line from the hand to the point under the crosshair. Nothing corrects the path afterwards.
+- `physics.release()` raises the speed cap of that one body to its launch speed (never above 16 m/s). Everything else keeps 9 m/s.
+- Paper balls shot from the band count for the streak on the bin like thrown ones. The band itself does not.
+- The mesh is one tube of 72 rings. `path()` gives the shape for a pull depth and the thickness of the ammunition; the tube gets thinner as it gets longer.
+- Position is saved by `pickup` with the other items. Loaded ammunition is saved where it was picked up. `band.getState()` only marks that the save knows the band, so an older save puts it on the desk, next to whatever took its place.
 
 ## Torn and rolled paper
 

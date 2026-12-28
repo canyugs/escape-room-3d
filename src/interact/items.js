@@ -1,7 +1,7 @@
 // 每樣小東西近看時的擺法、能做的事，以及湊近看才需要的細節（封面、螢幕、紙的皺褶）。沒有寫在這裡的東西就只有轉動與縮放。
 import * as T from 'three';
 const V = T.Vector3, FLAT = [1.22, 0, 0], SANS = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif', INSIDE = [1.32, 0, 0];
-const POSE = { remote: FLAT, phone: [1.3, 0, 0], magazine: [1.36, 0, 0], notebook: [1.3, 0, 0], scissors: [1.3, 0, 0], key_ring: [1.3, 0, 0], pencil: [.9, 0, .5], tape_roll: [.8, 0, 0], slippers: [.75, -.35, 0], cushion: [.95, 0, 0], photo_frame: [.06, -.2, 0], alarm_clock: [.12, -.2, 0], headphones: [.25, -.5, 0], book: [.1, -1.15, 0], tissue: [1, -.3, 0] };
+const POSE = { remote: FLAT, phone: [1.3, 0, 0], magazine: [1.36, 0, 0], notebook: [1.3, 0, 0], scissors: [1.3, 0, 0], key_ring: [1.3, 0, 0], rubber_band: [1.3, 0, 0], pencil: [.9, 0, .5], tape_roll: [.8, 0, 0], slippers: [.75, -.35, 0], cushion: [.95, 0, 0], photo_frame: [.06, -.2, 0], alarm_clock: [.12, -.2, 0], headphones: [.25, -.5, 0], book: [.1, -1.15, 0], tissue: [1, -.3, 0] };
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }, texture = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 const rnd = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 // 揉過的紙：好幾組方向不同的摺痕疊在一起，每一組都是一折一折的平面，所以摺線是銳利的（0 到 1）

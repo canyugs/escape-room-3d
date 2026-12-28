@@ -145,7 +145,7 @@ export function create(ctx) {
       for (const s of of('rest')) if (!s.ball) pickup.adopt(s.mesh); level(); felt = -1; pose(); wake();
     } };
   // 露在盒外的那一截是軟的：盒子倒扣、或上面壓了東西，就被壓扁
-  const crowd = () => { tuck = 1; if (open || pickup.held === box || !phys.live.get(box)?.body.isEnabled()) return 1; box.updateWorldMatrix(true, false); const up = new V(0, 1, 0).transformDirection(box.matrixWorld); if (up.y < .6) tuck = .88; let d = TIP; for (const x of [-.03, 0, .03]) d = Math.min(d, phys.reach(box, box.localToWorld(new V(x, SLOT + .001, 0)), up, TIP)); return Math.max(.04, d / TIP); };
+  const crowd = () => { tuck = 1; if (open || pickup.held === box || !phys.live.get(box)?.body.isEnabled()) return 1; box.updateWorldMatrix(true, false); const up = new V(0, 1, 0).transformDirection(box.matrixWorld); if (up.y < .6) tuck = .88; let d = TIP; for (const x of [-.03, 0, .03]) for (const z of up.y < .6 ? [-.05, 0, .05] /* 斜靠著倒扣：紙的一側比中間更早碰到地板 */ : [0]) d = Math.min(d, phys.reach(box, box.localToWorld(new V(x, SLOT + .001, z)), up, TIP)); return Math.max(.04, d / TIP); };
   function pose() { if (!tip) return; const e = pull.rise, r = (e < 1 ? 1 - (1 - e) ** 3 * (1 - 1.4 * e) : 1) * squash, k = 1 + pull.lift / TIP; tip.position.set(0, SLOT, 0); tip.scale.set((.45 + .55 * Math.max(r, squash < 1 ? .8 : 0)) * (1 - .25 * Math.min(1, pull.lift / FREE)), Math.max(.04, r * k), (.45 + .55 * Math.max(r, squash < 1 ? .8 : 0)) * (1 - .25 * Math.min(1, pull.lift / FREE)) * tuck); tip.rotation.set(0, 0, -pull.side * 3); }
   return api;
 }

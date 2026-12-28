@@ -63,6 +63,7 @@ jobs:
           - { part: 桌機 存檔, id: desktop-saving }
           - { part: 桌機 丟撞, id: desktop-throwing }
           - { part: 桌機 翻動, id: desktop-rummaging }
+          - { part: 桌機 亂丟, id: desktop-tossing-about }
           - { part: 桌機 墊紙, id: desktop-paper-under }
           - { part: 桌機 拖曳, id: desktop-dragging }
           - { part: 桌機 姿勢, id: desktop-postures }
@@ -115,6 +116,15 @@ jobs:
           - { part: 桌機 疊紙, id: desktop-paper-pressed }
           - { part: 桌機 坐著撕, id: desktop-paper-seated }
           - { part: 桌機 坐床撕, id: desktop-paper-on-bed }
+          - { part: 桌機 橡皮筋, id: desktop-band }
+          - { part: 桌機 搭著射, id: desktop-band-loaded }
+          - { part: 桌機 彈射, id: desktop-band-shots }
+          - { part: 桌機 搭面紙團, id: desktop-loading-a-tissue }
+          - { part: 桌機 丟完再搭, id: desktop-loading-a-thrown-tissue }
+          - { part: 桌機 坐著射, id: desktop-shooting-seated }
+          - { part: 桌機 坐床射, id: desktop-shooting-from-bed }
+          - { part: 桌機 反覆玩, id: desktop-playing-again-and-again }
+          - { part: 桌機 橡皮筋存, id: desktop-band-saved }
           - { part: 手機 讀取, id: phone-loading }
           - { part: 手機 抽屜 走動, id: phone-drawers }
           - { part: 手機 燈光 電腦, id: phone-lights }
@@ -125,6 +135,7 @@ jobs:
           - { part: 手機 面紙, id: phone-tissues }
           - { part: 手機 丟撞, id: phone-throwing }
           - { part: 手機 翻動, id: phone-rummaging }
+          - { part: 手機 亂丟, id: phone-tossing-about }
           - { part: 手機 墊紙, id: phone-paper-under }
           - { part: 手機 拖曳, id: phone-dragging }
           - { part: 手機 姿勢, id: phone-postures }
@@ -177,6 +188,15 @@ jobs:
           - { part: 手機 疊紙, id: phone-paper-pressed }
           - { part: 手機 坐著撕, id: phone-paper-seated }
           - { part: 手機 坐床撕, id: phone-paper-on-bed }
+          - { part: 手機 橡皮筋, id: phone-band }
+          - { part: 手機 搭著射, id: phone-band-loaded }
+          - { part: 手機 彈射, id: phone-band-shots }
+          - { part: 手機 搭面紙團, id: phone-loading-a-tissue }
+          - { part: 手機 丟完再搭, id: phone-loading-a-thrown-tissue }
+          - { part: 手機 坐著射, id: phone-shooting-seated }
+          - { part: 手機 坐床射, id: phone-shooting-from-bed }
+          - { part: 手機 反覆玩, id: phone-playing-again-and-again }
+          - { part: 手機 橡皮筋存, id: phone-band-saved }
           - { part: 操作, id: controls }
           - { part: 小物, id: small-items }
     steps:
