@@ -104,6 +104,17 @@ jobs:
           - { part: 桌機 坐著丟, id: desktop-seated-throw }
           - { part: 桌機 丟紙, id: desktop-paper-flight }
           - { part: 桌機 連進, id: desktop-in-a-row }
+          - { part: 桌機 撕紙, id: desktop-paper-tear }
+          - { part: 桌機 撕完, id: desktop-paper-bits }
+          - { part: 桌機 紙片, id: desktop-paper-scraps }
+          - { part: 桌機 紙捲, id: desktop-paper-roll }
+          - { part: 桌機 紙片存, id: desktop-paper-saved }
+          - { part: 桌機 收紙, id: desktop-paper-put-away }
+          - { part: 桌機 推紙箱, id: desktop-paper-in-carton }
+          - { part: 桌機 推紙籃, id: desktop-paper-in-basket }
+          - { part: 桌機 疊紙, id: desktop-paper-pressed }
+          - { part: 桌機 坐著撕, id: desktop-paper-seated }
+          - { part: 桌機 坐床撕, id: desktop-paper-on-bed }
           - { part: 手機 讀取, id: phone-loading }
           - { part: 手機 抽屜 走動, id: phone-drawers }
           - { part: 手機 燈光 電腦, id: phone-lights }
@@ -155,6 +166,17 @@ jobs:
           - { part: 手機 坐著丟, id: phone-seated-throw }
           - { part: 手機 丟紙, id: phone-paper-flight }
           - { part: 手機 連進, id: phone-in-a-row }
+          - { part: 手機 撕紙, id: phone-paper-tear }
+          - { part: 手機 撕完, id: phone-paper-bits }
+          - { part: 手機 紙片, id: phone-paper-scraps }
+          - { part: 手機 紙捲, id: phone-paper-roll }
+          - { part: 手機 紙片存, id: phone-paper-saved }
+          - { part: 手機 收紙, id: phone-paper-put-away }
+          - { part: 手機 推紙箱, id: phone-paper-in-carton }
+          - { part: 手機 推紙籃, id: phone-paper-in-basket }
+          - { part: 手機 疊紙, id: phone-paper-pressed }
+          - { part: 手機 坐著撕, id: phone-paper-seated }
+          - { part: 手機 坐床撕, id: phone-paper-on-bed }
           - { part: 操作, id: controls }
           - { part: 小物, id: small-items }
     steps:

@@ -62,14 +62,14 @@ export function createItems(ctx) {
     mug: (t, o) => [...drink(o), look(t)], pen_cup: t => [look(t)], waste_bin: t => [look(t, 1.25)],
     water_cup: (t, o) => drink(o),
     alarm_clock: () => [{ label: '試鈴', fn: () => { ring = 1.25; ctx.sound('alarm', P.alarm_clock); } }], key_ring: () => [{ label: '搖一搖', fn: () => { ring = .5; ctx.sound('keys', P.key_ring); } }],
-    tissue_box: () => ctx.interact.tissues.actions(), tissue: (t, o) => ctx.interact.tissues.sheetActions(o, t), cushion: () => [{ label: '捏一下', fn: () => { squash = 1; ctx.sound('putdown_soft', P.cushion); } }],
+    tissue_box: () => ctx.interact.tissues.actions(), tissue: (t, o) => ctx.interact.tissues.sheetActions(o, t), scrap: (t, o) => ctx.interact.scraps.actions(o, t), cushion: () => [{ label: '捏一下', fn: () => { squash = 1; ctx.sound('putdown_soft', P.cushion); } }],
   };
   // 放大時貼圖斜看也要清楚
   const best = world.renderer.capabilities.getMaxAnisotropy(), sharpen = o => o.traverse(q => { if (q.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap']) { const t = q.material[k]; if (t && t.anisotropy < best) { t.anisotropy = best; t.needsUpdate = true; } } });
   // 杯子裡裝的東西也掛在它下面：只借用這次近看期間的位置，離開就忘掉
   const still = o => { o.children.forEach(c => { if (c.userData.rest) { c.position.copy(c.userData.rest.p); c.rotation.copy(c.userData.rest.r); c.scale.copy(c.userData.rest.s); if (c.userData.prop) delete c.userData.rest; } }); }, rest = o => o.children.forEach(c => { c.userData.rest ||= { p: c.position.clone(), r: c.rotation.clone(), s: c.scale.clone() }; });
   return {
-    pose: o => POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t, o) || [], content: o => EXTRA[kind(o)],
+    pose: o => ctx.interact.scraps.shown(o) || POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t, o) || [], content: o => EXTRA[kind(o)],
     enter(o) { sharpen(o); rest(o); paint(); }, exit(o) { ring = squash = tilt = 0; still(o); foldTo = 0; setFold(0); phone.on = true; paint(); },
     update(dt, o) {
       if (!o) return; const n = kind(o); if (n === 'phone') paint(); if (n === 'remote' && tv()?.list.tv?.unit.isOn() && (tv.t = (tv.t || 0) + dt) > .5) { tv.t = 0; world.closeup.stale = true; }

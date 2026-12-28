@@ -136,6 +136,21 @@ To add another paper item, give the flow a source and a sheet. Nothing in `toss.
 - **In a row**: `thrown(mesh, from)` records any crumpled paper thrown from at least `FAR` (1 m) from the bin mouth, whichever flow threw it. Once it is at rest, `cargo.inside(bin)` decides, in the order thrown. Paper picked up before it stops is skipped. The count shows from two up and is never saved.
 - The older `tissues.toss` still plays a fixed arc. Only the "丟進垃圾桶" action uses it, it always goes in, and it never counts.
 
+## Torn and rolled paper
+
+`src/interact/scraps.js` (`interact.scraps`) owns every piece of paper that has been torn or rolled, whether it came from a tissue or from the drawing sheet. `src/interact/sheet.js` holds the geometry only and knows nothing about hands or physics.
+
+- A piece is a polygon in the coordinates of the sheet it came from, in whole units of 0.1 mm. Both sides of a tear share one ragged line, so the areas add up exactly and a drawing stays where it was. The texture is the original drawing, shared by all its pieces.
+- A piece is an ordinary pickup item with `userData.scrap`, not a cloth. It has one of three forms (`flat`, `roll`, `ball`) and a stock: `t` for tissue, `p` for drawing paper. Weight comes from area and stock, plus the water it has soaked up.
+- A tissue stays a cloth in `tissues.js` until it is torn or rolled for the first time. Then its state becomes `torn` and `scraps` takes over, so the total of 30 still holds.
+- Air acts on every piece in `physics.js`: a flat piece has far more drag across its face than along it and flutters, a roll meets much more drag sideways than lengthwise, so it keeps the attitude it was thrown with (it has no weighted tip, so nothing turns it into the wind), a ball uses the drag described above. Nothing corrects the path.
+- Paper under something heavy keeps its place. Once a piece is lying on a surface and an object at least eight times its weight comes down on it, the two stop colliding (`under` in `physics.js`) and the weight goes straight to the surface below; the engine would otherwise squeeze the paper through a rug or a thin desk top. It ends when they part. An object that carries the paper itself, such as a box around it, never counts, and paper under a bin is not part of its contents.
+- A hard hit bends a paper roll (`kink`). The bend is saved. Wet paper loses its stiffness; like a wet tissue, it comes back dry after a reload.
+- At most `max` (60) pieces exist. Near the limit, pieces inside a bin are emptied while nobody is looking. At the limit, tearing is refused with a message. A piece below the smallest size cannot be torn.
+- An untorn drawing sheet can go back to the desk with `putBack(o)` and be drawn on again.
+- Save files hold the outline, form and picture of every piece. Saves without them still load.
+- The sound of tearing is `tear`.
+
 ## Notes for wiring
 - Screens: Chinese and phone text input go through a native textarea (`acceptsText()`, `key({type:'composition'|'text', text})`), and movement keys pause while typing. See `src/modules/screens/README.md`.
 - Models: axes, pivots and notes are in `blender/props/README.md`. The bed is 1.35x2.06x0.58 with bedding. `renderCover()` goes on `book_XX__cover_front` (0-1 UV).

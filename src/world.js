@@ -68,8 +68,11 @@ export async function createWorld(host, config, quality) {
         while (i < meshes.length && performance.now() - t < budget) { const m = meshes[i++]; if (m.parent) r.compile(m, camera, scene); }
         [ceil.visible, desk.visible, scene.environment] = was; r.setRenderTarget(was[3]);
       }
-      let t = 0; while (!r.info.programs.every(p => p.isReady())) await new Promise(k => setTimeout(k, 50));
-      for (const p of [...r.info.programs]) if (!ready.has(p)) { ready.add(p); if (performance.now() - t > budget) { await idle(); t = performance.now(); } if (r.info.programs.includes(p)) p.getUniforms(); } // 第一次用到時的檢查也先做；等空檔時可能已經刪掉（例如乾掉的水漬）
+      // 還在編的時候問它好了沒，接著就刪掉，瀏覽器會報錯（例如剛好收走的紙片、乾掉的水漬）；所以等的時候先留住，之後同樣的材質可以直接用
+      let t = 0; const held = [...r.info.programs]; for (const p of held) p.usedTimes++;
+      while (!held.every(p => p.isReady())) await new Promise(k => setTimeout(k, 50));
+      for (const p of held) if (!ready.has(p)) { ready.add(p); if (performance.now() - t > budget) { await idle(); t = performance.now(); } p.getUniforms(); } // 第一次用到時的檢查也先做
+      for (const p of held) p.usedTimes--;
     }
     if (!contact) probe.dispose();
   };
