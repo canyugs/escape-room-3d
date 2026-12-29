@@ -23,7 +23,7 @@
   {"name":"mug","size":[0.085,0.085,0.095],"pos":[-1.52, 0.74, -0.76],"rot":130,"loose":true,"on":"desk"},
   {"name":"pen_cup","size":[0.08,0.08,0.1],"pos":[-1.68,0.74,-0.62],"rot":0,"loose":true,"on":"desk"},
   {"name":"headphones","size":[0.18,0.19,0.08],"pos":[-1.42,0.74,-1.58],"rot":110,"loose":true,"on":"desk"},
-  {"name":"notebook","size":[0.15,0.21,0.015],"pos":[-0.05,0,0.35],"rot":35,"loose":true},
+  {"name":"notebook","size":[0.15,0.21,0.015],"pos":[0.62,0,1.12],"rot":35,"loose":true},
   {"name":"paper_sheet","size":[0.21,0.297,0.002],"pos":[-1.3, 0.74, -0.6],"rot":0,"on":"desk"},
   {"name":"scissors","size":[0.08,0.18,0.012],"pos":[-0.07,0.06,0.1],"rot":20,"loose":true,"in":"desk__drawer_1"},
   {"name":"tape_roll","size":[0.07,0.07,0.025],"pos":[-0.06,0.06,-0.07],"rot":0,"loose":true,"in":"desk__drawer_1"},
@@ -35,7 +35,14 @@
     { "name": "phone", "size": [0.073, 0.152, 0.009], "pos": [-1.22, 0.74, -1.459], "rot": 0, "loose": true, "on": "desk" },
     { "name": "water_cup", "size": [0.071, 0.071, 0.113], "pos": [-1.24, 0.74, -0.385], "rot": 0, "loose": true, "on": "desk" },
     { "name": "magazine", "size": [0.205, 0.272, 0.009], "pos": [0.86, 0.5, -1.17], "rot": -20, "loose": true, "on": "bed" },
-    { "name": "paper_ball", "size": [0.07, 0.07, 0.07], "pos": [-1.32, 0, 0.02], "rot": 0, "loose": true }
+    { "name": "paper_ball", "size": [0.07, 0.07, 0.07], "pos": [-1.32, 0, 0.02], "rot": 0, "loose": true },
+    { "name": "bowling_ball", "size": [0.216, 0.216, 0.216], "pos": [0.44, 0, -1.81], "rot": 0, "loose": true }
  ],
  "books": {"count":12,"shelf":"bookshelf","size":[0.03,0.14,0.21]},
- "blocks": {"count":10,"size":[0.05,0.05,0.05],"center":[0.15,0,0.95]} }
+ "blocks": {"count":10,"size":[0.05,0.05,0.05]},
+ "rack": {"_說明":"一開始立在窗前地上的書和積木。rows 從尖端往窗戶排，前面矮、後面高，後排才不會被擋住；一格是一疊 [名字, 繞垂直軸角度, 立起來要轉幾度]；gap=[左右,前後] 間距","apex":[-0.08,0,-1.3],"gap":[0.18,0.18],"rows":[
+  [[["wood_block_10",3,90]]],
+  [[["wood_block_03",-6,90],["wood_block_01",10]],[["wood_block_04",5,90],["wood_block_02",-8]]],
+  [[["wood_block_07",-4],["wood_block_08",6]],[["wood_block_05",80,90]],[["wood_block_06",4],["wood_block_09",-5]]],
+  [[["book_05",80]],[["book_10",97]],[["book_08",85]],[["book_01",100]]]
+ ]} }

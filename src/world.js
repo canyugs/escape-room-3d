@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createContact } from './contact.js';
 import { createCloseup } from './closeup.js';
 import { createOutside } from './outside.js';
+import { bowlingBall } from './bowling.js';
 import { needsShared, unpack } from './unpack.js';
 const base = import.meta.env.BASE_URL + 'models/', C = (r, g, b) => new T.Vector3(r, g, b);
 // 模型還沒到時的替身：名稱與零件都照 MODULES.md
@@ -29,7 +30,7 @@ export async function createWorld(host, config, quality) {
   const prep = root => root.traverse(o => { if (!o.isMesh) return; const glass = /glass/.test(o.name); o.castShadow = !glass && !/bulb|diffuser/.test(o.name); o.receiveShadow = true; o.material = o.material.clone(); if (o.material.map) o.material.map.anisotropy = low ? 2 : 8; });
   scene.add(room.scene); prep(room.scene); room.scene.traverse(o => { if (!o.isMesh || !lmTex || !o.geometry.attributes.uv1 || !(o.userData.baked || o.parent.userData.baked)) return; const m = o.material; o.userData.lit = true; m.lightMap = lmTex;
     m.onBeforeCompile = s => { s.uniforms.uW = weights; s.fragmentShader = 'uniform vec3 uW[3];\n' + s.fragmentShader.replace('#include <lights_fragment_maps>', T.ShaderChunk.lights_fragment_maps.replace(/lightMapTexel\.rgb \* lightMapIntensity/, '(lightMapTexel.r*lightMapTexel.r*uW[0]+lightMapTexel.g*lightMapTexel.g*uW[1]+lightMapTexel.b*lightMapTexel.b*uW[2])')); }; });
-  const load = async (name, size) => { let o; if (have.has(name)) try { const g = (await glb(`props/${name}.glb`)).scene; o = g; g.name = name + '_root'; } catch { /* 用替身 */ } if (!o) { missing.push(name); o = standIn(name, size); } prep(o); o.userData.prop = name; scene.add(o); return o; };
+  const load = async (name, size) => { let o; if (have.has(name)) try { const g = (await glb(`props/${name}.glb`)).scene; o = g; g.name = name + '_root'; } catch { /* 用替身 */ } if (!o && name === 'bowling_ball') o = bowlingBall(); if (!o) { missing.push(name); o = standIn(name, size); } prep(o); o.userData.prop = name; scene.add(o); return o; };
   const place = cfg => {   // on：貼齊傢俱的 __surface_；in：放進抽屜（pos 是相對抽屜中央）
     scene.updateMatrixWorld(true); for (const c of cfg.objects) { const o = props[c.name]; if (c.on) { const ys = []; props[c.on].traverse(s => /__surface_/.test(s.name) && ys.push(s.getWorldPosition(new T.Vector3()).y)); if (ys.length) o.position.y = ys.sort((a, b) => Math.abs(a - c.pos[1]) - Math.abs(b - c.pos[1]))[0] + (c.loose ? .06 : .0005); }
       if (c.in) { const d = scene.getObjectByName(c.in); if (!d) continue; const b = new T.Box3().setFromObject(d), m = b.getCenter(new T.Vector3()); d.worldToLocal(m); d.add(o); o.position.set(m.x + c.pos[0] * .6, m.y + .02, m.z + c.pos[2]); } } };
