@@ -83,9 +83,11 @@ grab(o, point) {            // o: the registered object; point: Vector3 in world
   };
 }
 hint(o) { return ''; }      // optional: short text under the crosshair while aiming at it (on touch, the prompt itself shows only on the #act button)
+dragOnly(o) { return true; } // optional: tapping it does nothing useful, it can only be dragged. On touch there is then no #act button
 ```
 
 - A press that hardly moves is still a tap: `use(o)`, on release. For things physics can move, holding still and releasing is still a push.
+- The touch button `#act` never pushes and never charges with empty hands. It does what it says when the finger lifts, however long it was held, and nothing if the target or its text changed meanwhile.
 - A tap uses the target, which may be a small thing near the pointer. A drag asks the target first, and if it has no `grab`, the registered object actually under the pointer, so a drawer can be pulled by the spot next to a pencil.
 - `grab` is asked once per press, when the pointer has moved 9 px (12 px with the mouse locked), or when the player has walked 5 cm after holding for 0.28 s. A push that was charging is cancelled if `grab` returns something.
 - While dragging, the view does not turn, the target stays on `o` and nothing else can be used. Walking is allowed and moves the ray. With the mouse locked, the crosshair becomes the hand; the view turns only when it reaches the edge of the screen.
