@@ -5,6 +5,7 @@
 window.roomLoad = ((FILES, CODE) => {
   const $ = s => document.querySelector(s), abs = u => new URL(u, document.baseURI).href;
   const DOWN = 70, STEPS = { models: [5, '正在整理模型'], build: [4, '正在擺放東西'], settle: [9, '正在讓東西放穩'], restore: [7, '正在還原房間的樣子'], draw: [4, '正在畫出房間'] }, ORDER = Object.keys(STEPS);
+  const CODE_BAD = '程式沒有下載完。請檢查網路，再按「重試」。', GONE = '還是連不上。請檢查網路，再按「重試」。';
   const files = new Map(), code = new Map(CODE.map(([u, w]) => [abs(u), { w, done: false }]));
   let codeDone = false, parsed = 0, at = 0, shown = 0, ready = false, fatal = '', stalled = false, quiet = 0, painted = 0, painting = null;
   const all = () => [...files.values()], glbs = FILES.filter(f => /\.glb$/.test(f[0])).length;
@@ -43,7 +44,7 @@ window.roomLoad = ((FILES, CODE) => {
   function show() {
     const bar = $('#gauge'); if (!bar) return; const bad = ready ? '' : trouble(), t = ready ? '房間準備好了' : bad || text(), n = shown = ready ? 100 : Math.max(shown, Math.min(99, Math.floor(percent())));
     if (bar.ariaValueNow !== String(n)) { bar.ariaValueNow = n; $('#pct').textContent = n + '%'; bar.firstElementChild.style.transform = `scaleX(${n / 100})`; }
-    if ($('#step').textContent !== t) $('#step').textContent = t; const say = `${n}%，${t}`; if (bar.ariaValueText !== say) bar.ariaValueText = say; $('#load').classList.toggle('bad', !!bad);
+    if ($('#step').textContent !== t) $('#step').textContent = t; const say = `${n}%，${t}`, r = $('#retry'), net = !!bad && !fatal; if (bar.ariaValueText !== say) bar.ariaValueText = say; $('#load').classList.toggle('bad', !!bad); if (bad && r.title !== bad) { r.title = bad; r.toggleAttribute('data-net', net || fatal === CODE_BAD || fatal === GONE); }   // 畫面上只有圖示：雲＝沒下載完，三角形＝其他；詳細的字給讀螢幕和滑鼠停留
     if ($('#retry').hidden !== !bad) { $('#retry').hidden = !bad; $('#enter').hidden = !!bad; if (bad) $('#retry').focus({ preventScroll: true }); }
   }
   // 讓瀏覽器有機會把剛才的進度畫出來，再做下一段很忙的事。分頁在背景時沒有下一格，不等
@@ -53,9 +54,9 @@ window.roomLoad = ((FILES, CODE) => {
     const F = all().filter(f => f.err || stalled && !f.done), again = fatal || stalled && !codeDone || F.some(f => f.err && f.err !== 'net' && f.tries > 1); fatal = ''; stalled = false; quiet = 0;
     if (!again) { for (const f of F) { f.ctl.abort(); pull(f); } return show(); }
     // 程式沒到齊，或網站換了新版，只能整頁重來。先確定連得上，免得變成瀏覽器的「沒有網路」頁面
-    show(); fetch(location.href, { cache: 'reload' }).then(async r => { if (!r.ok) throw 0; await r.text(); location.reload(); }).catch(() => { fatal = '還是連不上。請檢查網路，再按「重試」。'; show(); });
+    show(); fetch(location.href, { cache: 'reload' }).then(async r => { if (!r.ok) throw 0; await r.text(); location.reload(); }).catch(() => { fatal = GONE; show(); });
   }
-  const CODE_BAD = '程式沒有下載完。請檢查網路，再按「重試」。', broke = m => { if (ready || fatal) return; fatal = /WebGL/i.test(m) ? '這個瀏覽器開不了 3D 畫面。請換一個瀏覽器，或重新開啟後再試。' : /import|module script/i.test(m) ? CODE_BAD : '房間沒有準備好。請按「重試」。'; show(); };
+  const broke = m => { if (ready || fatal) return; fatal = /WebGL/i.test(m) ? '這個瀏覽器開不了 3D 畫面。請換一個瀏覽器，或重新開啟後再試。' : /import|module script/i.test(m) ? CODE_BAD : '房間沒有準備好。請按「重試」。'; show(); };
   addEventListener('load', e => { const c = e.target.rel === 'modulepreload' && code.get(e.target.href); if (c) { c.done = true; quiet = 0; show(); } }, true);
   addEventListener('error', e => { const t = e.target; if (t === window) broke(e.message); else if (t.tagName === 'SCRIPT' || t.rel === 'stylesheet') { if (!ready) { fatal = CODE_BAD; show(); } } }, true);
   addEventListener('unhandledrejection', e => broke(String(e.reason?.message || e.reason)));
@@ -67,10 +68,13 @@ window.roomLoad = ((FILES, CODE) => {
     get, paint, breathe: () => performance.now() - painted > 50 ? paint() : null,
     code() { codeDone = true; quiet = 0; show(); }, parsed() { parsed++; show(); },
     step(k) { at = ORDER.indexOf(k); show(); return paint(); },
-    ready() { ready = true; show(); document.body.classList.remove('loading'); for (const s of ['#enter', '#sway', '#quality', '#reset']) $(s).disabled = false; if (!document.activeElement?.closest('#help :is(button,select)')) $('#enter').focus({ preventScroll: true }); },
+    ready() { ready = true; show(); document.body.classList.remove('loading'); for (const s of ['#enter', '#gear', '#sound', '#sway', '#quality', '#reset']) $(s).disabled = false; if (!document.activeElement?.closest('#help button')) $('#enter').focus({ preventScroll: true }); },
     ui() {   // index.html 一讀到說明視窗就叫這個
-      const d = $('#help'); document.body.classList.add('loading'); document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches); d.showModal();
-      d.addEventListener('cancel', e => { if (!ready) e.preventDefault(); }); d.addEventListener('close', () => { if (!ready) d.showModal(); }); $('#retry').onclick = retry; $('#enter').addEventListener('click', () => { $('#load').hidden = true; }); show();
+      const d = $('#help'), side = [['#ask', '#how'], ['#gear', '#prefs']], turn = to => { for (const [b, p] of side) $(b).ariaExpanded = String(!($(p).hidden = p !== to)); }; let inside = false; document.body.classList.add('loading'); document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches); d.showModal(); d.focus({ preventScroll: true });   // 開始按鈕還不能按時，瀏覽器會把焦點放到「？」；先放在視窗上，讀完才移到開始
+     
+      for (const [b, p] of side) $(b).onclick = () => turn($(p).hidden ? p : '');
+      // Esc：說明或設定開著就先收起來；還沒進過房間，這個畫面不能關掉（瀏覽器連按兩次 Esc 攔不住，就再打開）
+      d.addEventListener('cancel', e => { const at = side.find(([, p]) => !$(p).hidden); if (at) { turn(); $(at[0]).focus(); } if (at || !inside) e.preventDefault(); }); d.addEventListener('close', () => { turn(); if (!inside) d.showModal(); }); $('#retry').onclick = retry; $('#enter').addEventListener('click', () => { inside = true; $('#load').hidden = true; }); show();
     },
   };
 })(__FILES__, __CODE__);
