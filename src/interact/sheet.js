@@ -4,14 +4,14 @@ import { ShapeUtils, Vector2 } from 'three';
 export const U = 1e-4;   // 一格是幾公尺
 export const area = p => { let a = 0; for (let i = 0, n = p.length; i < n; i += 2) { const j = (i + 2) % n; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } return a / 2 * U * U; };   // 平方公尺；逆時針是正的
 export const rnd = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-const inside = (p, x, y) => { let on = false; for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) if (p[i + 1] > y !== p[j + 1] > y && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) on = !on; return on; };
+export const inside = (p, x, y) => { let on = false; for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) if (p[i + 1] > y !== p[j + 1] > y && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) on = !on; return on; };
 // 兩條線段的交點：回傳各自走到幾分之幾
 const cross = (ax, ay, bx, by, cx, cy, dx, dy) => { const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx); if (Math.abs(d) < 1e-9) return null; const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d, s = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d; return t >= 0 && t <= 1 && s >= 0 && s <= 1 ? [t, s] : null; };
 const length = l => { let d = 0; for (let i = 1; i < l.length; i++) d += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); return d; };
 // 沿著一條線每隔 step 取一點（頭尾都留著）
 const resample = (l, step) => { const all = length(l), n = Math.max(1, Math.round(all / step)), out = [l[0]]; let k = 1, done = 0; for (let i = 1; i < n; i++) { const want = all * i / n; for (;;) { const [a, b] = [l[k - 1], l[k]], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (done + d >= want || k === l.length - 1) { const t = d ? Math.min(1, (want - done) / d) : 0; out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); break; } done += d; k++; } } out.push(l.at(-1)); return out; };
 
-// 沿著 path 撕開。path 是手指劃過的線（原紙座標），兩頭沒碰到邊就順著方向延伸出去；rough 是毛邊多毛。
+// 沿著 path 撕開。path 是裂口的線（原紙座標），兩頭沒碰到邊就順著方向延伸出去；rough 是毛邊多毛。
 // 回傳兩片 [{p, torn}, {p, torn}]，第一片在線的左邊；線沒有真的穿過這片紙就回傳 null
 export function split({ p, torn }, path, rough, seed) {
   const n = p.length / 2, r = rnd(seed % 2147483646 + 1), far = 6000, l = path.map(a => [...a]);
@@ -24,24 +24,30 @@ export function split({ p, torn }, path, rough, seed) {
   const fits = q => { for (let i = 1; i < q.length; i++) { if (i < q.length - 1 && !inside(p, ...q[i])) return false; for (let e = 0; e < n; e++) { const j = (e + 1) % n, h = cross(...q[i - 1], ...q[i], p[e * 2], p[e * 2 + 1], p[j * 2], p[j * 2 + 1]); if (h && !(i === 1 && h[0] < .06) && !(i === q.length - 1 && h[0] > .94)) return false; } for (let k = 1; k < i - 1; k++) if (cross(...q[i - 1], ...q[i], ...q[k - 1], ...q[k])) return false; } return true; };
   let cut = null; for (const [line, k] of [[best.line, 1], [best.line, .4], [best.line, 0], [[best.line[0], best.line.at(-1)], .4], [[best.line[0], best.line.at(-1)], 0]]) { const q = resample(line, 24); let drift = 0; for (let i = 1; i < q.length - 1; i++) { const [x0, y0] = q[i - 1], [x1, y1] = q[i + 1], t = Math.hypot(x1 - x0, y1 - y0) || 1, edge = Math.min(1, i / 6, (q.length - 1 - i) / 6); drift = drift * .93 + (r() - .5) * 5; const o = k * rough * edge * (drift + (r() - .5) * 11); q[i] = [q[i][0] - (y1 - y0) / t * o, q[i][1] + (x1 - x0) / t * o]; } const z = q.map(c => c.map(Math.round)).filter((c, i, s) => !i || c[0] !== s[i - 1][0] || c[1] !== s[i - 1][1]); if (z.length > 1 && fits(z)) { cut = z; break; } }
   if (!cut) return null;
+  return part({ p, torn }, cut, a.e, b.e);
+}
+
+// 照一條已經定好的線分成兩片：line 是整數點，頭尾落在第 ea、eb 條邊上。撕到一半的裂口存的就是這條線，撕到底才會跟看到的一模一樣
+export function part({ p, torn }, line, ea, eb) {
+  const n = p.length / 2, on = (e, [x, y]) => { const j = (e + 1) % n, dx = p[j * 2] - p[e * 2], dy = p[j * 2 + 1] - p[e * 2 + 1]; return ((x - p[e * 2]) * dx + (y - p[e * 2 + 1]) * dy) / (dx * dx + dy * dy || 1); }, a = { e: ea, s: on(ea, line[0]) }, b = { e: eb, s: on(eb, line.at(-1)) };
   // 把兩個端點插進輪廓，再各走半圈
-  const v = [], f = []; for (let e = 0; e < n; e++) { v.push([p[e * 2], p[e * 2 + 1]]); f.push(+!!torn[e]); for (const h of [a, b].filter(h => h.e === e).sort((x, y) => x.s - y.s)) { v.push(h === a ? cut[0] : cut.at(-1)); f.push(+!!torn[e]); if (h === a) a.i = v.length - 1; else b.i = v.length - 1; } }
+  const v = [], f = []; for (let e = 0; e < n; e++) { v.push([p[e * 2], p[e * 2 + 1]]); f.push(+!!torn[e]); for (const h of [a, b].filter(h => h.e === e).sort((x, y) => x.s - y.s)) { v.push(h === a ? line[0] : line.at(-1)); f.push(+!!torn[e]); if (h === a) a.i = v.length - 1; else b.i = v.length - 1; } }
   const side = (from, to, line) => { const q = [], t = []; for (let i = from; i !== to; i = (i + 1) % v.length) { q.push(v[i]); t.push(f[i]); } for (let i = 0; i < line.length - 1; i++) { q.push(line[i]); t.push(1); } const P = [], F = []; q.forEach((c, i) => { const next = q[(i + 1) % q.length]; if (c[0] === next[0] && c[1] === next[1]) return; P.push(...c); F.push(t[i]); }); return { p: P, torn: F }; };
-  const out = [side(b.i, a.i, cut), side(a.i, b.i, [...cut].reverse())]; return out.every(o => o.p.length >= 6 && area(o.p) > 0) ? out : null;
+  const out = [side(b.i, a.i, line), side(a.i, b.i, [...line].reverse())]; return out.every(o => o.p.length >= 6 && area(o.p) > 0) ? Object.assign(out, { line, ends: [ea, eb] }) : null;
 }
 
 // 這片紙擺成最省空間的樣子：turn 是長邊在原紙上的方向，中心、半長 L、半寬 W（公尺）。捲的時候沿著長邊捲成一根
 export function frame(p) { let best = null; for (let d = 0; d < 180; d += 3) { const a = d * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < p.length; i += 2) { const x = p[i] * c + p[i + 1] * s, y = p[i + 1] * c - p[i] * s; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } const w = x1 - x0, h = y1 - y0; if (w >= h - 1 && (!best || w * h < best.k * .995)) best = { k: w * h, a, c, s, x: (x0 + x1) / 2, y: (y0 + y1) / 2, L: w / 2 * U, W: h / 2 * U }; } if (best.a > Math.PI / 2 + .01) { best.a -= Math.PI; for (const k of ['c', 's', 'x', 'y']) best[k] *= -1; } return best; }
 
 // 切成一格一格的三角形，才彎得動。每一點記 u（捲的方向）、v（長邊方向）、和原紙上的位置；毛邊的纖維接在後面，屬於撕開的地方
-export function build({ p, torn }, F, seed, fibre) {
+export function build({ p, torn }, F, seed, fibre, fine = 1) {
   const local = (x, y) => [(x * F.c + y * F.s - F.x) * U, (y * F.c - x * F.s - F.y) * U], P = []; for (let i = 0; i < p.length; i += 2) P.push(local(p[i], p[i + 1])); // [v, u]
   const half = (q, k, at, sign) => { const out = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], da = (a[k] - at) * sign, db = (b[k] - at) * sign; if (da >= 0) out.push(a); if (da * db < 0) { const t = da / (da - db), c = [0, 0]; c[k] = at; c[1 - k] = a[1 - k] + (b[1 - k] - a[1 - k]) * t; out.push(c); } } return out; };
   const pts = [], src = [], idx = [], ids = new Map(), id = (v, u) => { const k = Math.round(v * 1e6) * 4e6 + Math.round(u * 1e6); let i = ids.get(k); if (i === undefined) { ids.set(k, i = pts.length); pts.push([u, v]); src.push([(v / U + F.x) * F.c - (u / U + F.y) * F.s, (v / U + F.x) * F.s + (u / U + F.y) * F.c]); } return i; };
-  const nu = Math.max(2, Math.min(50, Math.ceil(F.W * 2 / .0044))), nv = Math.max(2, Math.min(16, Math.ceil(F.L * 2 / .019)));
+  const nu = Math.max(2, Math.min(50, Math.ceil(F.W * 2 / .0044))), nv = Math.max(2, Math.min(16 * fine, Math.ceil(F.L * 2 * fine / .019)));
   for (let i = 0; i < nu; i++) { const a = -F.W + F.W * 2 * i / nu, b = -F.W + F.W * 2 * (i + 1) / nu; let s = P; if (i) s = half(s, 1, a, 1); if (i < nu - 1) s = half(s, 1, b, -1); if (s.length < 3) continue;
     for (let j = 0; j < nv; j++) { const c = -F.L + F.L * 2 * j / nv, d = -F.L + F.L * 2 * (j + 1) / nv; let q = s; if (j) q = half(q, 0, c, 1); if (j < nv - 1) q = half(q, 0, d, -1); q = q.filter((x, k) => { const y = q[(k + 1) % q.length]; return Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) > 1e-7; }); if (q.length < 3) continue; const at = q.map(x => id(...x)); for (const t of ShapeUtils.triangulateShape(q.map(x => new Vector2(...x)), [])) { const [e, f, g] = t.map(k => q[k]), w = (f[0] - e[0]) * (g[1] - e[1]) - (f[1] - e[1]) * (g[0] - e[0]); if (Math.abs(w) < 1e-12) continue; idx.push(at[t[0]], at[t[w > 0 ? 1 : 2]], at[t[w > 0 ? 2 : 1]]); } } }
-  const solid = pts.length, tris = idx.length, r = rnd(seed % 2147483646 + 1); for (let i = 0; i < P.length; i++) if (torn[i]) { const a = P[i], b = P[(i + 1) % P.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < 1e-5) continue; const x = (b[0] - a[0]) / d, y = (b[1] - a[1]) / d, n = Math.max(1, Math.round(d / .0009)); for (let k = 0; k < n; k++) { const s = d * k / n, e = d * (k + 1.25) / n, h = fibre * (.3 + r() * r() * 1.5), m = (s + e) / 2 + (r() - .5) * fibre * 1.4, at = pts.length; for (const [v, u] of [[a[0] + x * s, a[1] + y * s], [a[0] + x * e, a[1] + y * e], [a[0] + x * m + y * h, a[1] + y * m - x * h]]) pts.push([u, v]); idx.push(at, at + 2, at + 1); } }
+  const solid = pts.length, tris = idx.length; for (let i = 0; i < P.length; i++) if (torn[i]) { const a = P[i], b = P[(i + 1) % P.length], r = rnd(Math.abs(p[i * 2] * 7919 + p[i * 2 + 1] * 104729 + seed * 31) % 2147483646 + 1) /* 每一段毛邊自己抽，別的地方變了，這裡的纖維也不會跟著換 */, d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < 1e-5) continue; const x = (b[0] - a[0]) / d, y = (b[1] - a[1]) / d, n = Math.max(1, Math.round(d / .0009)); for (let k = 0; k < n; k++) { const s = d * k / n, e = d * (k + 1.25) / n, h = fibre * (.3 + r() * r() * 1.5), m = (s + e) / 2 + (r() - .5) * fibre * 1.4, at = pts.length; for (const [v, u] of [[a[0] + x * s, a[1] + y * s], [a[0] + x * e, a[1] + y * e], [a[0] + x * m + y * h, a[1] + y * m - x * h]]) pts.push([u, v]); idx.push(at, at + 2, at + 1); } }
   return { pts, src, idx, solid, tris };
 }
 

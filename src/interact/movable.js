@@ -1,7 +1,7 @@
 // 搬動：檯燈、螢幕、鍵盤、盆栽這些有重量的東西，按住拖曳就跟著手走，越重越慢；點一下仍是原本的功能。電視固定在電視櫃上，不在這裡。
 // 也管掛在牆上的東西（拿下來、掛回去）、燈光跟著燈走，以及離開原位的擺設不再套用烘好的光照。
 import * as T from 'three';
-import { createCords } from './cords.js';
+import { createCords } from './cords.js'; import { create as createBend } from './bend.js';
 const V = T.Vector3, Q = T.Quaternion, UP = new V(0, 1, 0), LIFT = 8, REACH = 1.9;   // 超過 LIFT 公斤抬不起來，只能在地上推
 export const HEAVY = ['keyboard', 'mouse', 'desk_lamp', 'computer', 'plant', 'laundry_basket', 'carton', 'pc_tower'];
 const HUNG = /^(picture|calendar|sticky_note)/, BULKY = ['desk_lamp', 'computer', 'plant', 'laundry_basket', 'carton', 'pc_tower'];
@@ -58,7 +58,7 @@ export function create(ctx) {
   for (const o of heavy) { const n = o.userData.prop, w = WORK[n] || null; ctx.register(o, { reach: w === screens && w && !/keyboard|mouse/.test(n) ? w.reach : undefined, prompt: () => (haul?.o === o ? '搬動' + name(o) : w ? w.prompt(o) : '搬動' + name(o)), use() { if (!w) return ctx.ui.toast('按住拖曳，就能搬動' + name(o) + '。'); const no = w === screens && blocked(o); if (no) return ctx.ui.toast(no); w.use(o); }, hint: () => (haul ? '' : '按住拖曳 搬動'), grab }); }
   // 重心：樹冠幾乎沒有重量，檯燈的重量大半在底座（不然燈罩伸出去就自己倒了）
   const weigh = (o, part, share) => { const i = P.live.get(o); if (!i || i.cols.length < 2) return; const up = part === 'crown', all = i.cols.filter(c => !c.bare /* 踩地的底板不算重量 */).map(c => { const v = c.shape.vertices; let y = 0, n = 0; if (v) for (; n * 3 < v.length; n++) y += v[n * 3 + 1]; return { c, y: c.translationWrtParent().y + y / (n || 1), vol: c.volume() }; }), big = all.filter(e => e.vol > 5e-5), e = big.reduce((x, y) => ((y.y > x.y) === up ? y : x)), rest = all.reduce((s, x) => s + (x === e ? 0 : x.vol), 0); if (!rest) return; for (const x of all) x.c.setDensity(x === e ? i.kg * share / e.vol : i.kg * (1 - share) / rest); i.body.recomputeMassPropertiesFromColliders(); };
-  const api = { HEAVY, stands: o => borne(P.live.get(o)), weigh() { weigh(props.plant, 'crown', 0); weigh(props.desk_lamp, 'base', .72); P.live.get(props.desk_lamp)?.body.setAdditionalSolverIterations(8); }, home, moved, cords, get hauling() { return !!haul; }, get lowering() { return !!down; }, get riders() { return haul || down ? [...seen.keys()] : []; },
+  let leaves = null; const api = { HEAVY, get leaves() { return leaves; }, stands: o => borne(P.live.get(o)), weigh() { leaves = createBend(ctx); weigh(props.plant, 'crown', 0); weigh(props.desk_lamp, 'base', .72); P.live.get(props.desk_lamp)?.body.setAdditionalSolverIterations(8); }, home, moved, cords, get hauling() { return !!haul; }, get lowering() { return !!down; }, get riders() { return haul || down ? [...seen.keys()] : []; },
     // 要拿起來的東西上面壓著檯燈、螢幕這種大件，一隻手端不起來
     under(o) { const r = pickup.cargo.inside(o).find(r => BULKY.includes(r.userData.prop)); return r ? name(r) : ''; }, turn(k) { if (haul) haul.turn.premultiply(q.setFromAxisAngle(UP, k)); },
     // 房間擺好了：這就是每樣東西的原位
@@ -67,9 +67,9 @@ export function create(ctx) {
     leave(o) { const l = lit.find(l => l.o === o); if (l) bake(l, false); },
     // 掛得回去嗎：看著原本掛的地方附近
     hook(o, d) { if (!o || !HUNG.test(o.userData.prop)) return null; const h = home.get(o), c = new V(0, half(o), 0).applyQuaternion(h.q).add(h.p), e = world.camera.position, s = c.distanceTo(e); return s < 2.6 && a.copy(d).multiplyScalar(s).add(e).distanceTo(c) < Math.max(.35, half(o) + .12) ? { p: h.p.clone(), q: h.q.clone() } : null; },
-    update(dt) { clock += dt; let any = false; down?.step(dt); for (const o of heavy) firm(o); for (const l of lit) bake(l, l.o !== pickup.held && l.o !== pickup.out && l.o.parent === scene && !moved(l.o)); for (const e of bulky) { steady(e, dt); fence(e); }
+    update(dt) { clock += dt; let any = false; down?.step(dt); for (const o of heavy) firm(o); for (const l of lit) bake(l, l.o !== pickup.hand && l.o !== pickup.out && l.o.parent === scene && !moved(l.o)); for (const e of bulky) { steady(e, dt); fence(e); }
       for (const g of glow) { g.o.updateWorldMatrix(true, false); a.copy(g.at).applyMatrix4(g.o.matrixWorld); if (g.l.position.distanceTo(a) > 1e-4) { g.l.position.copy(a); any = true; } } if (props.desk_lamp) { const h = home.get(props.desk_lamp), k = T.MathUtils.smoothstep(Math.max(props.desk_lamp.getWorldPosition(a).distanceTo(h.p), props.desk_lamp.getWorldQuaternion(q).angleTo(h.q) * .25), .02, .5); world.lampAway(k); if (any) dark = true; else if (dark && world.L.lamp && !P.awake) { dark = false; world.light({}); } }
-      if (cords.update(dt)) any = true; if (any) world.shadows(); },
+      leaves?.update(dt); if (cords.update(dt)) any = true; if (any) world.shadows(); },
     getState: () => ({ v: 1 }),
     // 以前的存檔沒有這些東西：筆和紙團跟著筆筒、垃圾桶現在的位置擺
     setState(s) { haul = down = null; cords.reset(); if (!s) for (const [box, re] of [[props.pen_cup, /^pen_\d/], [props.waste_bin, /^litter_\d/]]) { if (!box || !moved(box)) continue; const h = home.get(box); box.updateWorldMatrix(true, false); const m = box.matrixWorld.clone().multiply(new T.Matrix4().compose(h.p, h.q, new V(1, 1, 1)).invert()); for (const o of pickup.items) if (re.test(o.userData.prop)) { const g = home.get(o); scene.attach(o); m.clone().multiply(new T.Matrix4().compose(g.p, g.q, new V(1, 1, 1))).decompose(o.position, o.quaternion, a); o.scale.set(1, 1, 1); P.adopt(o, false); } } for (const e of bulky) fence(e, true); } };

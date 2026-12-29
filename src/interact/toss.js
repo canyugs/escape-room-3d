@@ -19,11 +19,11 @@ export function create(ctx) {
     spot, // 拿盒子的那隻手：靠在左下角
     rest: () => spot(-.27, -.25, .55),
     letGo() { const x = release(); if (x) ctx.sound('paper', x, .3); },
-    // 朝準心看著的那一點丟：手在眼睛旁邊，不這樣算會整條偏一邊。還沒揉好就放開，紙留在手上
-    fling(k) { want = false; if (!ready()) return api.step(); const at = o.position.clone(), h = pickup.cast(cam.position, look, 5), d = cam.position.clone().addScaledVector(look, Math.max(.8, h?.distance ?? 5)).sub(at).normalize(), { v, w } = pickup.thrust(k, ctx.physics.live.get(o)?.kg || 0, d); ctx.sound('toss', o, .25 + .5 * k); api.thrown(release(v, w), at); },
+    // 朝準心看著的那一點丟。d：放開那一刻看著哪裡；at：揮手之前手在哪裡，離桶子多遠照那時候算。還沒揉好就放開，紙留在手上
+    fling(k, d = look, at = o?.position.clone()) { want = false; if (!ready()) return api.step(); const { v, w } = pickup.thrust(k, ctx.physics.live.get(o)?.kg || 0, pickup.toward(o.position, d)); ctx.sound('toss', o, .25 + .5 * k); api.thrown(release(v, w), at); },
     // 任何揉成團的紙，用丟的離手都從這裡記一筆：手上抽的、從地上撿起來再丟的都一樣
     thrown(x, at) { if (at.distanceTo(bin.localToWorld(new V(0, MOUTH, 0))) >= FAR) shots.push(x); },
-    update(dt, dir) { look.copy(dir); if (from && source() !== from) { from.stop(); api.letGo(); from = null; pulling = want = false; } if (shots.length) judge(); if (!api.on) return; pickup.face(player.yaw + off, dt); if (!pickup.pressing) want = false; if (!o) return; age += dt; if (want && age > SHOW && !ready()) sim(o).form();
+    update(dt, dir) { look.copy(dir); if (from && source() !== from) { from.stop(); api.letGo(); from = null; pulling = want = false; } if (shots.length) judge(); if (!api.on) return; pickup.face(player.yaw + off, dt); if (!pickup.pressing) want = false; if (!o) return; age += dt; if (want && age > SHOW && !ready()) sim(o).form(); if (pickup.swinging === o) return;   // 手正揮到畫面中央
       const k = pickup.power; sim(o).carry(k !== null && ready() ? spot(.09, -.115, .5 - .13 * k) : spot(.19, ready() ? -.11 : -.01, .5)); },
     // 手上的紙由面紙自己存；連進幾球不存，重新整理、全部還原就從頭算
     getState: () => null, setState() { from = o = null; pulling = want = false; shots.length = streak = 0; show(); } };
