@@ -1,6 +1,6 @@
 // 載入進度。整段直接寫進 index.html（見 vite.config.js 的 room-boot），主程式還在下載時就能顯示，也同時開始下載模型和物理引擎。
 // 進度只看兩件事：真的收到的位元組，和真的做完的步驟；沒有任何計時器會讓它前進。
-// FILES 在打包時算好：[網址, 解壓後大小, 壓縮後大小, 種類]。瀏覽器給的是解壓後的位元組，所以用解壓後的大小算收到幾成，不看 Content-Length；
+// FILES 在打包時算好：[網址, 解壓後大小, 壓縮後大小, 種類, 內容的代號]。瀏覽器給的是解壓後的位元組，所以用解壓後的大小算收到幾成，不看 Content-Length；
 // 壓縮後的大小當權重，走得多快才會接近網路真正的速度。CODE 是 [網址, 壓縮後大小]：程式由瀏覽器自己下載，一個檔案到齊才算。
 window.roomLoad = ((FILES, CODE) => {
   const $ = s => document.querySelector(s), abs = u => new URL(u, document.baseURI).href;
@@ -19,14 +19,14 @@ window.roomLoad = ((FILES, CODE) => {
   async function pull(f) {
     const ctl = f.ctl = new AbortController(); f.got = 0; f.err = '';
     try {
-      const r = await fetch(f.url, { signal: ctl.signal, cache: f.tries ? 'reload' : 'default', priority: f.kind === 'engine' ? 'auto' : 'low' }); if (!r.ok) throw Object.assign(Error(), { why: 'HTTP ' + r.status });
+      const r = await fetch(f.url + (f.v && '?v=' + f.v), { signal: ctl.signal, cache: f.tries ? 'reload' : 'default', priority: f.kind === 'engine' ? 'auto' : 'low' }); if (!r.ok) throw Object.assign(Error(), { why: 'HTTP ' + r.status });
       let b; if (r.body?.getReader) { const rd = r.body.getReader(), bits = []; for (let x; !(x = await rd.read()).done;) { if (f.ctl !== ctl) return; bits.push(x.value); f.got += x.value.length; quiet = 0; show(); } const o = new Uint8Array(f.got); let i = 0; for (const x of bits) { o.set(x, i); i += x.length; } b = o.buffer; } else b = await r.arrayBuffer();
       if (f.ctl !== ctl) return; if (!whole(b, f)) throw Object.assign(Error(), { why: 'broken' });
       f.done = true; quiet = 0; f.give(b); f.give = null;
     } catch (e) { if (f.ctl !== ctl) return; f.err = e.why || 'net'; f.tries++; }
     show();
   }
-  const add = (url, raw = 0, w = 0, kind = 'model') => { const f = { url: abs(url), raw, w, kind, got: 0, done: false, err: '', tries: 0 }; f.data = new Promise(ok => { f.give = ok; }); files.set(f.url, f); pull(f); return f; };
+  const add = (url, raw = 0, w = 0, kind = 'model', v = '') => { const f = { url: abs(url), raw, w, kind, v, got: 0, done: false, err: '', tries: 0 }; f.data = new Promise(ok => { f.give = ok; }); files.set(f.url, f); pull(f); return f; };
   const get = url => { const f = files.get(abs(url)) || add(url), p = f.data; f.data = null; return p || add(url).data; };   // 交出去就不留著，免得佔記憶體
 
   // ── 顯示
@@ -67,7 +67,7 @@ window.roomLoad = ((FILES, CODE) => {
     get, paint, breathe: () => performance.now() - painted > 50 ? paint() : null,
     code() { codeDone = true; quiet = 0; show(); }, parsed() { parsed++; show(); },
     step(k) { at = ORDER.indexOf(k); show(); return paint(); },
-    ready() { ready = true; show(); document.body.classList.remove('loading'); for (const s of ['#enter', '#quality', '#reset']) $(s).disabled = false; if (!document.activeElement?.closest('#help :is(button,select)')) $('#enter').focus({ preventScroll: true }); },
+    ready() { ready = true; show(); document.body.classList.remove('loading'); for (const s of ['#enter', '#sway', '#quality', '#reset']) $(s).disabled = false; if (!document.activeElement?.closest('#help :is(button,select)')) $('#enter').focus({ preventScroll: true }); },
     ui() {   // index.html 一讀到說明視窗就叫這個
       const d = $('#help'); document.body.classList.add('loading'); document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches); d.showModal();
       d.addEventListener('cancel', e => { if (!ready) e.preventDefault(); }); d.addEventListener('close', () => { if (!ready) d.showModal(); }); $('#retry').onclick = retry; $('#enter').addEventListener('click', () => { $('#load').hidden = true; }); show();

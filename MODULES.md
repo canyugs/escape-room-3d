@@ -75,7 +75,7 @@ export function createAudio() {}             // { unlock(), play(name, {volume, 
 
 ```js
 grab(o, point) {            // o: the registered object; point: Vector3 in world space, where it was pressed
-  return null;              // not now: the drag turns the view, or charges a push, exactly as without grab
+  return null;              // not now: the drag turns the view (or a finger charges a push), exactly as without grab
   return {
     move(ray, dt) {},       // every frame until release, also when the hand is still. ray: THREE.Ray in world space from the eye
                             // through the hand (reused, do not keep it); dt: room seconds. Return false to let go
@@ -86,10 +86,10 @@ hint(o) { return ''; }      // optional: short text under the crosshair while ai
 dragOnly(o) { return true; } // optional: tapping it does nothing useful, it can only be dragged. On touch there is then no #act button
 ```
 
-- A press that hardly moves is still a tap: `use(o)`, on release. For things physics can move, holding still and releasing is still a push.
+- A press that hardly moves is still a tap: `use(o)`, on release. With a mouse or `E` and empty hands, holding still for any length of time is the same tap: it never charges and never pushes. After a long hold (`pickup.long`) it only counts if the same thing is still targeted. Only a finger held on something physics can move charges a push.
 - The touch button `#act` never pushes and never charges with empty hands. It does what it says when the finger lifts, however long it was held, and nothing if the target or its text changed meanwhile.
 - A tap uses the target, which may be a small thing near the pointer. A drag asks the target first, and if it has no `grab`, the registered object actually under the pointer, so a drawer can be pulled by the spot next to a pencil.
-- `grab` is asked once per press, when the pointer has moved 9 px (12 px with the mouse locked), or when the player has walked 5 cm after holding for 0.28 s. A push that was charging is cancelled if `grab` returns something.
+- `grab` is asked once per press, when the pointer has moved 9 px (12 px with the mouse locked), or when the player has walked 5 cm after holding for 0.28 s. A press or a finger's charging push is cancelled if `grab` returns something.
 - While dragging, the view does not turn, the target stays on `o` and nothing else can be used. Walking is allowed and moves the ray. With the mouse locked, the crosshair becomes the hand; the view turns only when it reaches the edge of the screen.
 - `move` runs before `parts`, `seats` and `physics` update in the same frame. The hold saves the room after `end()`.
 - Never grabbed: anything while the player holds an item or a mode is open. Check for other conditions (seated, too far) in `grab` or `move`.
@@ -202,6 +202,7 @@ To add another paper item, give the flow a source and a sheet. Nothing in `toss.
 - The crack plays `tear_bit` as it advances, and `tear` when the piece comes off.
 
 ## Notes for wiring
+- Player preferences (picture quality, mute, walking sway) are stored under their own keys next to the save (`room3d-v1-q`, `-mute`, `-sway`), so resetting the room leaves them alone. `main.js` sets `player.sway` from the player's choice, or from `prefers-reduced-motion` while there is none; `player.js` only skips the camera bob, never the step count or the speed.
 - Screens: Chinese and phone text input go through a native textarea (`acceptsText()`, `key({type:'composition'|'text', text})`), and movement keys pause while typing. See `src/modules/screens/README.md`.
 - Models: axes, pivots and notes are in `blender/props/README.md`. The bed is 1.35x2.06x0.58 with bedding. `renderCover()` goes on `book_XX__cover_front` (0-1 UV).
 - After changing the shape or position of large furniture, bake the lightmap again (`npm run export`).

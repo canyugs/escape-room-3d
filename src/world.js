@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createContact } from './contact.js';
 import { createCloseup } from './closeup.js';
 import { createOutside } from './outside.js';
+import { needsShared, unpack } from './unpack.js';
 const base = import.meta.env.BASE_URL + 'models/', C = (r, g, b) => new T.Vector3(r, g, b);
 // 模型還沒到時的替身：名稱與零件都照 MODULES.md
 export function standIn(name, [w, d, h]) {
@@ -19,7 +20,7 @@ export function standIn(name, [w, d, h]) {
 export async function createWorld(host, config, quality) {
   const low = quality === 'low', r = new T.WebGLRenderer({ antialias: low, powerPreference: 'high-performance' }), scene = new T.Scene(), camera = new T.PerspectiveCamera(66, 1, .02, 200); scene.add(camera); host.prepend(r.domElement);
   r.toneMapping = T.AgXToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false;
-  const boot = window.roomLoad, loader = new GLTFLoader(), json = f => boot.get(base + f).then(b => JSON.parse(new TextDecoder().decode(b))), glb = async f => { const b = await boot.get(base + f); await boot.breathe(); const g = await loader.parseAsync(b, ''); boot.parsed(); return g; };   // 檔案由 boot.js 下載，下載不到會停在讀取條等重試
+  let shared = null; const boot = window.roomLoad, loader = new GLTFLoader(), json = f => boot.get(base + f).then(b => JSON.parse(new TextDecoder().decode(b))), glb = async f => { const z = await boot.get(base + f), pool = needsShared(z) ? await (shared ||= boot.get(base + 'shared.bin')) : null; await boot.breathe(); const b = unpack(z, pool); const g = await loader.parseAsync(b, ''); boot.parsed(); return g; };   // 檔案由 boot.js 下載，下載不到會停在讀取條等重試
   const [room, lmi, man] = await Promise.all([glb('room.glb'), json('lightmap.json'), json('props/manifest.json')]);
   const have = new Set((man?.models || []).map(o => o.name)), missing = [];
   const flat = lmi?.intensity ? null : new T.HemisphereLight('#fff6ea', '#b89f86', 1); if (flat) scene.add(flat);   // 還沒烘光照圖（export:fast）時的替代環境光
