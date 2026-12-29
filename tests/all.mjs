@@ -1,8 +1,9 @@
 // 平行跑很多組。先 npm run build，再 npm run test:all 跑全部（需要顯示卡）；PARALLEL 改同時跑幾組。
 // CI 上照 checks.mjs 的分工：node tests/all.mjs mac，或 node tests/all.mjs github 第幾台 共幾台。
+// 要十分鐘以上的組（checks.mjs 的 LONG）不在裡面，要指名跑：node tests/site.mjs 手機 釘書針整台車。
 // 每組是獨立的 site.mjs：自己開伺服器和瀏覽器，跑完一起關掉。任何一組失敗、逾時、清單上的檢查沒跑到，整輪就失敗。
 // 完整紀錄在 tests/shots/logs，截圖在 tests/shots。
-import { spawn } from 'child_process'; import { mkdirSync, rmSync, writeFileSync } from 'fs'; import { EVERY, GITHUB, GROUPS, MAC, PARTS, verify } from './checks.mjs'; import { soft } from './browser.mjs';
+import { spawn } from 'child_process'; import { mkdirSync, rmSync, writeFileSync } from 'fs'; import { BY_NAME, EVERY, GITHUB, GROUPS, MAC, PARTS, verify } from './checks.mjs'; import { soft } from './browser.mjs';
 const most = +process.env.PARALLEL || 4, LIMIT = (soft ? 25 : 8) * 60e3, LOGS = 'tests/shots/logs', live = new Set(), done = new Map();
 const [side, i, n] = process.argv.slice(2); if (side && !['mac', 'github'].includes(side)) throw Error('只能選 mac 或 github'); if (side === 'github' && (+n !== GITHUB.length || !GITHUB[+i])) throw Error(`分工有 ${GITHUB.length} 台，這裡是第 ${i} 台、共 ${n} 台`);
 const mine = side === 'mac' ? MAC : side === 'github' ? GITHUB[+i] : PARTS;
@@ -23,7 +24,7 @@ const one = part => new Promise(ok => {
     writeFileSync(`${LOGS}/${part.replace(' ', '-')}.log`, log); done.set(part, { s, why, log }); console.log(`${why.length ? '✗' : '✓'} ${part}（${s} 秒）${why.join('；')}`); ok();
   });
 });
-const t = Date.now(), queue = [...mine]; console.log(`共 ${queue.length} 組，同時跑 ${most} 組`);
+const t = Date.now(), queue = [...mine]; console.log(`共 ${queue.length} 組，同時跑 ${most} 組；不跑（指名才跑）：${BY_NAME.join('、')}`);
 await Promise.all(Array.from({ length: most }, async () => { while (queue.length && !halted) await one(queue.shift()); }));
 // 再對一次分到的清單：排程漏掉的組也算失敗
 const never = mine.filter(p => !done.has(p)), bad = [...done].filter(([, r]) => r.why.length);

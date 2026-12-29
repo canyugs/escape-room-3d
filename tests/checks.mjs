@@ -3,6 +3,8 @@
 import { readFileSync } from 'fs';
 export const DEVICES = ['桌機', '手機'], OTHERS = ['操作', '小物'];
 export const EVERY = ['模型都到齊', '主控台沒有錯誤、沒有外部請求']; // 每一組都要做
+// Takes ten minutes or more, so it only runs when it is asked for by name: neither npm test nor tests/all.mjs starts it
+export const LONG = ['釘書針整台車'];
 export const GROUPS = {
   讀取: ['讀取條：程式還沒到就看得到，沒收到東西就不動', '讀取條：沒有 Content-Length、壓縮過都算得對', '讀取條：每個檔案只下載一次，有快取就不再下載', '讀取條：檔案失敗或斷在一半會說清楚，重試只補缺的', '讀取條：程式下載失敗也能重試', '讀取條：網路停住會提醒，恢復就接著走', '讀取條：直向橫向都不破版，有無障礙屬性、尊重減少動態效果', '讀取條：載入得再慢也不會蓋掉上次的房間'],
   抽屜: ['開關 desk__drawer_1', '開關 desk__drawer_2', '開關 desk__drawer_3'],
@@ -92,6 +94,16 @@ export const GROUPS = {
   長按家具: ['長按按鈕：家具按 0.2、1、3 秒放開都只做按鈕上寫的事，不會推走'],
   長按其他: ['長按按鈕：其他按 0.2、1、3 秒放開都只做按鈕上寫的事，不會推走'],
   反覆玩: ['反覆玩：撕、捲、揉、射、還原一輪又一輪，幾何體、貼圖、剛體、記憶體都不會越積越多'],
+  釘書針: ['釘書針：從書桌上層抽屜拿盒子，拿著點墊子就開始做', '釘書針：轉好方向推進槽口，歪一點會被導正，插到底就接上', '釘書針：接好後輕輕拉不會掉，用力拉才拔得出來', '釘書針：歪太多推不進去，推到背面也接不上', '釘書針：接好的和散的離開再重新整理都還在，回到墊子上還接著', '釘書針：做完離開以後，近看盒子和單排都跟沒做過勞作時一樣'],
+  釘書針按鈕: ['釘書針按鈕：手機右下按鈕按 0.2、1、3 秒，盒子、棉花棒盒、墊子、單排都只做上面寫的事'],
+  釘書針台: ['釘書針台：疊著的抽走下面會掉下來，在空中放手也會落回墊子', '釘書針台：從側面看著往下插，拔開後兩邊都落在墊子上', '釘書針台：抽走中間那排，靠它撐著的也會掉下來', '釘書針台：折下選好的根數，兩段都留著，重新整理後還在', '釘書針台：沒按住會被推走，按住才推得進去', '釘書針台：兩排口對口互扣，一手壓著一手才拉得開', '釘書針台：最多 80 段，新拿的不懸空也不疊進別排，滿了不能再拿也不能再折'],
+  釘書針圓環: ['釘書針圓環：十二段三根的勾成一圈，勾完才成為一件，重新整理後還在'],
+  釘書針六芒星: ['釘書針六芒星：十二段寬的內外交錯互勾，從上面看有六個尖角，重新整理後還在'],
+  釘書針車輪: ['釘書針車輪：十一段十根的勾成一圈，折掉棉花頭的紙軸插進中間，重新整理後還在'],
+  釘書針小車: ['釘書針小車：方塊兩邊裝車架，穿兩根軸、套四個輪子，推得動，重新整理後還在，盒子壓過也不會翻'],
+  釘書針整台車: ['釘書針整台車：從空的墊子開始，方塊、車架、輪子都自己做，推得動，重新整理後還在'],
+  釘書針方塊: ['釘書針方塊：十八排組成立方體，最後一排折半裝進去，重新整理後還在'],
+  釘書針歪方塊: ['釘書針歪方塊：每排都有點歪的方塊，最後半排也推得進去'],
   橡皮筋存: ['橡皮筋存：搭著紙團就重新整理，兩樣都還在原來的地方', '橡皮筋存：全部還原就回桌上，搭著的也回去', '橡皮筋存：以前的存檔沒有橡皮筋，桌上有東西就放旁邊'],
 };
 // 分工只寫在這裡。GitHub 的電腦沒有顯示卡，一組要慢十幾倍，但可以同時開很多台：下面一個 [] 是一台，照順序跑裡面的組。
@@ -105,11 +117,13 @@ export const GITHUB = [
 ];
 export const MUST_SLOW = ['手機 坐著射', '手機 坐著撕', '手機 丟撞', '手機 濕著搬', '手機 翻動', '手機 半開', '手機 夾住', '桌機 翻動', '桌機 姿勢', '桌機 坐地上', '桌機 坐著射']; // 曾經只在慢的電腦上出錯，要留在 GitHub
 export const groupOf = n => Object.keys(GROUPS).find(g => GROUPS[g].includes(n));
-export const PARTS = [...DEVICES.flatMap(d => Object.keys(GROUPS).map(g => `${d} ${g}`)), ...OTHERS];
+export const BY_NAME = DEVICES.flatMap(d => LONG.map(g => `${d} ${g}`));
+export const PARTS = [...DEVICES.flatMap(d => Object.keys(GROUPS).map(g => `${d} ${g}`)), ...OTHERS].filter(p => !BY_NAME.includes(p));
 export const MAC = PARTS.filter(p => !GITHUB.flat().includes(p));
 export function verify() {
   const all = [...EVERY, ...Object.values(GROUPS).flat()], twice = all.filter((n, i) => all.indexOf(n) !== i); if (twice.length) throw Error('重複分組：' + twice.join('、'));
   const yml = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8'), job = n => yml.split(/^(?=  \w+:$)/m).find(j => j.startsWith(`  ${n}:\n`)) ?? '';
+  const gone = LONG.filter(g => !GROUPS[g]); if (gone.length) throw Error('LONG 有不存在的組：' + gone.join('、'));
   const far = GITHUB.flat(), odd = far.filter((p, i) => !PARTS.includes(p) || far.indexOf(p) !== i), lost = PARTS.filter(p => !far.includes(p) && !MAC.includes(p)), moved = MUST_SLOW.filter(p => !far.includes(p));
   if (odd.length) throw Error('GITHUB 的分工有不存在或重複的組：' + odd.join('、')); if (lost.length) throw Error('兩邊都沒有這幾組：' + lost.join('、')); if (moved.length) throw Error('這幾組一定要在 GitHub 上跑：' + moved.join('、'));
   if (GITHUB.length > 19 || GITHUB.some(g => !g.length)) throw Error('GITHUB 最多 19 台，每台至少一組');
@@ -123,4 +137,4 @@ export function verify() {
   if (/^    if:/m.test(job('test') + job('github')) || /continue-on-error/.test(yml)) throw Error('pages.yml 的測試不能跳過，失敗也不能放行');
   return all.length;
 }
-if (process.argv[1]?.endsWith('checks.mjs')) { const n = verify(); console.log(process.argv[2] === '--matrix' ? 'github=' + JSON.stringify({ parts: GITHUB.map(g => g.join('、')) }) : `✓ ${n} 項檢查都有分組；${PARTS.length} 組分給 Mac ${MAC.length} 組、GitHub ${GITHUB.flat().length} 組（${GITHUB.length} 台）`); }
+if (process.argv[1]?.endsWith('checks.mjs')) { const n = verify(); console.log(process.argv[2] === '--matrix' ? 'github=' + JSON.stringify({ parts: GITHUB.map(g => g.join('、')) }) : `✓ ${n} 項檢查都有分組；${PARTS.length} 組分給 Mac ${MAC.length} 組、GitHub ${GITHUB.flat().length} 組（${GITHUB.length} 台）；指名才跑：${BY_NAME.join('、')}`); }
