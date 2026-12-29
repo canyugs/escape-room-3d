@@ -91,7 +91,7 @@ dragOnly(o) { return true; } // optional: tapping it does nothing useful, it can
 - A tap uses the target, which may be a small thing near the pointer. A drag asks the target first, and if it has no `grab`, the registered object actually under the pointer, so a drawer can be pulled by the spot next to a pencil.
 - `grab` is asked once per press, when the pointer has moved 9 px (12 px with the mouse locked), or when the player has walked 5 cm after holding for 0.28 s. A press or a finger's charging push is cancelled if `grab` returns something.
 - While dragging, the view does not turn, the target stays on `o` and nothing else can be used. Walking is allowed and moves the ray. With the mouse locked, the crosshair becomes the hand; the view turns only when it reaches the edge of the screen.
-- `move` runs before `parts`, `seats` and `physics` update in the same frame. The hold saves the room after `end()`.
+- `move` runs before `parts`, `seats` and `physics` update in the same frame. The hold saves the room after `end()`. A frame never counts for more than 0.05 s, so after a stall the thing is behind the hand. The hold keeps track of that lost time: if more than 0.1 s is still owed on release, and the grip has a `left` (metres between the thing and the hand), `move` keeps running with the hand where it was let go, until the thing is there or 1 s has passed, before `end()`.
 - Never grabbed: anything while the player holds an item or a mode is open. Check for other conditions (seated, too far) in `grab` or `move`.
 
 ## Physics
