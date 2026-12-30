@@ -13,7 +13,8 @@ export function create(ctx) {
   const cords = createCords(ctx, moved);
   // 書架、牆上的擺設原本套著烘好的光照（含它自己落在牆上、架上的影子）；離開原位就換成一般材質，放回去再換回來
   const lit = []; for (const o of pickup.items) { if (!o.userData.split) continue; const ms = []; o.traverse(m => { if (m.isMesh && m.userData.lit) ms.push({ m, baked: m.material, plain: null }); }); if (ms.length) lit.push({ o, ms, on: true }); }
-  const bake = (l, on) => { if (l.on === on) return; l.on = on; for (const e of l.ms) { if (!on && !e.plain) { e.plain = e.baked.clone(); e.plain.lightMap = null; e.plain.onBeforeCompile = () => {}; e.plain.envMapIntensity = 1; e.plain.needsUpdate = true; } e.m.material = on ? e.baked : e.plain; e.m.userData.lit = on; } };
+  const unlit = e => { if (!e.plain) { e.plain = e.baked.clone(); e.plain.lightMap = null; e.plain.onBeforeCompile = () => {}; e.plain.envMapIntensity = 1; e.plain.needsUpdate = true; } return e.plain; };
+  const bake = (l, on) => { if (l.on === on) return; l.on = on; for (const e of l.ms) { e.m.material = on ? e.baked : unlit(e); e.m.userData.lit = on; } };
   // 檯燈的光源記在它自己的座標裡，搬到哪裡就從哪裡亮
   const glow = [[props.desk_lamp, world.desk]].filter(([o, l]) => o && l).map(([o, l]) => { o.updateWorldMatrix(true, false); return { o, l, at: o.worldToLocal(l.position.clone()) }; });
   // 重的東西擋得住人，走過去就推得動；離開地面、拿在手上時不擋路
@@ -72,6 +73,8 @@ export function create(ctx) {
     update(dt) { clock += dt; let any = false; down?.step(dt); for (const o of heavy) firm(o); for (const l of lit) bake(l, l.o !== pickup.hand && l.o !== pickup.out && l.o.parent === scene && !moved(l.o)); for (const e of bulky) { steady(e, dt); fence(e); }
       for (const g of glow) { g.o.updateWorldMatrix(true, false); a.copy(g.at).applyMatrix4(g.o.matrixWorld); if (g.l.position.distanceTo(a) > 1e-4) { g.l.position.copy(a); any = true; } } if (props.desk_lamp) { const h = home.get(props.desk_lamp), k = T.MathUtils.smoothstep(Math.max(props.desk_lamp.getWorldPosition(a).distanceTo(h.p), props.desk_lamp.getWorldQuaternion(q).angleTo(h.q) * .25), .02, .5); world.lampAway(k); if (any) dark = true; else if (dark && world.L.lamp && !P.awake) { dark = false; world.light({}); } }
       leaves?.update(dt); if (cords.update(dt)) any = true; if (any) world.shadows(); },
+    // Something away from its place, or in the hand, no longer has the light of that place baked in
+    samples: () => { const of = () => lit.flatMap(l => l.ms.map(e => new T.Mesh(e.m.geometry, unlit(e)))); return { room: of(), close: of() }; },
     getState: () => ({ v: 1 }),
     // 以前的存檔沒有這些東西：筆和紙團跟著筆筒、垃圾桶現在的位置擺
     setState(s) { haul = down = null; cords.reset(); if (!s) for (const [box, re] of [[props.pen_cup, /^pen_\d/], [props.waste_bin, /^litter_\d/]]) { if (!box || !moved(box)) continue; const h = home.get(box); box.updateWorldMatrix(true, false); const m = box.matrixWorld.clone().multiply(new T.Matrix4().compose(h.p, h.q, new V(1, 1, 1)).invert()); for (const o of pickup.items) if (re.test(o.userData.prop)) { const g = home.get(o); scene.attach(o); m.clone().multiply(new T.Matrix4().compose(g.p, g.q, new V(1, 1, 1))).decompose(o.position, o.quaternion, a); o.scale.set(1, 1, 1); P.adopt(o, false); } } for (const e of bulky) fence(e, true); } };

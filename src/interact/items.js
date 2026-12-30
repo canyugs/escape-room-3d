@@ -69,6 +69,8 @@ export function createItems(ctx) {
   // 杯子裡裝的東西也掛在它下面：只借用這次近看期間的位置，離開就忘掉
   const still = o => { o.children.forEach(c => { if (c.userData.rest) { c.position.copy(c.userData.rest.p); c.rotation.copy(c.userData.rest.r); c.scale.copy(c.userData.rest.s); if (c.userData.prop) delete c.userData.rest; } }); }, rest = o => o.children.forEach(c => { c.userData.rest ||= { p: c.position.clone(), r: c.rotation.clone(), s: c.scale.clone() }; });
   return {
+    // The sheet that the paper ball opens into is only made when it is opened
+    samples: () => ({ close: [new T.Mesh(new T.PlaneGeometry(.01, .01), new T.MeshStandardMaterial({ map: texture(canvas(4, 4, () => {})), side: T.DoubleSide, roughness: .92, flatShading: true }))] }),
     pose: o => ctx.interact.scraps.shown(o) || POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t, o) || [], content: o => EXTRA[kind(o)],
     enter(o) { sharpen(o); rest(o); paint(); }, exit(o) { ring = squash = tilt = 0; still(o); foldTo = 0; setFold(0); phone.on = true; paint(); },
     update(dt, o) {

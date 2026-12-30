@@ -14,12 +14,15 @@ gl_FragColor=vec4(c.rgb/max(c.a,1e-4),1.);
 gl_FragColor=vec4(mix(b,gl_FragColor.rgb,c.a),live<.5?1.:k);}`, { toneMapped: true, transparent: true });
   const pass = (m, to) => { quad.material = m; r.setRenderTarget(to); r.render(flat, ortho); };
   const studio = () => { if (scene.environment) return; const s = new T.Scene(), add = (g, c, p) => { const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: new T.Color(...c), side: T.DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); s.add(m); }; add(new T.SphereGeometry(5, 16, 12), [.17, .165, .16], [0, 0, 0]); add(new T.PlaneGeometry(4, 3), [4, 3.85, 3.6], [-2.4, 3, 2]); add(new T.PlaneGeometry(1.4, 4), [3, 3.3, 3.8], [3.6, .8, 1]); add(new T.PlaneGeometry(6, 6), [.2, .18, .16], [0, -3, 0]); const p = new T.PMREMGenerator(r); scene.environment = p.fromScene(s, .03, .1, 20).texture; p.dispose(); s.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); };
-  const api = { scene, camera, on: false, k: 0, stale: false,
+  const spares = [], api = { scene, camera, on: false, k: 0, stale: false,
     setSize(w, h) { rt.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); for (const s of small) s.setSize(Math.max(1, Math.round(w / h * 180)), 180); sharp?.dispose(); sharp = new T.FramebufferTexture(w, h); sharp.minFilter = sharp.magFilter = T.LinearFilter; api.stale = true; },
     start() { studio(); api.on = true; api.k = 0; resize(); }, stop() { if (!api.on) return; api.on = false; resize(); r.shadowMap.needsUpdate = true; },
     light(z, R) { key.target.position.set(0, 0, z); key.position.set(-R * 1.6, R * 2.6, z + R * 3); rim.target.position.set(0, 0, z); rim.position.set(R * 3, R, z - R * 1.5); const c = key.shadow.camera, d = Math.hypot(1.6, 2.6, 3) * R; Object.assign(c, { left: -R * 1.1, right: R * 1.1, top: R * 1.1, bottom: -R * 1.1, near: d - R * 1.2, far: d + R * 1.2 }); c.updateProjectionMatrix(); key.shadow.bias = -.002; key.shadow.normalBias = R * .012; },
     // 著色器先在背景編譯，第一次拿起東西才不會停頓
     async warm(roots) { studio(); const t = r.getRenderTarget(); r.setRenderTarget(rt); for (const o of roots) r.compile(o, camera, scene); r.setRenderTarget(t); }, // 不用 compileAsync：瀏覽器不支援平行編譯時它會印警告
+    keep(l) { spares.push(...l); return l; }, // samples of things that are only made later
+    // The two passes that put it on the screen
+    warmPasses() { const t = r.getRenderTarget(), m = quad.material; for (const [k, to] of [[blur, small[0]], [out, null]]) { quad.material = k; r.setRenderTarget(to); r.compile(flat, ortho); } quad.material = m; r.setRenderTarget(t); },
     render(dt, live) {
       if (!api.on) { live(); if (api.k <= 0) return; api.k = Math.max(0, api.k - dt / .22); out.uniforms.k.value = api.k; out.uniforms.live.value = 1; r.autoClear = false; r.toneMappingExposure = 1; pass(out, null); r.autoClear = true; return; }
       if (api.stale) { api.stale = false; live(); r.setRenderTarget(null); r.copyFramebufferToTexture(sharp); let from = sharp; for (const f of [1, 1.7, 2.6]) { blur.uniforms.t.value = from; blur.uniforms.d.value.set(f / small[0].width, 0); pass(blur, small[1]); blur.uniforms.t.value = small[1].texture; blur.uniforms.d.value.set(0, f / 180); pass(blur, small[0]); from = small[0].texture; } }
