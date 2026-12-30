@@ -238,8 +238,8 @@ export async function createPhysics(ctx) {
       const seat = live.get(props.chair), rides = !!player.seat?.node;
       if (seat && seat.rider.isEnabled() !== rides) { seat.rider.setEnabled(rides); seat.body.recomputeMassPropertiesFromColliders(); }
       this.pose = null;   // 當作剛換姿勢：直接放過去，不用滑的
-      for (const i of live.values()) if (i.body.isEnabled()) i.body.wakeUp();
-      this.fresh = true;
+      const all = [...live.values()].filter(i => i.body.isEnabled());
+      if (all.every(i => i.still)) { for (const i of all) i.body.wakeUp(); this.fresh = true; }   // 舊存檔裡沒有的新東西還沒躺定時，睡不回去，就不要吵醒別人
       this.update(.001);
     },
     // 每一樣都在原地待滿 2.5 秒了，引擎卻還不讓誰睡：全部一起睡。卡在縫裡彈個不停的，十二秒沒有人碰也算
