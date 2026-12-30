@@ -1,7 +1,8 @@
 // 玩家：走路、蹲著走、碰撞、坐和躺、鏡頭飛到定點。能不能坐、鑽不鑽得過由 posture.js 判斷。
 import { Vector3 as V, Euler, Quaternion, MathUtils } from 'three';
+import { wrap } from './common.js';
 export function createPlayer(world, onStep) {
-  const { camera } = world, R = .2, EYE = 1.6, SIT = .72, room = { x: 1.79, z: 2.19 }, START = [.1, 1.25, .35], boxes = [], keys = new Set(), joy = { x: 0, y: 0 }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const { camera } = world, R = .2, EYE = 1.6, SIT = .72, room = { x: 1.79, z: 2.19 }, START = [.1, 1.25, .35], boxes = [], keys = new Set(), joy = { x: 0, y: 0 };
   const p = { start: START, pos: new V(START[0], EYE, START[1]), yaw: START[2], pitch: -.12, seat: null, view: null, low: false, care: 0, sway: true, boxes, keys, joy, fits: () => false, eye: () => .85 }; let walk = 0, cur = null; const ease = { yaw: 0, pitch: 0 }, go = { x: 0, z: 0 }; // care：端著一疊東西時，起步和停下每秒最多快多少、慢多少；0 是馬上走、馬上停。go：現在走多快。sway：走路時鏡頭要不要上下晃，只管畫面，不影響速度和腳步聲
   // 最近的一點：家具是正正的方塊；椅子會轉，用轉過的方塊算
   const near = (b, x, z) => { const t = b.turn; if (!t) return [MathUtils.clamp(x, b.min.x, b.max.x), MathUtils.clamp(z, b.min.z, b.max.z)]; const c = Math.cos(t.yaw), n = Math.sin(t.yaw), dx = x - t.x, dz = z - t.z, u = MathUtils.clamp(dx * c - dz * n, -t.w, t.w), v = MathUtils.clamp(dx * n + dz * c, -t.d, t.d); return [t.x + u * c + v * n, t.z - u * n + v * c]; }, gap = (b, x, z) => { const [a, c] = near(b, x, z); return Math.hypot(x - a, z - c); };

@@ -1,9 +1,9 @@
 // 每樣小東西近看時的擺法、能做的事，以及湊近看才需要的細節（封面、螢幕、紙的皺褶）。沒有寫在這裡的東西就只有轉動與縮放。
 import * as T from 'three';
+import { rnd } from './sheet.js';
 const V = T.Vector3, FLAT = [1.22, 0, 0], SANS = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif', INSIDE = [1.32, 0, 0];
 const POSE = { remote: FLAT, phone: [1.3, 0, 0], magazine: [1.36, 0, 0], notebook: [1.3, 0, 0], scissors: [1.3, 0, 0], key_ring: [1.3, 0, 0], rubber_band: [1.3, 0, 0], pencil: [.9, 0, .5], chopstick_gun: [1.2, 1.68, 0], dart: [.42, -1.1, .6], tape_roll: [.8, 0, 0], slippers: [.75, -.35, 0], cushion: [.95, 0, 0], photo_frame: [.06, -.2, 0], alarm_clock: [.12, -.2, 0], headphones: [.25, -.5, 0], book: [.1, -1.15, 0], tissue: [1, -.3, 0] };
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }, texture = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
-const rnd = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 // 揉過的紙：好幾組方向不同的摺痕疊在一起，每一組都是一折一折的平面，所以摺線是銳利的（0 到 1）
 const creases = (n, seed, dim, f0, f1) => { const r = rnd(seed), d = Array.from({ length: n }, (_, i) => { const v = [r() * 2 - 1, r() * 2 - 1, dim === 3 ? r() * 2 - 1 : 0], l = Math.hypot(...v) || 1, f = f0 + (f1 - f0) * i / (n - 1); return [...v.map(x => x / l * f), r(), 1 / (1 + i * .35)]; }), sum = d.reduce((t, q) => t + q[4], 0); return (x, y, z = 0) => d.reduce((t, q) => { const k = x * q[0] + y * q[1] + z * q[2] + q[3]; return t + Math.abs(k - Math.round(k)) * 2 * q[4]; }, 0) / sum; };
 // 揉成一團的紙：先亂推二十面體的頂點做出大摺面，再把每個面切 cuts 次、每次只推一點點，就是有大有小的皺褶。底部在 y = 0
@@ -14,7 +14,7 @@ export function crumpled(R, seed, cuts) {
   g.deleteAttribute('uv'); g.setAttribute('position', new T.Float32BufferAttribute(out.map(x => x * R), 3)); g.computeVertexNormals(); g.computeBoundingBox(); g.translate(0, -g.boundingBox.min.y, 0); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }
 export function createItems(ctx) {
-  const { world, modules } = ctx, P = world.props, A = modules.activities, kind = o => o.userData.prop.replace(/_\d+$/, ''), find = (o, name) => { let m = null; o?.traverse(q => { if (q.isMesh && q.material.name === name) m = q; }); return m; };
+  const { world, modules } = ctx, P = world.props, A = modules.activities, kind = o => o.userData.prop.replace(/_\d+$/, '');
   const cover = (o, w, h, y, tex, extra) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: tex, ...extra })); m.position.y = y; m.receiveShadow = true; o.add(m); return m; };
 
   // 雜誌封面：照原本的配色重畫成清楚的字
@@ -38,7 +38,7 @@ export function createItems(ctx) {
   const EXTRA = { magazine: { data: A?.extras?.magazine, cover: magCover }, notebook: { data: A?.extras?.notebook, cover: noteCover } };
 
   // 手機：鎖定畫面顯示現在的時間，可以關掉再點亮
-  const phone = { on: true, at: '' }, screen = P.phone && canvas(536, 1168, () => {}), screenTex = screen && texture(screen), glass = P.phone && cover(P.phone, .067, .146, .0088, null, { color: '#040506', roughness: .12, emissive: '#fff', emissiveMap: screenTex, emissiveIntensity: .5 });
+  const phone = { on: true, at: '' }, screen = P.phone && canvas(536, 1168, () => {}), screenTex = screen && texture(screen); if (P.phone) cover(P.phone, .067, .146, .0088, null, { color: '#040506', roughness: .12, emissive: '#fff', emissiveMap: screenTex, emissiveIntensity: .5 });
   const paint = () => { if (!screen) return; const g = screen.getContext('2d'), w = 536, h = 1168, now = new Date(), t = [now.getHours(), now.getMinutes()].map(n => String(n).padStart(2, '0')).join(':'); if (phone.at === t + phone.on) return; phone.at = t + phone.on; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); if (phone.on) { const b = g.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#2b3f52'); b.addColorStop(.55, '#7a6a6c'); b.addColorStop(1, '#2a2230'); g.fillStyle = b; g.fillRect(0, 0, w, h); g.fillStyle = '#1d2733'; g.beginPath(); g.moveTo(0, 860); g.lineTo(150, 740); g.lineTo(270, 830); g.lineTo(400, 700); g.lineTo(w, 820); g.lineTo(w, h); g.lineTo(0, h); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `300 150px ${SANS}`; g.fillText(t, w / 2, 330); g.font = `500 36px ${SANS}`; g.fillText(now.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' }), w / 2, 180); g.globalAlpha = .7; g.fillRect(w / 2 - 80, h - 34, 160, 8); g.globalAlpha = 1; } screenTex.needsUpdate = true; }; paint();
 
   // 紙團：重做成有折痕的樣子；攤開是一張寫壞的紙

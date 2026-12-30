@@ -108,7 +108,7 @@ const ONE = {
   drawer_open: [0.75, 0.6, (k, r) => drawer(k, r, true)],
   drawer_close: [0.75, 0.7, (k, r) => drawer(k, r, false)],
   door_open: [0.8, 0.55, (k, r) => { click(k, 0, 0.5, 1900); click(k, 0.05 + r() * 0.02, 0.25, 1300); creak(k, 0.09, 0.45, 0.13, 620, r); k.add(k.noise(0.5, 'lp', 300, 0.7, bell), 0.1, 0.35); }],
-  door_close: [0.7, 0.7, (k, r) => { k.add(k.noise(0.28, 'lp', 420, 0.7, p => p * p), 0, 0.4); knock(k, 0.27, 0.9, 120); thud(k, 0.27, 0.5); click(k, 0.3, 0.3, 2100); }],
+  door_close: [0.7, 0.7, k => { k.add(k.noise(0.28, 'lp', 420, 0.7, p => p * p), 0, 0.4); knock(k, 0.27, 0.9, 120); thud(k, 0.27, 0.5); click(k, 0.3, 0.3, 2100); }],
   switch: [0.2, 0.6, (k, r) => { click(k, 0.002, 0.8, 2300); click(k, 0.028 + r() * 0.008, 1, 3100); k.add(k.modes([[900, 0.012, 0.3], [340, 0.02, 0.25]], 0.1), 0.03); }],
   chair_sit: [1.0, 0.6, (k, r) => { rustle(k, 0, 0.45, 0.35, 900, r); thud(k, 0.14, 0.5, 80); k.add(k.noise(0.6, 'bp', 1100, 1.5, p => Math.min(1, p * 5) * (1 - p) ** 2), 0.16, 0.35); creak(k, 0.3, 0.4, 0.09, 780, r); }],
   chair_roll: [1.1, 0.5, (k, r) => { const d = 0.95; k.add(k.noise(d, 'lp', 240, 0.7, lumpy(r, 9, bell)), 0.02, 2); k.add(k.noise(d, 'bp', 700, 1.4, lumpy(r, 34, bell)), 0.02, 0.5); for (let t = 0.1; t < 0.9; t += 0.09 + r() * 0.07) click(k, t, 0.05 + r() * 0.07, 1400); }],
@@ -146,8 +146,8 @@ const ONE = {
   toss: [0.35, 0.18, (k, r) => { k.add(k.noise(0.3, 'bp', 700 + r() * 300, 0.8, p => Math.sin(Math.PI * p) ** 2), 0.01, 1); }],
   key_click: [0.14, 0.35, (k, r) => { click(k, 0.002, 0.7, 2000 + r() * 700); k.add(k.modes([[240 + r() * 80, 0.012, 0.5]], 0.08), 0.004); click(k, 0.07 + r() * 0.02, 0.25, 2800); }],
   mouse_click: [0.18, 0.35, (k, r) => { click(k, 0.002, 0.8, 3000 + r() * 500); click(k, 0.09 + r() * 0.02, 0.5, 3500 + r() * 500); }],
-  tv_on: [0.9, 0.4, (k, r) => { click(k, 0.002, 0.6, 1200); thud(k, 0.04, 0.25, 70); k.add(k.noise(0.3, 'hp', 2500, 0.7, p => Math.exp(-p * 5) * Math.min(1, p * 20)), 0.08, 0.3); k.add(k.tone(0.7, 120, 180, bell), 0.1, 0.1); }],
-  tv_off: [0.5, 0.4, (k, r) => { click(k, 0.002, 0.8, 1200); k.add(k.tone(0.25, 420, 60, p => (1 - p) ** 2 * Math.min(1, p * 20)), 0.02, 0.2); k.add(k.noise(0.2, 'hp', 3000, 0.7, p => (1 - p) ** 4), 0.02, 0.2); thud(k, 0.03, 0.12, 80); }],
+  tv_on: [0.9, 0.4, k => { click(k, 0.002, 0.6, 1200); thud(k, 0.04, 0.25, 70); k.add(k.noise(0.3, 'hp', 2500, 0.7, p => Math.exp(-p * 5) * Math.min(1, p * 20)), 0.08, 0.3); k.add(k.tone(0.7, 120, 180, bell), 0.1, 0.1); }],
+  tv_off: [0.5, 0.4, k => { click(k, 0.002, 0.8, 1200); k.add(k.tone(0.25, 420, 60, p => (1 - p) ** 2 * Math.min(1, p * 20)), 0.02, 0.2); k.add(k.noise(0.2, 'hp', 3000, 0.7, p => (1 - p) ** 4), 0.02, 0.2); thud(k, 0.03, 0.12, 80); }],
 };
 export const SOUND_NAMES = Object.keys(ONE);
 

@@ -1,6 +1,6 @@
 // 循環音。先合成「長度 + 重疊段」的底噪，再把尾巴交叉淡化進開頭，接縫處就是連續的。
 // 零星事件（鳥叫、蟲鳴、音符）用 wrap 方式放置，超出尾端的部分會繞回開頭。
-import { rng, SOUND_NAMES, kit, bell, lumpy, rustle, normalize } from './sounds.js';
+import { rng, kit, bell, lumpy, rustle, normalize } from './sounds.js';
 
 const FADE = 1.0;
 function bed(len, sr, r, layers) {
@@ -82,7 +82,6 @@ const LOOPS = {
 };
 
 export const LOOP_NAMES = [...Object.keys(LOOPS), ...CHANNELS.map((_, i) => `tv_channel_${i + 1}`)];
-export const ALL_NAMES = [...SOUND_NAMES, ...LOOP_NAMES];
 
 // 回傳 { peak, make(sr, r) }；tv_channel_n 超過現有數量時會循環使用
 export function loopSpec(name) {

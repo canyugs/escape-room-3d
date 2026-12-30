@@ -1,6 +1,6 @@
 // 飛鏢和靶：尖的東西照當下的角度和速度，插得進麻纖維就停在那裡；角度太斜、太慢、撞到鐵絲或外框就照物理彈開。
 // 不吸附、不扶正：插住的就是碰到靶那一刻的樣子。插著的東西被撞得夠用力會掉下來。
-import * as T from 'three';
+import * as T from 'three'; import { CHAIR, ITEM, SOLID } from '../common.js';
 const V = T.Vector3, Q = T.Quaternion, FACE = .038, WIDE = .2235, OUT = .12, PULL = .03;   // FACE、WIDE：靶面離牆多遠、多大；OUT、PULL：拔下來要多久、先直直退多遠（公尺）
 // 插得住的條件：針跟靶面垂直線差幾度以內、往靶裡的速度、插多深（公尺，愈快愈深）
 const POINT = { dart: { tilt: 40, min: 2.5, deep: [.006, .012] }, pencil: { tilt: 20, min: 6, deep: [.003, .005] } };
@@ -12,7 +12,7 @@ export function create(ctx) {
   for (const o of pickup.items) if (kind(o)) tips.set(o, { ...kind(o), ...point(o), dart: /^dart/.test(o.userData.prop) });
   if (board) for (const [o, t] of tips) if (t.dart) home.set(o, { ...pose(o), deep: .008 }); for (const [o, s] of home) spots.set(o, s);
   // 插著的不會動，用一根細細的膠囊擋著：別的東西丟得到它，太用力會把它撞下來。橡皮筋太輕，撞不動
-  const unfix = o => { const c = cols.get(o); if (!c) return false; P.byCol.delete(c.handle); P.W.removeCollider(c, false); cols.delete(o); return true; }, fix = o => { if (cols.has(o) || !P.built) return; const { f, p, long } = tips.get(o), s = spots.get(o), r = .004, half = long / 2 - r, at = p.clone().addScaledVector(f, -long / 2).applyQuaternion(s.q).add(s.p), q = s.q.clone().multiply(new Q().setFromUnitVectors(new V(0, 1, 0), f)), own = { struck: (i, d) => { if (i.kg * d > .05 + (s.deep - .006) * 10) queue.push(() => spots.get(o) === s && cols.has(o) && loosen(o)); } }; cols.set(o, P.put(P.R.ColliderDesc.capsule(half, r).setTranslation(at.x, at.y, at.z).setRotation(q), P.fixed, 'metal', P.SOLID, P.ITEM | P.CHAIR, own)); };
+  const unfix = o => { const c = cols.get(o); if (!c) return false; P.byCol.delete(c.handle); P.W.removeCollider(c, false); cols.delete(o); return true; }, fix = o => { if (cols.has(o) || !P.built) return; const { f, p, long } = tips.get(o), s = spots.get(o), r = .004, half = long / 2 - r, at = p.clone().addScaledVector(f, -long / 2).applyQuaternion(s.q).add(s.p), q = s.q.clone().multiply(new Q().setFromUnitVectors(new V(0, 1, 0), f)), own = { struck: (i, d) => { if (i.kg * d > .05 + (s.deep - .006) * 10) queue.push(() => spots.get(o) === s && cols.has(o) && loosen(o)); } }; cols.set(o, P.put(P.R.ColliderDesc.capsule(half, r).setTranslation(at.x, at.y, at.z).setRotation(q), P.fixed, 'metal', SOLID, ITEM | CHAIR, own)); };
   const loosen = o => { spots.delete(o); unfix(o); P.adopt(o, false, { x: 0, y: 0, z: .3 }); world.shadows(); ctx.save(); };
   // 飛的時候每一步：尾翼把鏢轉向它前進的方向；針尖這一步會碰到靶面，就看插不插得住
   const v = new V(), w = new V(), q = new Q(), f = new V(), tip = new V(), c = new V(), fly = (o, i, h) => { const b = i.body, t = tips.get(o); if (i.grip || b.isSleeping() || !b.isEnabled()) return; v.copy(b.linvel()); const n = v.length(); if (n < 1.5) return; q.copy(b.rotation()); f.copy(t.f).applyQuaternion(q); if (t.dart) { w.copy(b.angvel()); c.crossVectors(f, v).divideScalar(n); w.addScaledVector(c, 4 * n * n * h).multiplyScalar(Math.max(0, 1 - 2.4 * n * h)); b.setAngvel(w, true); }

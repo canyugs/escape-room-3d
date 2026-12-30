@@ -1,6 +1,6 @@
 // 兩隻手撕紙：一邊被按著，另一邊往外拉，紙才會裂。拉多遠裂多長，拉到底才斷成兩片；中途放手，裂口留在紙上。
 // 手指：兩指同時按在紙上往外拉才會撕，哪一指拉都一樣；只有一指，紙就跟著它走。滑鼠只有一個游標，所以點一下固定一邊，再從另一邊拖。做得不對，紙就是不裂，不另外糾正。裂口的幾何在 rip.js，紙片在 scraps.js。
-import * as T from 'three';
+import * as T from 'three'; import { toView } from '../common.js';
 import * as S from './sheet.js';
 import * as C from './rip.js';
 const V = T.Vector3, Q = T.Quaternion, Y = new V(0, 1, 0), TAP = 8, FALL = .5;   // TAP：動不到這麼多像素就是點一下；FALL：撕下來的那片幾秒掉出畫面
@@ -8,7 +8,7 @@ export function create(ctx, { get, convert, full, tear, tearable, crack, steer, 
   const { world, pickup } = ctx, closeup = world.closeup, touch = matchMedia('(pointer: coarse)').matches, ray = new T.Raycaster(), drift = 24; let c = null, off = null, pin = null;   // c：正在撕的這張和兩隻手；off：剛撕下來、正在掉的那片；pin：滑鼠固定的地方的標記；c.seen：裂到第幾點時重算過走向；drift：兩指一起走了這麼多像素還沒拉開，就算是在搬紙
   const px = () => { const s = Math.min(innerWidth, innerHeight); return { slack: touch ? 12 : 18, need: T.MathUtils.clamp(s * (touch ? .17 : .23), 60, 180) }; };   // 先繃緊這麼多才開始裂；再拉這麼多裂到底
   // 螢幕上的一點在紙的平面上（公尺）。紙被拉歪也不算，照它原本擺的位置
-  const flat = (x, y) => { ray.setFromCamera(new T.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), closeup.camera); const p = c.o.parent; p.updateWorldMatrix(true, false); const a = ray.ray.clone().applyMatrix4(p.matrixWorld.clone().multiply(new T.Matrix4().makeTranslation(c.base)).invert()); if (Math.abs(a.direction.y) < .08) return null; const t = -a.origin.y / a.direction.y; return [a.origin.x + a.direction.x * t, a.origin.z + a.direction.z * t]; };
+  const flat = (x, y) => { ray.setFromCamera(new T.Vector2(...toView(x, y)), closeup.camera); const p = c.o.parent; p.updateWorldMatrix(true, false); const a = ray.ray.clone().applyMatrix4(p.matrixWorld.clone().multiply(new T.Matrix4().makeTranslation(c.base)).invert()); if (Math.abs(a.direction.y) < .08) return null; const t = -a.origin.y / a.direction.y; return [a.origin.x + a.direction.x * t, a.origin.z + a.direction.z * t]; };
   const frameOf = () => get(c.o)?.F || { c: 1, s: 0, x: 0, y: 0, plain: true }, sheet = ([u, v]) => { const F = frameOf(); return F.plain ? [u / S.U, v / S.U] : [(v / S.U + F.x) * F.c - (u / S.U + F.y) * F.s, (v / S.U + F.x) * F.s + (u / S.U + F.y) * F.c]; }, local = ([x, y]) => { const F = frameOf(); return F.plain ? [x * S.U, y * S.U] : [(y * F.c - x * F.s - F.y) * S.U, (x * F.c + y * F.s - F.x) * S.U]; }, poly = () => get(c.o)?.p || [-1000, -1000, 1000, -1000, 1000, 1000, -1000, 1000];
   // 按在紙上的哪一點：紙的外面一點點也算捏到邊。raw：紙沒被拉動的話手會在哪；p0：從哪裡開始拉
   const touchAt = e => { const now = flat(e.clientX, e.clientY), at = now && now.map((x, k) => x - (c.loose?.[k] || 0)), by = flat(e.clientX + 10, e.clientY); if (!at || !by) return null; c.per = Math.hypot(by[0] - now[0], by[1] - now[1]) / 10; const s = sheet(at), p = poly(), [near, far] = C.nearest(p, s), out = !S.inside(p, ...s); if (out && far * S.U > (touch ? 40 : 24) * c.per) return null; return { id: e.pointerId, at: out ? near : s, finger: e.pointerType === 'touch', raw: at, now, p0: now, x: e.clientX, y: e.clientY, far: 0 }; };
@@ -50,7 +50,7 @@ export function create(ctx, { get, convert, full, tear, tearable, crack, steer, 
     const cam = world.camera, look = cam.getWorldDirection(new V()), side = new V(1, 0, 0).applyQuaternion(cam.quaternion); hide(); c = null; letGo({ o: cam }, b, pickup.spare(cam.position.clone().addScaledVector(look, .45).addScaledVector(side, .08).add(new V(0, -.12, 0)), cam.position), new Q().setFromAxisAngle(Y, ctx.player.yaw)); ctx.ui.toast(''); if (!back) t.frame(view(r)); t.refresh(); ctx.rebar(); world.shadows(); };
   const drop = () => { if (!off) return; off.m.removeFromParent(); off.m.geometry.dispose(); off.r.o.position.set(0, 0, 0); off.r.o.quaternion.identity(); off = null; };
   return {
-    get on() { return !!c; }, get state() { const r = c && get(c.o); return c && { fixed: !!c.fix, gripped: !!c.grip, pulling: !!c.grip?.on, tight: r?.rip?.tight || 0, open: r?.rip ? r.rip.open / r.rip.len : 0, moved: c.o.position.distanceTo(c.base), need: px() }; },
+    get on() { return !!c; }, get state() { const r = c && get(c.o); return c && { fixed: !!c.fix, gripped: !!c.grip, tight: r?.rip?.tight || 0, open: r?.rip ? r.rip.open / r.rip.len : 0, moved: c.o.position.distanceTo(c.base), need: px() }; },
     // back：從手上直接進來的，撕完或不撕了就回到手上
     start(o, t, back = false) { drop(); const r = get(o); if (r && !tearable(r)) return; c = { o, t, back, base: o.position.clone(), turn: o.quaternion.clone(), fix: null, grip: null, goal: r?.rip?.open || 0, from: null, tight: 0, loose: null, hold: null, eased: [0, 0], seen: null, per: 1e-3, far: 0, beat: 0, press: 0 }; const f = r ? view(r) : view({ form: 'flat', F: { a: 0, W: .1, L: .1 } }); t.frame({ ...f, size: f.size.map(x => x * (touch ? 1.45 : 1.3)) }); ctx.ui.toast(touch ? '兩指捏住紙，往外拉。' : '點一下固定一邊，再按住另一邊往外拖。'); },
     pointer, cancel() { if (!c) return; const { o, t, back } = c; this.exit(); if (back) return t.leave('carry'); const r = get(o); t.frame(r ? view(r) : null); },

@@ -1,5 +1,6 @@
 // 拿起、旋轉、輕放、丟出、推小東西。東西一離開手就全部交給物理（src/physics.js），這裡不決定它會怎麼倒。
 import { Box3, Vector3 as V, Quaternion as Q, Matrix4, Euler, Raycaster } from 'three';
+import { sheet, sim } from '../common.js';
 import { create as createCargo } from './cargo.js';
 import { create as createSwing } from './swing.js';
 const WAIT = .28, FULL = 1.1, LEAN = 2.45, POUR = 1.7, LOFT = .4, SIGHT = .025, BODY = .3, UP = new V(0, 1, 0);   // 按住多久算蓄力、蓄滿要多久（秒，照手指真的按住的時間）；LOFT：往上拋多少（公尺／秒）；SIGHT：蓄力時東西的上緣留在準心下面多少（公尺）；BODY：大件的離身體多遠才不會頂到自己
@@ -9,7 +10,7 @@ const GUN = new Q().setFromRotationMatrix(new Matrix4().makeBasis(UP, new V(1, 0
 export function create(ctx) {
   const { world } = ctx, phys = ctx.physics, items = [], ray = new Raycaster(), box = o => new Box3().setFromObject(o), home = new Map(), dir = new V(0, 0, -1), carry = new V(), was = new V(); let held = null, out = null, aim = null, before = new Map(), press = null, laying = null, yaw = 0, lean = 0, tip = null, spilt = false, pour = null, rush = 0, pace = 0, tock = 0, rest = 0; const mark = new V(9, 9, 9), base = new Q(), seen = new V(0, 0, -1); // out：正在近看的東西；before：拿起那一刻每樣東西的位置；laying：正從手上放到桌面的東西；yaw、lean：手上的東西轉了多少、往前傾了多少；tip：傾倒鍵按了多久；spilt：有東西從手上的容器掉出來；pour：正往哪裡倒；base：手上的東西沒轉的時候怎麼擺，上面疊著東西的照原本躺的樣子端平；pace：頭每秒轉多少（抹掉一兩格的抖動）；rush：轉得多急，0 是平常，1 是猛甩；rest：看著的地方停下來多久了；mark：剛才看著哪裡
   // 掉出容器的東西：從這一刻起就是房間裡的東西，不再跟著容器放回原位
-  const cargo = createCargo(ctx, (o, { v, w }) => { cargo.drop(o); before.delete(o); if (sim(o)) sim(o).spill(v, w); else { world.scene.attach(o); phys.adopt(o, false, v, w); } spilt = true; world.shadows(); ctx.save(); }); phys.along = o => (cargo.of === o ? cargo.items.filter(i => !flat(i)).map(i => [i, i.position, i.quaternion]) : []);
+  const cargo = createCargo(ctx, (o, { v, w }) => { cargo.drop(o); before.delete(o); if (sim(o)) sim(o).spill(v, w); else { world.scene.attach(o); phys.adopt(o, false, v, w); } spilt = true; world.shadows(); ctx.save(); }); phys.along = o => (cargo.of === o ? cargo.items.filter(i => !sheet(i)).map(i => [i, i.position, i.quaternion]) : []);
   const leaf = o => o?.userData.scrap, band = () => ctx.interact.band, gun = o => o?.userData.prop === 'chopstick_gun', dart = o => /^dart_\d/.test(o?.userData.prop), tool = o => gun(o) || dart(o), thin = o => leaf(o) || tool(o) || o?.userData.band, scrap = () => ctx.interact.scraps; let face = 0;   // 紙片、紙捲（scraps.js）：拿在手上面向自己，跟著身體轉
   const other = () => ctx.interact.toss;   // 另一隻手：左手拿著面紙盒，右手抽、揉、丟（toss.js）
   const solid = o => { for (let x = o; x; x = x.parent) { if (x === held || x === other()?.o || x === band()?.ammo || x === world.camera || x.visible === false) return false; } return !/glass/.test(o.name); };
@@ -17,12 +18,12 @@ export function create(ctx) {
   const heft = o => { const i = phys.live.get(o); return i?.arm || i?.kg || 0; };   // 丟的時候手感覺到的重量
   const swing = createSwing(ctx, cast);   // 放開之後、離手之前，手正揮到畫面中央
   const partOf = o => { let f = world.scene; for (let x = o; x; x = x.parent) if (/__(drawer|door)_/.test(x.name)) f = x; return f; };
-  const support = it => { world.scene.updateMatrixWorld(true); const b = box(it), c = b.getCenter(new V()), sx = (b.max.x - b.min.x) * .38, sz = (b.max.z - b.min.z) * .38; let best = null; for (const [x, z] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) { const h = cast(new V(c.x + x * sx, b.min.y + .03, c.z + z * sz), new V(0, -1, 0), 4, it); if (h && (!best || h.point.y > best.point.y + .0005)) { best = h; best.centre = !x; } } return { b, best, mid: cast(new V(c.x, b.min.y + .03, c.z), new V(0, -1, 0), 4, it) }; };
+  const support = it => { world.scene.updateMatrixWorld(true); const b = box(it), c = b.getCenter(new V()), sx = (b.max.x - b.min.x) * .38, sz = (b.max.z - b.min.z) * .38; let best = null; for (const [x, z] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) { const h = cast(new V(c.x + x * sx, b.min.y + .03, c.z + z * sz), new V(0, -1, 0), 4, it); if (h && (!best || h.point.y > best.point.y + .0005)) best = h; } return { b, best, mid: cast(new V(c.x, b.min.y + .03, c.z), new V(0, -1, 0), 4, it) }; };
   // 只用在一開始擺設房間：把東西貼到下方的表面。進房間之後就由物理決定
   const settle = it => { const { b, best, mid } = support(it); if (!best) return; const drop = b.min.y - best.point.y; partOf(best.object).attach(it);
     if (mid && best.point.y - mid.point.y > .02) { const c = b.getCenter(new V()), away = c.clone().sub(best.point).setY(0).normalize(), w = it.getWorldPosition(new V()).addScaledVector(away, .06); if (Math.abs(w.x) < 1.7 && Math.abs(w.z) < 2.1 && (it.userData.tries = (it.userData.tries || 0) + 1) < 6) { it.parent.worldToLocal(w); it.position.copy(w); return settle(it); } } it.userData.tries = 0;
     if (Math.abs(drop) < .0008) return; const w = it.getWorldPosition(new V()); w.y -= drop; it.parent.worldToLocal(w); it.position.copy(w); };
-  const sim = o => o.userData.sim, flat = o => sim(o) && !sim(o).ball(), paper = () => ctx.interact.tissues; let stir = 0;   // 有 sim 的是面紙：攤開的自己算怎麼飄，揉成團才歸物理管
+  const paper = () => ctx.interact.tissues; let stir = 0;   // 有 sim 的是面紙：攤開的自己算怎麼飄，揉成團才歸物理管
   const idle = i => i !== held && i !== out && i !== laying?.o && i !== band()?.ammo && !sim(i) && !cargo.has(i) && !i.userData.sealed;
   const all = () => { items.filter(i => idle(i) && i.visible && !i.userData.split).sort((a, b) => box(a).min.y - box(b).min.y).forEach(settle); for (const i of items) if (idle(i)) phys.adopt(i, true); paper()?.wake(); };
   const pose = i => ({ p: i.parent, pos: i.position.clone(), quat: i.quaternion.clone(), scale: i.scale.clone(), fall: !!i.userData.fall, w: i.getWorldPosition(new V()) }), put = (i, s) => { s.p.add(i); i.position.copy(s.pos); i.quaternion.copy(s.quat); i.scale.copy(s.scale); };
@@ -71,7 +72,7 @@ export function create(ctx) {
     toBin() { swing.end(); const o = held; if (!o) return; press = null; clear(); api.into(o); },
     drop() { swing.end(); if (!held) return; const o = held; if (sim(o)) { api.cancel(); clear(); sim(o).release(); return ctx.sound('paper', o, .3); } const hook = !aim && ctx.interact.movable?.hook(o, dir); if (hook) { api.cancel(); laying = { o, from: o.position.clone(), spin: o.quaternion.clone(), turn: hook.q, to: hook.p, t: 0 }; lean = 0; clear(); return ctx.save(); } if (!aim) return ctx.ui.toast('這裡放不下，換個平面試試。'); api.cancel(); const from = o.position.clone(), turn = turned(), p = aim.point.clone().sub(centre(o, turn)); p.y += under(o, turn) + .03; laying = { o, from, spin: o.quaternion.clone(), turn, to: phys.spot(o, p, turn), t: 0 }; lean = 0; clear(); ctx.save(); },
     // 按著不放：手上有東西就蓄力（這時它是實的，轉動視線可以撥倒別的東西）
-    // at：手指在畫面上按著的位置，只有手機給；空手時給了它才會蓄力、放開推一把。電腦空手按再久都不蓄力，放開由 main.js 當成點一下
+    // at：手指在畫面上按著的位置，只有手機給；空手時給了它才會蓄力、放開推一把。電腦空手按再久都不蓄力，放開由 input.js 當成點一下
     press(o, at, now) { if (swing.o) { swing.end(); if (!held && !o) return; } press = { o, at, t: now ? WAIT : 0, on: false, from: performance.now() }; }, get pressing() { return !!press; }, get pressed() { return press?.o; }, get long() { return press && !press.on && press.t > WAIT ? press.o : null; } /* 按久了卻沒在蓄力的東西 */, get power() { return swing.o && swing.o !== held ? swing.k /* 盒子還抱著，提示別閃回「按住 丟」 */ : press?.on ? power() : null; },
     cancel() { ctx.interact.gun?.stop(); tip = null; if (press?.on && held && !sim(held) && !thin(held) && cargo.of !== held && !other()?.on) { phys.remove(held); held.quaternion.copy(turned()); } press = null; },
     release() { const p = press, k = power(); if (!p?.on) { press = null; return false; } if (held) api.hurl(k); else if (p.at) { const { at } = p, d = at.clone().sub(world.camera.position).setY(0).normalize(); phys.push(p.o, at, d, .25 + .75 * k); ctx.save(); } press = null; return true; },
@@ -80,7 +81,7 @@ export function create(ctx) {
     // 準心沿著 d 指到的那一點，從 from 看過去的方向。手不在眼睛的位置，不這樣算會整條偏一邊；太近的算 80 公分，才不會往回丟
     toward(from, d) { const c = world.camera.position; return c.clone().addScaledVector(d, Math.max(.8, cast(c, d, 5)?.distance ?? 5)).sub(from).normalize(); },
     // 蓄力放開：手先揮到畫面中央再離手。朝哪裡丟，在放開的那一刻就定了。橡皮筋拉著不放，連搭著的一起抬上來。攤開的面紙沒有形狀，直接離手
-    get swinging() { return swing.o; }, get pull() { return swing.k; }, hurl(k) { if (!held || swing.o || gun(held)) return; const T = other()?.on && other(), o = T ? T.ready && T.o : held; if (!o || flat(o)) return api.toss(k); const d = dir.clone(), at = o.position.clone(); if (band()?.on) { const r = band().raise(d); return swing.start(r.x, k, d, 20, r.q, r.move, () => api.toss(k, d, at), r.far); } const full = cargo.of === o, q = leaf(o) ? scrap().pose(o, yaw, d) : sharp(o) ? ahead(d, o) : o.quaternion;
+    get swinging() { return swing.o; }, get pull() { return swing.k; }, hurl(k) { if (!held || swing.o || gun(held)) return; const T = other()?.on && other(), o = T ? T.ready && T.o : held; if (!o || sheet(o)) return api.toss(k); const d = dir.clone(), at = o.position.clone(); if (band()?.on) { const r = band().raise(d); return swing.start(r.x, k, d, 20, r.q, r.move, () => api.toss(k, d, at), r.far); } const full = cargo.of === o, q = leaf(o) ? scrap().pose(o, yaw, d) : sharp(o) ? ahead(d, o) : o.quaternion;
       swing.start(o, k, d, api.thrust(k, full ? cargo.kg : heft(o), d).v.length(), q, (p, r) => { if (full) return cargo.shift(p.sub(o.position)); o.position.copy(p); o.quaternion.copy(r); if (sim(o)) sim(o).carry(p); }, () => (T ? T.fling(k, d, at) : api.toss(k, d, at))); },
     // 盒子靠在左手邊時跟著身體轉
     face(a, dt) { const d = a - yaw; yaw += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 14)); if (held && cargo.of !== held && !lean) held.quaternion.copy(turned()); },

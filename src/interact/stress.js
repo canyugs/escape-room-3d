@@ -1,9 +1,9 @@
 // 兩隻手拉一張紙，哪裡先裂、往哪裡裂：把紙當成彈性薄片，兩手是一對大小相等、方向相反的力。只有力學，不管手勢和畫面。
 // 座標跟紙片一樣是原紙上的位置（0.1 公釐）；只看方向和比例，所以力的大小一律當作 1。a、b：兩手捏的點，T：b 那隻手拉的方向（a 受的力剛好相反）。
-import { nearest } from './rip.js';
+import { nearest, unit } from './rip.js';
 import { inside, part, rnd } from './sheet.js';
 const NU = .3, KAPPA = (3 - NU) / (1 + NU), PAD = 60, STEP = 24, FIBRE = 80;   // 紙的波松比；PAD：指腹半徑；STEP：每一小段多長；FIBRE：纖維拉著裂口，走這麼長才轉得過去
-const unit = (x, y) => { const d = Math.hypot(x, y) || 1; return [x / d, y / d]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1], left = ([x, y]) => [-y, x], minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1], left = ([x, y]) => [-y, x], minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
 // 從一點往一個方向走，多遠會碰到紙邊、碰到第幾條邊
 const ray = (p, [x, y], [dx, dy], from = .5) => { let far = Infinity, e = -1; for (let i = 0, n = p.length; i < n; i += 2) { const j = (i + 2) % n, ex = p[j] - p[i], ey = p[j + 1] - p[i + 1], d = dx * ey - dy * ex; if (Math.abs(d) < 1e-9) continue; const qx = p[i] - x, qy = p[i + 1] - y, t = (qx * ey - qy * ex) / d, s = (qx * dy - qy * dx) / d; if (t > from && t < far && s >= 0 && s <= 1) { far = t; e = i / 2; } } return [far, e]; };
 // 還連著的那一段（從 tip 往 e，長 L）要扛的力：拉開 N、錯開 V、扳開 M。兩手的反作用各算一半，所以只看兩手的中點。s：b 在裂口的左邊是 1，右邊是 -1
@@ -20,7 +20,7 @@ const pullAt = (a, b, T) => { const f = unit(...minus(b, a)), A = Math.atan2(f[1
 // 紙裡面一個力，讓直的紙邊沿著邊被拉緊多少（半無限薄片的解）。x 沿著邊、y 往紙裡面
 const reach = ([x, y], [X, Y]) => { const r = x * x + y * y + PAD * PAD; return (1 + NU) / (2 * Math.PI) * (X * (KAPPA * x / r + (x * x * x - 3 * x * y * y) / (r * r)) + Y * (-KAPPA * y / r + (3 * x * x * y - y * y * y) / (r * r))); };
 // 沿著紙邊找最緊的地方，由緊到鬆回傳 [{ at, e, dir, pull }]。每一點的張力＝兩手直接傳到這裡的，加上從這裡橫切過去、整個斷面分攤的拉力和扳力
-export function starts(p, a, b, T) {
+function starts(p, a, b, T) {
   T = unit(...T); const o = pullAt(a, b, T), f = minus(b, a), between = (s, v) => dot(minus(a, s), v) < 0 && dot(minus(b, s), v) > 0, n = p.length, len = [], pts = []; let all = 0; for (let i = 0; i < n; i += 2) { const d = Math.hypot(p[(i + 2) % n] - p[i], p[(i + 3) % n] - p[i + 1]); len.push([all, d]); all += d; }
   const m = Math.max(12, Math.round(all / 20)), h = all / m, w = Math.max(1, Math.round(100 / h)); for (let k = 0, e = 0; k < m; k++) { const s = (k + .5) * h; while (e < len.length - 1 && len[e][0] + len[e][1] < s) e++; const t = (s - len[e][0]) / (len[e][1] || 1), j = (e * 2 + 2) % n; pts.push({ e, at: [p[e * 2] + (p[j] - p[e * 2]) * t, p[e * 2 + 1] + (p[j + 1] - p[e * 2 + 1]) * t] }); }
   const out = []; pts.forEach((x, k) => {
@@ -31,7 +31,7 @@ export function starts(p, a, b, T) {
   }); const top = Math.max(...out.map(x => x.pull)); return out.sort((x, y) => Math.round((y.pull - x.pull) / top * 1e4) || x.e - y.e);
 }
 // 從 tip 往 dir 開始，照現在的力一小段一小段走到紙邊。每一段都重算。扳不開就回傳 null。torn：這道裂口已經裂到 tip 了（不是正要起頭），值是最多偏開指頭多少（正弦），越小越貼著指頭走
-export function route(p, tip, dir, a, b, T, side = Math.sign(dot(minus(b, a), left(dir))) || 1, torn = 0) {
+function route(p, tip, dir, a, b, T, side = Math.sign(dot(minus(b, a), left(dir))) || 1, torn = 0) {
   T = unit(...T); const pts = [tip], dirs = [dir], turn = 1 - Math.exp(-STEP / FIBRE); let at = tip, d = dir;
   for (let i = 0; i < 400; i++) { let [L, e] = ray(p, at, d); if (e < 0) return null; const K = tension(at, d, L, a, b, T, side); if (!i && K[0] <= 0) return null; if (K[0] > 0) { const t = kink(K) * turn, c = Math.cos(t), s = Math.sin(t); d = [d[0] * c - d[1] * s, d[0] * s + d[1] * c]; }
     const round = [[a, -side], [b, side]].flatMap(([q, s]) => { const v = minus(q, at), D = Math.hypot(...v), t = Math.asin(Math.min(torn || 1, PAD * 1.3 / D)) * -s, g = unit(...v), h = [g[0] * Math.cos(t) - g[1] * Math.sin(t), g[0] * Math.sin(t) + g[1] * Math.cos(t)]; return D < PAD * 4 && dot(d, g) > 0 && dot(g, left(h)) * s > dot(g, left(d)) * s ? [h] : []; });   // 指頭捏緊的那一塊拉不開，裂口從旁邊繞過去；兩邊都擋著就走正中間

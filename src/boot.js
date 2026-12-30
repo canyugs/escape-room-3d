@@ -10,7 +10,7 @@ window.roomLoad = ((FILES, CODE) => {
   let codeDone = false, parsed = 0, at = 0, shown = 0, ready = false, fatal = '', stalled = false, quiet = 0, painted = 0, painting = null;
   const all = () => [...files.values()], glbs = FILES.filter(f => /\.glb$/.test(f[0])).length;
 
-  // ── 下載：每個檔案一次。失敗就停在那裡等「重試」，拿檔案的人（world.js、物理引擎）不用知道
+  // ── 下載：每個檔案一次。失敗就停在那裡等「重試」，拿檔案的人（models.js、物理引擎）不用知道
   const whole = (b, f) => {   // 連線斷在一半，瀏覽器不一定會說；檔案自己記得應該多長
     const v = new DataView(b), n = b.byteLength; if (/\.json$/.test(f.url)) { try { JSON.parse(new TextDecoder().decode(b)); return true; } catch { return false; } }
     if (/\.glb$/.test(f.url)) return n > 12 && v.getUint32(0, true) === 0x46546C67 && v.getUint32(8, true) === n;

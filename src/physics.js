@@ -1,243 +1,334 @@
 // 物理：讓東西照現實反應（重量、形狀、摩擦、彈性、碰撞）。只有通用規則，沒有替任何一樣東西安排事件。
 // 外形直接由模型的三角網算出來：每一塊相連的面是一個凸塊；中空的東西（杯子、桶子）用一圈牆板加底；凹的家具直接用三角網。
 import * as T from 'three'; import R from '@dimforge/rapier3d-compat';
-const V = T.Vector3, Q = T.Quaternion, FLOOR = 1, SOLID = 2, ITEM = 4, BODY = 8, CHAIR = 16, SHOT = 32, group = (is, hits) => (is << 16) | hits, G = 9.81, UP = new V(0, 1, 0), X = new V(1, 0, 0), Z = new V(0, 0, 1), SPIN = 60;
-// 材質：摩擦、彈性、撞擊聲、被撞時有多安靜（0 最安靜）
-const MAT = { ceramic: [.45, .12, 'hit_ceramic', 1], glass: [.4, .1, 'hit_glass', 1], metal: [.4, .22, 'hit_metal', 1], wood: [.5, .22, 'hit_wood', 1], plastic: [.42, .28, 'hit_plastic', .9], paper: [.5, .12, 'hit_paper', .7], cloth: [.8, 0, 'hit_soft', .2], keys: [.4, .1, 'hit_keys', 1], ball: [.6, .3, 'hit_paper', .6], leaf: [.5, .02, 'hit_paper', .1], roll: [.4, .32, 'hit_paper', .6], limp: [.6, .03, 'hit_paper', .2], resin: [.14, .06, 'hit_wood', 1], rubber: [.9, .2, 'hit_soft', .2], sisal: [.7, .04, 'hit_soft', .4] /* 靶面的麻纖維：不太彈，聲音悶 */ };
-// 每樣東西：材質、公斤、外形、滾動與空氣阻力。沒列到的當木頭，重量由體積推算
-const box = { box: 1 }; export const SPEC = { mug: ['ceramic', .33, { cup: [.095, .005, .009], more: v => Math.hypot(v.x, v.z) > .0425 }], water_cup: ['glass', .24, { cup: [.113, .003, .008] }], pen_cup: ['metal', .24, { cup: [.1, .003, .004], parts: /^(pen\d|steel)/ }], waste_bin: ['plastic', .8, { cup: [.281, .006, .01], parts: /waste/ }], tape_roll: ['plastic', .1, { cup: [.024, .0125, 0] }], cushion: ['cloth', .45, { hull: 1 }, 2, .3], slippers: ['cloth', .24, {}, 2], tissue_box: ['paper', .2, { only: /carton/, box: 1 }], pencil: ['wood', .006, { hull: 1, hex: .062 /* 六角筆身到這裡，再過去削尖 */ }, 1.5], chopstick_gun: ['wood', .026, {}, 1.5], phone: ['glass', .19, box], magazine: ['paper', .2, box, 1, .3], notebook: ['paper', .24, { box: 1, only: /leatherette/, parts: /elastic/ }], remote: ['plastic', .11, box], scissors: ['metal', .08, { hull: 1 }], key_ring: ['keys', .045, { hull: 1, deck: 1 }], paper_ball: ['ball', .005, { hull: 1 }, 5, .9], tissue: ['ball', .003, { hull: 1 }, 5, 1.4], alarm_clock: ['metal', .26, {}, 3], photo_frame: ['wood', .35, {}], headphones: ['plastic', .26, { arc: 7 }], bowling_ball: ['resin', 4.5, { ball: .08, arm: 1.5 }, .02, 0], book: ['paper', 0, box], wood_block: ['wood', 0, { hull: 1 }, .8] };
-export const spec = n => SPEC[n] || SPEC[n.replace(/_\d+$/, '')] || ['wood', 0, {}];
-// 點湊出來的外形，面不夠平，疊在一起會搖、會歪。剛好是方塊（八個角都有點）或直立的圓柱（側面每一點離中軸一樣遠）時，改用引擎內建的外形
-const squared = (p, b) => { const s = b.getSize(new V()), near = Math.min(.004, Math.min(s.x, s.y, s.z) * .12), c = new V(); return S1.every(x => S1.every(y => S1.every(z => { c.set(x, y, z).multiply(s).multiplyScalar(.5).add(b.getCenter(e0)); return p.some(v => v.distanceTo(c) < near); }))); };
-const pillar = (p, b) => { const s = b.getSize(new V()), m = b.getCenter(new V()), R0 = s.x / 2, r = Math.min(.0016, Math.min(s.x, s.y) * .22), side = p.filter(v => Math.abs(v.y - m.y) < s.y / 2 - .0025 || Math.hypot(v.x - m.x, v.z - m.z) > R0 * .97), turn = new Set(side.map(v => Math.round((Math.atan2(v.z - m.z, v.x - m.x) + Math.PI) / Math.PI * 8) % 16));
-  return Math.abs(s.x - s.z) < R0 * .03 && turn.size === 16 && side.every(v => Math.abs(Math.hypot(v.x - m.x, v.z - m.z) / R0 - 1) < .03) ? R.ColliderDesc.roundCylinder(s.y / 2 - r, R0 - r, r).setTranslation(m.x, m.y, m.z) : null; };
-const around = n => Array.from({ length: n }, (_, i) => { const y = 1 - (i + .5) / n * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996; return new V(Math.cos(a) * r, y, Math.sin(a) * r); }), S1 = [-1, 1], CORNER = S1.flatMap(x => S1.flatMap(y => S1.flatMap(z => [[x, y * .05, z * .05], [x * .05, y, z * .05], [x * .05, y * .05, z]].map(a => new V(...a))))), DIRS = [...around(110), ...CORNER], FINE = [...around(260), ...CORNER];   // 外加每一面的四個角：那是躺著時真正著地的點
+import { MAT } from './physics/materials.js';
+import { furniture } from './physics/furniture.js';
+import { propShape } from './physics/prop-shape.js';
+import { leaves } from './physics/leaves.js';
+import { air } from './physics/air.js';
+import { pressing } from './physics/pressing.js';
+import { spots } from './physics/spots.js';
+import { overlap } from './physics/overlap.js';
+import { closer, group, ITEM, SHOT } from './common.js';
+const V = T.Vector3, Q = T.Quaternion, G = 9.81;
 const cap = v => Math.min(16, Math.max(9, v ? Math.hypot(v.x, v.y, v.z) : 0));   // 引擎算出離譜的速度時的上限；彈射出去的本來就比較快
-const e0 = new V(), flat = p => { const f = new Float32Array(p.length * 3); p.forEach((v, i) => v.toArray(f, i * 3)); return f; }, unique = p => [...new Map(p.map(v => [Math.round(v.x * 5e3) * 4e8 + Math.round(v.y * 5e3) * 2e4 + Math.round(v.z * 5e3), v])).values()];
-const DENSE = around(1200), top = (p, d) => p.reduce((a, b) => (b.dot(d) > a.dot(d) ? b : a));
-// 點太多的只留每個方向最外面的；枕頭、抱枕大而圓，留下的點之間會被削平，差兩公釐以上的地方再補
-const thin = (p, plump) => { p = unique(p); if (p.length <= 120) return p; const big = new T.Box3().setFromPoints(p).getSize(e0).length() > .2, l = [...new Set((big ? FINE : DIRS).map(d => top(p, d)))]; if (plump) for (const d of DENSE) { const v = top(p, d); if (v.dot(d) - top(l, d).dot(d) > .002) l.push(v); } return l; };
-// 又薄又寬的（鑰匙圈、剪刀）：俯看的輪廓留十二個角（差太多的地方再補），上下兩面拉平。角太多的薄片，引擎會把接觸點算到另一面去，躺在地上抖個不停、愈陷愈深
-const plate = (p, b) => { const s = b.getSize(new V()), [a, u, w] = ['x', 'y', 'z'].sort((i, j) => s[i] - s[j]); if (s[a] > .012 || s[u] < s[a] * 4) return p; const dir = (n, f) => Array.from({ length: n }, (_, k) => { const d = new V(), t = (k + .5) * Math.PI * 2 / n; d[u] = Math.cos(t) * f(u); d[w] = Math.sin(t) * f(w); return d; }), rim = new Set(dir(12, x => 1 / s[x]).map(d => top(p, d))); for (const d of dir(48, () => 1)) { const v = top(p, d); if (v.dot(d) - top([...rim], d).dot(d) > .0025) rim.add(v); } return [...rim].flatMap(v => [b.min[a], b.max[a]].map(h => { const c = v.clone(); c[a] = h; return c; })); };
-// 把一個網格拆成相連的塊，座標換到 frame 裡
-function pieces(mesh, inv) {
-  const g = mesh.geometry, a = g.attributes.position, m = inv.clone().multiply(mesh.matrixWorld), v = [], id = new Uint32Array(a.count), seen = new Map(), up = []; for (let i = 0; i < a.count; i++) { const p = new V().fromBufferAttribute(a, i).applyMatrix4(m), k = Math.round(p.x * 2e4) * 1e11 + Math.round(p.y * 2e4) * 3e5 + Math.round(p.z * 2e4); if (!seen.has(k)) { seen.set(k, v.length); up.push(v.length); v.push(p); } id[i] = seen.get(k); }
-  const find = x => { while (up[x] !== x) x = up[x] = up[up[x]]; return x; }, I = g.index ? g.index.array : id.map((_, i) => i), n = I.length; for (let t = 0; t < n; t += 3) { const r = find(id[I[t]]); up[find(id[I[t + 1]])] = r; up[find(id[I[t + 2]])] = r; }
-  const out = new Map(); for (let t = 0; t < n; t += 3) { const r = find(id[I[t]]); let o = out.get(r); if (!o) out.set(r, o = { t: [], b: new T.Box3(), vol: 0 }); const [x, y, z] = [v[id[I[t]]], v[id[I[t + 1]]], v[id[I[t + 2]]]]; o.t.push(x, y, z); o.b.expandByPoint(x).expandByPoint(y).expandByPoint(z); o.vol += (x.x * (y.y * z.z - y.z * z.y) - x.y * (y.x * z.z - y.z * z.x) + x.z * (y.x * z.y - y.y * z.x)) / 6; } return [...out.values()].map(o => ({ ...o, s: o.b.getSize(new V()), c: o.b.getCenter(new V()) }));
-}
 let engine; export const loadEngine = () => (engine ||= R.init());   // 引擎檔跟模型同時下載，不用排隊
 export async function createPhysics(ctx) {
-  await loadEngine(); const { world: { scene, props, get }, player } = ctx, W = new R.World({ x: 0, y: -G, z: 0 }), live = new Map(), byCol = new Map(), parts = []; W.lengthUnit = .1; W.integrationParameters.normalizedPredictionDistance = .25; W.numSolverIterations = 6;
+  await loadEngine(); const { world: { scene, props }, player } = ctx, W = new R.World({ x: 0, y: -G, z: 0 }), live = new Map(), byCol = new Map(), parts = []; W.lengthUnit = .1; W.integrationParameters.normalizedPredictionDistance = .25; W.numSolverIterations = 6;
   const meshes = (o, f = () => true) => { const l = []; o.traverse(m => { if (m.isMesh && !m.isSkinnedMesh && f(m)) l.push(m); }); return l; };
-  const cuboid = (b, pad = 0) => { const s = b.getSize(new V()), c = b.getCenter(new V()); return R.ColliderDesc.cuboid(Math.max(.0006, s.x / 2 - pad), Math.max(.0006, s.y / 2 - pad), Math.max(.0006, s.z / 2 - pad)).setTranslation(c.x, c.y, c.z); };
-  // 紙片很薄又很輕，夾在書和地毯中間時，引擎會把它擠進地毯裡。所以紙已經貼在某個面上、又被重的東西從上面壓住時，重量直接交給底下那個面，紙留在原地；等那樣東西離開才恢復
-  const bears = (j, i, n = 0) => { for (const k of i.on || []) if (k === j || (k?.air?.leaf && n < 8 && bears(j, k, n + 1))) return true; return false; };   // j 直接、或隔著別的紙托著 i：箱子裡的紙碰到箱蓋，不能當成被箱子壓著
-  const load = j => j.kg + (j.brace || 0);   // 壓下來有多重：筆上面還有盒子，就連盒子的一起算
-  const nears = m => { for (let k = 0; k < m.numContacts(); k++) if (m.contactDist(k) < .015) return true; return false; };   // 引擎 2.5 公分外就開始回報碰觸。盒子架在積木上、離筆剛好那麼遠時，筆一變重就穿過紙沉下去，離遠了又變輕浮回來，停不下來。所以近到 1.5 公分才開始算，超出回報的距離才放開
-  const wide = (c, l) => (c.box ? Math.max(Math.abs(l.x) / c.box[0], Math.abs(l.z) / c.box[1]) * c.r : Math.hypot(l.x, l.z));   // 離容器中間多遠；方的盒子照長寬換算成一樣的單位
-  const bowl = j => !!j.cup?.base;   // 有底的才裝得住東西。膠帶是個沒有底的圈：遙控器插進洞裡時要讓它們分開，不能當成「裝在裡面」就誰都不動
-  const pinned = (i, j) => { if (!i?.air?.leaf || !j?.body) return false; if (i.under?.has(j)) return true; if (!i.laid || j.chair || j.air?.leaf || load(j) < i.kg * 8 || Math.max(j.v.y, j.v.y - i.v.y) > -.15 /* 是紙自己彈起來的就不算 */ || !(j.y > i.y) || bears(j, i) || (bowl(j) && api.holds(j, i)) /* 裝著它的桶子是圍在旁邊，不是壓在上面：關掉推力，紙就從桶壁穿出去了 */) return false; (i.under ||= new Set()).add(j); return true; };   // 正從上面落下來的，碰到的那一刻就算；太快時等下一步才看，紙已經被打穿薄桌板了
-  // 椅子只在地上滑，不會上下動。固定的東西跟它只是上下擦過時（床框的底面跟椅腳的頂面剛好一樣高），引擎會想把椅子往上或往下推，推不動就越推越大力，最後把椅子彈飛。這種上下移不到 1 公分就分開的，本來就是從旁邊滑過去，整個不算碰到（只關掉推力的話，引擎還是會偶爾量出一個假的深度）
-  const skim = new Map(), tall = c => { const s = c.shape, r = c.rotation(), q = new Q(r.x, r.y, r.z, r.w), h = s.halfExtents, y = []; if (h) for (const a of [-1, 1]) for (const b of [-1, 1]) for (const d of [-1, 1]) y.push(new V(h.x * a, h.y * b, h.z * d)); else if (s.vertices) for (let k = 0; k < s.vertices.length; k += 3) y.push(new V().fromArray(s.vertices, k)); else if (s.halfHeight) y.push(new V(0, s.halfHeight, 0), new V(0, -s.halfHeight, 0)); else if (s.radius) return [c.translation().y - s.radius, c.translation().y + s.radius]; if (!y.length) return null; const l = y.map(v => v.applyQuaternion(q).y), t = c.translation().y; return [t + l.reduce((a, b) => Math.min(a, b)), t + l.reduce((a, b) => Math.max(a, b))]; };
-  const skims = i => { const mine = [...i.cols, i.rider], all = mine.map(tall); W.forEachCollider(c => { if (!(c.collisionGroups() >>> 16 & SOLID)) return; const t = tall(c); if (t) mine.forEach((m, n) => { const lap = Math.min(all[n][1] - t[0], t[1] - all[n][0]); /* 上下要移多少才分得開；薄板整片在椅背的高度裡，就不是擦過 */ if (lap < .01) { if (!skim.has(m.handle)) skim.set(m.handle, new Set()); skim.get(m.handle).add(c.handle); } }); }); };
-  const eased = { filterContactPair: (c, d) => { const a = byCol.get(c)?.own, b = byCol.get(d)?.own; if (skim.get(c)?.has(d) || skim.get(d)?.has(c)) return null; return pinned(a, b) || pinned(b, a) ? R.SolverFlags.EMPTY : R.SolverFlags.COMPUTE_IMPULSE; }, filterIntersectionPair: () => true }, queue = new R.EventQueue(true), pushed = [], turn = o => { const m = o.effectiveWorldInvInertia(); return new T.Matrix3().set(m.m11, m.m12, m.m13, m.m12, m.m22, m.m23, m.m13, m.m23, m.m33); }, step = () => W.step(queue, eased); /* 引擎要有事件佇列才會問 eased */
+  const skim = new Map();   // 椅子跟哪些東西只是上下擦過：見 furniture.js
+  const lab = { ctx, W, live, byCol, holds: (j, i) => api.holds(j, i) }, press = pressing(lab), { pinned } = press;
+  const eased = { filterContactPair: (c, d) => {
+    const a = byCol.get(c)?.own, b = byCol.get(d)?.own;
+    if (skim.get(c)?.has(d) || skim.get(d)?.has(c)) return null;
+    return pinned(a, b) || pinned(b, a) ? R.SolverFlags.EMPTY : R.SolverFlags.COMPUTE_IMPULSE;
+  }, filterIntersectionPair: () => true }, queue = new R.EventQueue(true), pushed = [], turn = o => { const m = o.effectiveWorldInvInertia(); return new T.Matrix3().set(m.m11, m.m12, m.m13, m.m12, m.m22, m.m23, m.m13, m.m23, m.m33); }, step = () => W.step(queue, eased); /* 引擎要有事件佇列才會問 eased */
   const put = (desc, body, mat, is, hits, own) => { if (!desc) return null; const m = MAT[mat], c = W.createCollider(desc.setFriction(m[0]).setRestitution(m[1]).setCollisionGroups(group(is, hits & ITEM && is !== SHOT ? hits | SHOT : hits)) /* 會撞東西的也會被橡皮筋子彈打到；子彈彼此不撞，查空位時也不算（見 interact/gun.js） */, body); byCol.set(c.handle, { mat, own }); return c; };
-  const kind = n => (/dartboard/.test(n) ? 'sisal' : /cloth|linen|cotton|weave|fabric|felt|rug|duvet|pillow|sheet/i.test(n) ? 'cloth' : /steel|brass|alu|chrome|black_powder/i.test(n) ? 'metal' : /plastic|nylon|rubber|glass|leaf/i.test(n) ? 'plastic' : /ceramic|terracotta/i.test(n) ? 'ceramic' : /paper|card/i.test(n) ? 'paper' : 'wood');
-  // 不會倒的東西（家具、牆上與地上的雜物）和它們會動的零件
-  const e1 = new V(), e2 = new V(), e3 = new V(), inside = p => { let vol = 0; for (let j = 0; j < p.t.length; j += 3) vol += e1.subVectors(p.t[j], p.c).dot(e2.subVectors(p.t[j + 1], p.c).cross(e3.subVectors(p.t[j + 2], p.c))); return vol < 0; };   // 有幾塊布（帆布袋、門後的外套等）的面是朝裡的，要先翻正，不然會留錯層、擋不住外面來的東西
-  const sheets = [];   // 不會動的布留下來的那幾面，填實時用來找布的邊
-  const solid = (mesh, inv, body, own) => { const tray = /__drawer/.test(own?.name || ''), mat = kind(mesh.material.name + mesh.name); for (const p of pieces(mesh, inv)) { const [a, b, c] = p.s.toArray().sort((x, y) => x - y); if (c < .014 || (b < .004 && a < .004)) continue; const vb = p.s.x * p.s.y * p.s.z, add = d => put(d, body, mat, SOLID, ITEM | CHAIR, own);
-      if (tray && p.s.y < .02 && Math.min(p.s.x, p.s.z) > .1) p.b.min.y -= .03;   // 抽屜底板只有 6 mm，薄東西會被擠到另一面；往下加厚（看不到，也碰不到下一格）
-      if (vb > 0 && p.vol / vb > .9) { add(cuboid(p.b)); continue; } if (tray && p.vol / vb < .5) { const { min, max } = p.b, w = .012; for (const [x0, z0, x1, z1] of [[min.x, min.z, min.x + w, max.z], [max.x - w, min.z, max.x, max.z], [min.x, min.z, max.x, min.z + w], [min.x, max.z - w, max.x, max.z]]) add(cuboid(new T.Box3(new V(x0, min.y, z0), new V(x1, max.y, z1)))); continue; }
-      if (p.t.length < 2400) { const d = R.ColliderDesc.convexHull(flat(thin(p.t))); if (d) { const col = add(d); if (p.vol / col.volume() > .8 || c < .3) continue; W.removeCollider(col, false); } } if (mat === 'cloth') { if (inside(p)) p.t.reverse(); const top = p.t.filter((_, t) => { const j = t - t % 3; return e1.subVectors(p.t[j + 1], p.t[j]).cross(e2.subVectors(p.t[j + 2], p.t[j])).normalize().y > -.3; }); if (top.length) p.t = top; if (!own) sheets.push(p.t); }   // 棉被有上下兩層，只留看得到的那層；兩層都留，東西會卡在中間
-      const at = new Map(), vs = [], ix = p.t.map(v => { let i = at.get(v); if (i === undefined) { at.set(v, i = vs.length); vs.push(v); } return i; }); add(R.ColliderDesc.trimesh(flat(vs), Uint32Array.from(ix), mat === 'cloth' ? R.TriMeshFlags.FIX_INTERNAL_EDGES : R.TriMeshFlags.FIX_INTERNAL_EDGES_TWO_SIDED)); } };   // 布只有正面算數：背面也算的話，薄的東西（膠帶的圈）一跨過布面，引擎就會改從背面把它往床裡拉，來回抖個不停
-  const fixed = W.createRigidBody(R.RigidBodyDesc.fixed()), slabs = new Set(), wall = c => slabs.has(c.handle), slab = (x0, y0, z0, x1, y1, z1, mat = 'wood', is = SOLID) => slabs.add(put(cuboid(new T.Box3(new V(x0, y0, z0), new V(x1, y1, z1))), fixed, mat, is, is === FLOOR ? ITEM : ITEM | CHAIR).handle);
-  const shell = () => { slab(-4, -1, -4, 4, 0, 4, 'wood', FLOOR); slab(-4, 2.5, -4, 4, 3.5, 4); slab(-3, 0, -4, -1.8, 2.5, 4); slab(1.8, 0, -4, 3, 2.5, 4); slab(-1.8, 0, 2.2, 1.8, 2.5, 3.2); slab(-1.8, 0, -3.2, 1.8, .87, -2.2); slab(-1.8, 2.2, -3.2, 1.8, 2.5, -2.2); slab(-1.8, .87, -3.2, -1.05, 2.2, -2.2); slab(.45, .87, -3.2, 1.8, 2.2, -2.2); slab(-1.05, .87, -3.2, .45, 2.2, -2.236, 'glass'); };   // 牆與地板用很厚的實心塊，再快也穿不過去
+  const fixed = W.createRigidBody(R.RigidBodyDesc.fixed()), slabs = new Set(), wall = c => slabs.has(c.handle);
   const pose = (o, b, wake) => { o.updateWorldMatrix(true, false); const p = o.getWorldPosition(new V()), q = o.getWorldQuaternion(new Q()); b.setTranslation(p, wake); b.setRotation(q, wake); return { p, q }; };
   const hush = b => { b.setLinvel({ x: 0, y: 0, z: 0 }, false); b.setAngvel({ x: 0, y: 0, z: 0 }, false); };
   const free = i => i.body.isEnabled() && !i.grip;
   const skin = i => (i.lax ? [...i.cols, i.lax.pad] : i.cols);   // 整個外形，連軟的外圈一起
   const there = c => c.parent()?.isEnabled() !== false;   // 剛拿走的東西要等引擎走一步才會從索引消失；房間靜止時不走，所以查空位時自己略過
-  const api = { R, W, live, parts, fixed, put, byCol, MAT, FLOOR, SOLID, ITEM, CHAIR, SHOT, BALL: MAT.ball, rescued: 0, steps: 0, hits: 0, time: 0, fresh: true, get awake() { let n = 0; for (const i of live.values()) if (i.swing || free(i) && !i.body.isSleeping()) n++; return n + (this.shots?.awake || 0); } /* swing：手正揮出去，馬上要飛了 */,
-    // 外形等每樣東西都換上最後的模型才算（紙團要先揉皺、書要先裝上封面）
-    build(loose) { this.built = true; scene.updateMatrixWorld(true); for (const o of loose) if (live.has(o)) this.shape(o); shell(); const skip = new Set(loose), one = new T.Matrix4(), out = o => { for (let x = o; x && x !== scene; x = x.parent) if (skip.has(x) || !x.visible || x === ctx.world.camera) return true; return false; }, partOf = o => { let f = null; for (let x = o; x; x = x.parent) if (/__(drawer|door)_/.test(x.name) || x === props.chair) f = x; return f; }, by = new Map();
-      for (const m of meshes(scene, m => !/^(floor|ceiling$|wall_(left|right|door|window)$|curtain|outside|sky|window_glass|cables|tissue|poster|print|pin)/.test(m.name) && !out(m))) { let far = false; for (let x = m; x; x = x.parent) if (/outside|curtain|cables|paper_sheet|push_pin/.test(x.name + (x.userData.prop || ''))) far = true; if (far) continue; const b = new T.Box3().setFromObject(m); if (b.min.x > 1.8 || b.max.x < -1.8 || b.min.z > 2.2 || b.max.z < -2.3 || b.min.y > 2.5 || b.max.y < 0) continue; const p = partOf(m); if (p === props.chair) continue; if (!p) { if (/^rug/.test(m.name)) { b.min.y = -.1; put(cuboid(b), fixed, 'cloth', FLOOR, ITEM); /* 往下接到地板裡：薄薄一層的話，被砸到的紙會從底下穿出去 */ } else solid(m, one, fixed); } else { let k = by.get(p); if (!k) { k = { o: p, body: W.createRigidBody(R.RigidBodyDesc.fixed()), go: W.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()), p: new V(), q: new Q() }; Object.assign(k, pose(p, k.body, false)); pose(p, k.go, false); /* 會動的那一份也先放到位，椅子才量得到它真正的高度 */ by.set(p, k); parts.push(k); } const inv = p.matrixWorld.clone().invert(); solid(m, inv, k.body, p); solid(m, inv, k.go, p); } } for (const k of parts) k.go.setEnabled(false);
-      if (props.bed) { const b = new T.Box3().setFromObject(props.bed); this.stuff(b); /* 床和床頭、右邊的牆之間有縫，飛鏢、鉛筆掉進去就再也看不到、拿不到。真的床墊會貼著牆，所以縫裡補一塊，比床面低一點：東西卡在床墊和牆的夾角，撿得回來 */ const fill = (...a) => put(cuboid(new T.Box3(new V(...a.slice(0, 3)), new V(...a.slice(3)))), fixed, 'cloth', SOLID, ITEM | CHAIR); if (b.min.z + 2.2 < .06) fill(b.min.x, .3, -2.21, b.max.x, .42, b.min.z + .01); if (1.8 - b.max.x < .06) fill(b.max.x - .03, .28, b.min.z, 1.81, .43, b.max.z - .05); }
-      if (props.chair) this.chair(props.chair); this.me = W.createRigidBody(R.RigidBodyDesc.dynamic().setGravityScale(0).lockRotations().setAdditionalMass(60)); this.poses = Object.entries({ stand: [.6, -.83], low: [.17, -1.26], sit: [.2, -1.23], lie: [.65, -1.44, 1] }).map(([k, [h, y, flat]]) => { const d = R.ColliderDesc.capsule(h, .15).setTranslation(0, y, 0).setDensity(0), c = put(flat ? d.setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }) : d, this.me, 'cloth', BODY, ITEM | CHAIR); c.setFriction(.05); c.setEnabled(k === 'stand'); return [k, c]; }); this.pose = 'stand'; step(); },   // 玩家的外形跟著姿勢換：站、蹲、坐、躺
-    // 布只是一層皮，沒有厚度，細的東西會穿過去不見。所以床墊、棉被、枕頭裡面要填實：每 5 公分一根柱子，柱頂照布面的斜度，整根都低於布面 3 mm，平常碰不到
-    stuff({ min, max }) { step(); const n = 4, w = .05, g = w / n, nx = Math.floor((max.x - min.x) / w), nz = Math.floor((max.z - min.z) / w), x0 = (min.x + max.x - nx * w) / 2, z0 = (min.z + max.z - nz * w) / 2, cloth = c => this.soft(c) && c.shapeType() === R.ShapeType.TriMesh, top = Array.from({ length: nx * n + 1 }, (_, i) => Array.from({ length: nz * n + 1 }, (_, j) => { const h = W.castRay(new R.Ray({ x: x0 + i * g, y: 1.2, z: z0 + j * g }, { x: 0, y: -1, z: 0 }), 1.2, true, undefined, undefined, undefined, undefined, cloth); return h ? 1.2 - h.timeOfImpact : 0; })), shapes = [], at = [], turn = [];
-      for (const s of [0, n / 2]) /* 兩層錯開半格：只有一層的話，棉花棒這種細的會剛好從兩根柱子的接縫一路掉到地上 */ for (let a = s; a <= (nx - 1) * n; a += n) for (let b = s; b <= (nz - 1) * n; b += n) { const y = (i, j) => top[a + i][b + j], c = [y(0, 0), y(n, 0), y(0, n), y(n, n)]; let low = .003; for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const u = i / n, v = j / n; low = Math.max(low, .003 + Math.max(c[0] + (c[1] - c[0]) * u + (c[2] - c[0]) * v, c[3] + (c[2] - c[3]) * (1 - u) + (c[1] - c[3]) * (1 - v), c[0] + (c[1] - c[0]) * u + (c[3] - c[1]) * v, c[0] + (c[2] - c[0]) * v + (c[3] - c[2]) * u) - y(i, j)); } if (Math.min(...c) - low < .3) continue; shapes.push(new R.ConvexPolyhedron(flat([0, 1].flatMap(i => [0, 1].flatMap(j => [new V(i * w, .2, j * w), new V(i * w, c[i + j * 2] - low, j * w)]))), null)); at.push({ x: x0 + a * g, y: 0, z: z0 + b * g }); turn.push({ x: 0, y: 0, z: 0, w: 1 }); }
-      // 反摺的被邊、棉被的尾端，離底下的布有一兩公分，柱子在那裡又得放低，細的東西會滾進去整支不見。所以沿著看得到的布邊往下填到底下那層：正面跟布邊切齊，往裡 2.5 公分，都低於布面
-      const high = (x, z) => { const h = W.castRay(new R.Ray({ x, y: 1.2, z }, { x: 0, y: -1, z: 0 }), 1.2, true, undefined, undefined, undefined, undefined, cloth); return h ? 1.2 - h.timeOfImpact : 0; }, under = (v, n) => { const h = W.castRay(new R.Ray({ x: v.x - n.x * .001, y: v.y, z: v.z - n.z * .001 }, { x: 0, y: -1, z: 0 }), .04, true, undefined, undefined, undefined, undefined, c => this.soft(c) && c.parent()?.handle === fixed.handle /* 床單是整塊的 */); return h ? v.y - h.timeOfImpact : null; }, name = v => v.toArray().map(x => Math.round(x * 5e3)).join(), rim = new Map();
-      for (const t of sheets) for (let j = 0; j < t.length; j += 3) for (let k = 0; k < 3; k++) { const a = t[j + k], b = t[j + (k + 1) % 3], id = [name(a), name(b)].sort().join('|'); const e = rim.get(id) || [a, b]; e.push(t[j + (k + 2) % 3]); rim.set(id, e); }
-      for (const [a, b, ...rest] of rim.values()) { const len = Math.hypot(b.x - a.x, b.z - a.z); if (len < .001 || Math.min(a.x, b.x) < min.x || Math.max(a.x, b.x) > max.x || Math.min(a.z, b.z) < min.z || Math.max(a.z, b.z) > max.z) continue; const n = new V(b.z - a.z, 0, a.x - b.x).divideScalar(len), side = rest.map(c => n.x * (c.x - a.x) + n.z * (c.z - a.z)); const in0 = Math.min(...side), in1 = Math.max(...side); if (Math.min(-in0, in1) > .0015) continue; /* 旁邊的面都在同一側，才是突出來的布邊；圓的邊幾乎是直的，差一點點也算 */ if (-in0 > in1) n.negate(); const ya = under(a, n), yb = under(b, n); if (ya === null || yb === null || Math.max(a.y - ya, b.y - yb) < .003) continue;
-        const rise = v => Math.min(1, ...[.005, .01, .015, .02, .025].map(d => (high(v.x + n.x * d, v.z + n.z * d) - .002 - v.y) / d)), ra = rise(a), rb = rise(b); if (Math.min(ra, rb) < -1.5) continue; /* 裡面沒有布，是朝外的那一面 */ const p = [[a, ya, ra], [b, yb, rb]].flatMap(([v, y, r]) => { const x = v.x + n.x * .025, z = v.z + n.z * .025, h = v.y + r * .025; return [new V(v.x, v.y - .0005, v.z), new V(v.x, y - .01, v.z), new V(x, h, z), new V(x, Math.min(h, y) - .01, z)]; }); shapes.push(new R.ConvexPolyhedron(flat(p), null)); at.push({ x: 0, y: 0, z: 0 }); turn.push({ x: 0, y: 0, z: 0, w: 1 }); }
-      this.stuffed = shapes.length; if (shapes.length) put(R.ColliderDesc.compound(shapes, at, turn, R.CompoundFlags.FIX_INTERNAL_EDGES), fixed, 'cloth', SOLID, ITEM | CHAIR); },
-    chair(o) { const body = W.createRigidBody(R.RigidBodyDesc.dynamic().enabledTranslations(true, false, true).enabledRotations(false, true, false).setLinearDamping(3.2).setAngularDamping(3.5)), i = { o, body, n: 'chair', kg: 13, m: MAT.plastic, wait: 0, last: new V(), lq: new Q(), chair: true, cols: [] }; const B = (x, y, z, w, h, d) => cuboid(new T.Box3(new V(x - w / 2, y - h / 2, z - d / 2), new V(x + w / 2, y + h / 2, z + d / 2)));
-      for (const [d, m] of [[R.ColliderDesc.cylinder(.053, .28).setTranslation(0, .067, 0), 'plastic'], [R.ColliderDesc.cylinder(.14, .035).setTranslation(0, .25, 0), 'metal'], [B(0, .437, .01, .47, .08, .45), 'cloth'], [B(0, .78, -.285, .42, .48, .08), 'cloth'], [B(.29, .67, -.01, .07, .026, .24), 'plastic'], [B(-.29, .67, -.01, .07, .026, .24), 'plastic'], [B(.26, .52, -.03, .05, .27, .026), 'plastic'], [B(-.26, .52, -.03, .05, .27, .026), 'plastic']]) i.cols.push(put(d, body, m, CHAIR, SOLID | ITEM | BODY, i)); const vol = i.cols.reduce((a, c) => a + c.volume(), 0); i.cols.forEach(c => c.setDensity(13 / vol)); i.cols[0].setFriction(0); i.cols[0].setFrictionCombineRule(R.CoefficientCombineRule.Min); /* 輪子會滾：底下壓到東西也不會把椅子卡死 */ body.setAdditionalSolverIterations(8); i.rider = put(R.ColliderDesc.cylinder(.36, .15).setTranslation(0, .9, .02), body, 'cloth', CHAIR, SOLID | ITEM, i); i.rider.setMass(60); i.rider.setEnabled(false); skims(i); for (const c of [...i.cols, i.rider]) c.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS); live.set(o, i); pose(o, body, false); body.sleep();
-      const b = i.box = player.boxes.find(b => b.of === o); if (b) { b.push = (x, z) => { const v = body.linvel(); body.setLinvel({ x: x || v.x, y: 0, z: z || v.z }, true); }; } },
+  Object.assign(lab, { parts, fixed, meshes, put, pose, hush, free, skin, there, step, wall, slabs, skim, turn, pushed });
+  const api = { R, W, live, parts, fixed, put, byCol, MAT, BALL: MAT.ball, rescued: 0, steps: 0, hits: 0, time: 0, fresh: true, get awake() { let n = 0; for (const i of live.values()) if (i.swing || free(i) && !i.body.isSleeping()) n++; return n + (this.shots?.awake || 0); } /* swing：手正揮出去，馬上要飛了 */,
     // 坐在椅子上用腳蹬地：給一點推力和轉力，帶著人的重量，撞到東西就停
     ride(turn, x, z, dt) { const i = live.get(props.chair), b = i.body, m = b.mass(); this.wake(i); b.applyImpulse({ x: x * m * 1.9 * dt, y: 0, z: z * m * 1.9 * dt }, true); const w = b.angvel().y; b.setAngvel({ x: 0, y: w + turn * 6.5 * dt, z: 0 }, true); },
     // 站著用手拉椅子的一點（l：椅子自己的座標）往 to 去：力氣有限，所以有重量、會轉、卡住就拉不動。回傳手離那一點多遠
-    haul(l, to, dt) { const i = live.get(props.chair), b = i.body, at = l.clone().applyQuaternion(b.rotation()).add(b.translation()), d = to.clone().sub(at).setY(0), far = d.length(); if (far > .015) { if (b.isSleeping()) this.wake(i); else i.still = false; } if (b.isSleeping()) return far; const v = b.velocityAtPoint(at), c = b.worldCom(), n = d.multiplyScalar(7).clampLength(0, 1.7).sub(v).setY(0), s = n.length(); if (s < 1e-4) return far; n.divideScalar(s); const arm = (at.z - c.z) * n.x - (at.x - c.x) * n.z, j = Math.min(80 * dt, s * (1 - Math.exp(-12 * dt)) / (1 / b.mass() + arm * arm * b.effectiveWorldInvInertia().m22)); b.applyImpulseAtPoint({ x: n.x * j, y: 0, z: n.z * j }, at, true); return far; },
-    shape(o) { const i = live.get(o), n = o.userData.prop, sheet0 = o.userData.paper, [mat, kg, k, ang = .6, lin = .08] = sheet0 ? [sheet0.mat, sheet0.kg, {}, sheet0.ang, sheet0.lin] : spec(n); for (const c of i.cols) { byCol.delete(c.handle); W.removeCollider(c, false); } i.cols = []; i.lax = null; o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(), ms = meshes(o, m => { for (let x = m; x !== o; x = x.parent) if (!x.visible) return false; return m.geometry.attributes.position && !(k.only && !k.only.test(m.material.name) && !k.parts?.test(m.material.name)); }), all = sheet0 ? sheet0.pts : ms.flatMap(m => { const a = m.geometry.attributes.position, q = inv.clone().multiply(m.matrixWorld); return Array.from({ length: a.count }, (_, j) => new V().fromBufferAttribute(a, j).applyMatrix4(q)); }), b = i.local = new T.Box3().setFromPoints(all), split = mat === 'leaf' && !!sheet0?.rods, add = (d, hits = FLOOR | SOLID | ITEM | BODY | CHAIR) => { const c = put(d, i.body, mat, ITEM, hits, i); if (c) { i.cols.push(c); if (sheet0?.air?.leaf && hits & ITEM) c.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS); } }, round = s => Math.min(.0016, Math.min(s.x, s.y, s.z) * .22), hull = (p, hits) => { p = thin(p, k.hull && mat === 'cloth'); const e = new T.Box3().setFromPoints(p), s = e.getSize(new V()), m = e.getCenter(new V()), r = round(s); add(r < 1e-4 ? R.ColliderDesc.convexHull(flat(p)) : R.ColliderDesc.roundConvexHull(flat(p.map(v => v.clone().sub(m).multiply(new V(1 - 2 * r / s.x, 1 - 2 * r / s.y, 1 - 2 * r / s.z)).add(m))), r), hits); }, brick = e => { const s = e.getSize(new V()), m = e.getCenter(new V()), r = round(s); add(R.ColliderDesc.roundCuboid(s.x / 2 - r, s.y / 2 - r, s.z / 2 - r, r).setTranslation(m.x, m.y, m.z)); };   // 邊角都帶一點圓：真的東西沒有刀刃般的角，引擎也才分得清正反面
-      // 多邊形的平底引擎只給一個接觸點，會慢慢陷到地板、或一直輕輕搖；疊四塊方板才有四個角可以踩。它們跟底重疊，不另外計重
-      const stand = (r, h, y) => { for (let j = 0; j < 4; j++) { add(R.ColliderDesc.cuboid(r * .94, h, r * .39).setTranslation(0, y, 0).setRotation({ x: 0, y: Math.sin(j * .3927), z: 0, w: Math.cos(j * .3927) })); i.cols.at(-1).bare = true; } };
-      // 鑰匙圈也一樣：十二個角的薄片，引擎只拿其中四個相鄰的角來算，積木放上去只有一兩個接觸點，會慢慢歪過去、整塊沉進鑰匙圈裡，推開幾次都再沉回去。上下兩面各貼著四塊轉了角度的方板，都不超出輪廓
-      const deck = p => { const s = b.getSize(new V()), m = b.getCenter(new V()), r = round(s), far = Array.from({ length: 48 }, (_, k) => { const d = new V(Math.cos(k * Math.PI / 24), 0, Math.sin(k * Math.PI / 24)); return [d, top(p, d).dot(d)]; }); for (let j = 0; j < 4; j++) { const q = new Q().setFromAxisAngle(UP, j * Math.PI / 4); let l = Math.max(s.x, s.z) / 2; while (l > .01 && !S1.every(x => S1.every(z => { const c = new V(x * l, 0, z * l * .42).applyQuaternion(q).add(m); return far.every(([d, w]) => c.dot(d) <= w); }))) l -= .0005; add(R.ColliderDesc.roundCuboid(l - r, s.y / 2 - r, l * .42 - r, r).setTranslation(m.x, m.y, m.z).setRotation(q)); i.cols.at(-1).bare = true; } };
-      const hollow = o.userData.crate; if (hollow) b.copy(hollow.box); else if (i.cup?.box) i.cup = null;
-      const sheet = b.max.y - b.min.y < .025 && n === 'paper_ball'; if (sheet0?.rods) { sheet0.hulls?.forEach(p => hull(p)); for (const [p, q, r] of sheet0.rods) { const m = p.clone().add(q).multiplyScalar(.5), t = new Q().setFromUnitVectors(UP, q.clone().sub(p).normalize()); add(R.ColliderDesc[sheet0.blunt ? 'cylinder' /* 紙捲兩頭是平口。用圓頭的話，斜靠著時看得到的邊會插進地板四五公釐 */ : 'capsule'](p.distanceTo(q) / 2, r).setTranslation(m.x, m.y, m.z).setRotation(t), split ? FLOOR | SOLID | CHAIR : undefined); if (split) i.cols.at(-1).bare = i.cols.at(-1).frame = true; } } if (sheet0 && !(sheet0.rods && !split)) hull(mat === 'leaf' ? plate(all, b) /* 微微捲翹的紙，相鄰的斜面角度差不到幾度，引擎會併成一個其實不平的面，接觸點就算錯高度：擱在上面的筆陷進去兩三公釐，還停得穩穩的。上下兩面真的平才算得對 */ : all, split ? ITEM | BODY : undefined); /* 攤平的小紙片：骨架踩在地板和家具上（薄殼只有一兩個接觸點，會陷進地毯再被推走），會動的東西照舊碰到整片紙。同一樣東西只會碰到其中一組，重量也只算整片紙的 */ else if (sheet0); else if (hollow) { for (const s of hollow.solid) s.isBox3 ? brick(s) : hull(s); i.cup = { ...hollow.cup, shell: i.cols.length }; } /* 打開的盒子：一片一片的壁，見 interact/boxes.js */ else if (k.ball) { i.round = b.max.y - b.min.y; i.round /= 2; i.ball = k.ball; i.arm = k.arm; add(R.ColliderDesc.ball(i.round).setTranslation(0, b.min.y + i.round, 0)); i.cols[0]?.setFrictionCombineRule(R.CoefficientCombineRule.Min); } /* 真的圓球：滾得順，不會像很多面的凸塊那樣一格一格跳。ball：在地板上滾每秒慢多少；arm：手指扣著、整條手臂擺出去，丟起來像幾公斤的東西 */ else if (k.cup) { const [h, w, base] = k.cup, near = (y0, y1) => all.reduce((r, v) => (v.y >= y0 - 1e-4 && v.y <= y1 + 1e-4 /* 杯口常常剛好在這個高度，小數誤差不能把它漏掉 */ ? Math.max(r, Math.hypot(v.x, v.z)) : r), 0), r0 = near(b.min.y, b.min.y + h * .12), r1 = near(b.min.y + h * .93, b.min.y + h), N = 16, y0 = b.min.y, y1 = y0 + h, at = (a, r, y) => new V(Math.cos(a) * r, y, Math.sin(a) * r); const rings = [[r0, y0], [r1, y1]]; if (!k.more) { let far = .002, belly; for (const v of all) { const t = (v.y - y0) / h, r = Math.hypot(v.x, v.z), d = r - r0 - (r1 - r0) * t; if (t > .12 && t < .93 && d > far) { far = d; belly = [r, v.y]; } } if (belly) rings.splice(1, 0, belly); } /* 碗的肚子比直筒鼓：在最鼓的地方多折一圈 */ i.cup = { r: Math.min(r0, r1) - w, h, base, rings }; for (let n = 1; n < rings.length; n++) for (let j = 0; j < (base && r1 > .1 ? N * 2 : N); j++) { const s = j < N ? 0 : .5, a = (j + s) / N * 6.28319, c = (j + s + 1) / N * 6.28319; hull([rings[n - 1], rings[n]].flatMap(([r, y]) => [[r, y], [s ? (r - w) / Math.cos(Math.PI / N) : r - w, y]]).flatMap(([r, y]) => [at(a, r, y), at(c, r, y)]), s ? ITEM : undefined); if (s) i.cols.at(-1).bare = true; } /* 壁是一片一片拼的。攤平的紙剛好對到兩片中間的縫，兩邊只會左右夾著它，沒有一片擋住它，紙邊就順著縫切進壁裡、卡在那裡。放得進紙片的桶子，每條縫上再疊一片錯開半格的：只擋東西，不碰地板和人，也不計重，桶子滾起來、推起來都跟原來一樣；內面剛好貼到原來的角，桶口不會變小（小了三公釐，整張紙就會卡在桶口掉不進去） */ if (base) hull(Array.from({ length: N }, (_, j) => j / N * 6.28319).flatMap(a => [at(a, r0 - w, y0 + .0004), at(a, r0 - w, y0 + base)])); if (base) stand(r0 - w, base / 2 - .0002, y0 + base / 2 + .0002); i.cup.shell = i.cols.length; if (k.more) { const p = all.filter(k.more); if (p.length > 3) hull(p); } if (k.parts) for (const m of ms) if (k.parts.test(m.material.name)) for (const p of pieces(m, inv)) hull(p.t); }
-      else if (k.box || sheet) { const main = new T.Box3(); for (const m of ms) if (!k.parts?.test(m.material.name)) for (const p of pieces(m, inv)) main.union(p.b); brick(main.isEmpty() ? b : main); if (k.parts) for (const m of ms) if (k.parts.test(m.material.name)) for (const p of pieces(m, inv)) hull(p.t); } else if (k.hex) { const r = .00374, y = (b.min.y + b.max.y) / 2; hull([b.min.x, k.hex].flatMap(x => Array.from({ length: 6 }, (_, j) => new V(x, y + r * Math.cos(j * Math.PI / 3), r * Math.sin(j * Math.PI / 3)))).concat(new V(b.max.x, y, 0))); /* 圓橡皮擦和金屬圈的十幾個小面角度太接近，擱著時接觸點一直換，筆會慢慢滾、突然掉一下。只留六個平面和筆尖 */ } else if (k.hull) { const c = pillar(all, b); i.round = c && (b.max.x - b.min.x) / 2; if (c) add(c); else if (squared(all, b)) brick(b); else { hull(plate(all, b)); if (k.deck) deck(all); } }
-      else { const P = ms.flatMap(m => pieces(m, inv).map(p => ({ ...p, lax: k.soft?.part.test(m.material.name) }))).sort((a, c) => c.s.length() - a.s.length()), kept = [], big = new T.Box3(); for (const p of P) { if (p.s.length() <= .02 && p.b.min.y >= b.min.y + .003 && big.clone().expandByScalar(.001).containsBox(p.b)) continue; big.union(p.b); if (kept.some(q => q.b.clone().expandByScalar(.001).containsBox(p.b))) continue; if (k.arc && p.s.x > .1) { const w = p.s.x / k.arc; for (let j = 0; j < k.arc; j++) { const x = p.b.min.x + j * w, q = []; for (let t = 0; t < p.t.length; t += 3) { const tri = p.t.slice(t, t + 3); if (tri.some(v => v.x >= x - .001) && tri.some(v => v.x <= x + w + .001)) q.push(...tri.map(v => v.clone().setX(T.MathUtils.clamp(v.x, x - .002, x + w + .002)))); } if (q.length) hull(q); } continue; } kept.push(p); hull(p.lax ? this.fringe(i, p, k.soft, kg) : p.t); } }
-      if (k.foot) stand(k.foot, .004, b.min.y + .0036);   // 圓平底的東西；方板的角在 1.02 倍半徑，foot 要取得比看得到的底小一點
-      if (!i.cols.length) brick(b); const vol = i.cols.reduce((a, c) => a + (c.bare ? 0 : c.volume()), 0) || 1e-6; i.kg = (kg || vol * (mat === 'wood' ? 620 : 700)) + (o.userData.load || 0) /* 蓋著的盒子連裡面的東西一起算 */; i.cols.forEach(c => c.setDensity(c.bare ? 0 : i.kg / vol)); i.damp = [lin, ang]; i.k = -1; { const { x, y, z } = b.getSize(new V()); i.air = mat === 'ball' ? .36 * Math.PI / 4 * (x * y * z) ** (2 / 3) / i.kg : sheet0?.air || 0; } i.hitting = sheet0?.hit; i.soft = mat === 'cloth'; this.stir(i); i.body.recomputeMassPropertiesFromColliders(); i.m = MAT[mat]; i.size = b.getSize(new V()); if (sheet0?.firm || i.bent) { i.bent = !!sheet0?.firm; this.firm(i, sheet0?.firm || 0); } /* 攤平、揉成團就拿掉。只管紙捲：釘書針小車也用 stiff，換外形時不能動到它的 */ },
+    haul(l, to, dt) {
+      const i = live.get(props.chair), b = i.body, at = l.clone().applyQuaternion(b.rotation()).add(b.translation()), d = to.clone().sub(at).setY(0), far = d.length();
+      if (far > .015) { if (b.isSleeping()) this.wake(i); else i.still = false; }
+      if (b.isSleeping()) return far;
+      const v = b.velocityAtPoint(at), c = b.worldCom(), n = d.multiplyScalar(7).clampLength(0, 1.7).sub(v).setY(0), s = n.length();
+      if (s < 1e-4) return far;
+      n.divideScalar(s);
+      const arm = (at.z - c.z) * n.x - (at.x - c.x) * n.z, j = Math.min(80 * dt, s * (1 - Math.exp(-12 * dt)) / (1 / b.mass() + arm * arm * b.effectiveWorldInvInertia().m22));
+      b.applyImpulseAtPoint({ x: n.x * j, y: 0, z: n.z * j }, at, true);
+      return far;
+    },
     add(o) { const body = W.createRigidBody(R.RigidBodyDesc.dynamic().setCcdEnabled(true).setSleeping(true)); live.set(o, { o, body, n: o.userData.prop, cols: [], wait: 0, hit: -1, v: new V(), last: new V(), lq: new Q() }); if (this.built) this.shape(o); body.setEnabled(false); },
     // 把東西交給物理（從它現在畫面上的位置開始）；rest 表示原地靜止，等有人碰到才動
-    adopt(o, rest, v, w) { if (this.pinned?.(o)) return this.remove(o, true); /* 掛在牆上的不歸物理 */ const i = live.get(o), now = new T.Box3(); o.updateWorldMatrix(true, true); if (o.userData.prop === 'paper_ball') { const inv = o.matrixWorld.clone().invert(); for (const m of meshes(o, m => m.visible)) now.union(new T.Box3().setFromBufferAttribute(m.geometry.attributes.position).applyMatrix4(inv.clone().multiply(m.matrixWorld))); if (now.getSize(new V()).distanceTo(i.size) > .01) this.shape(o); } i.grip = i.bang = null; i.max = cap(v); this.stir(i); i.body.setGravityScale(1, false); i.body.setEnabled(true); pose(o, i.body, !rest); i.body.setLinvel(v || { x: 0, y: 0, z: 0 }, !rest); i.body.setAngvel(w || { x: 0, y: 0, z: 0 }, !rest); i.wait = 0; i.still = !!rest; i.last.set(9, 9, 9); this.fresh = true; o.userData.fall = rest ? null : { v: 0 }; i.body.wakeUp(); },   // 靜止的也先醒著，settle() 建好接觸才讓它睡
+    adopt(o, rest, v, w) {
+      if (this.pinned?.(o)) return this.remove(o, true); /* 掛在牆上的不歸物理 */
+      const i = live.get(o), now = new T.Box3();
+      o.updateWorldMatrix(true, true);
+      if (o.userData.prop === 'paper_ball') { const inv = o.matrixWorld.clone().invert(); for (const m of meshes(o, m => m.visible)) now.union(new T.Box3().setFromBufferAttribute(m.geometry.attributes.position).applyMatrix4(inv.clone().multiply(m.matrixWorld))); if (now.getSize(new V()).distanceTo(i.size) > .01) this.shape(o); }
+      i.grip = i.bang = null;
+      i.max = cap(v);
+      this.stir(i);
+      i.body.setGravityScale(1, false);
+      i.body.setEnabled(true);
+      pose(o, i.body, !rest);
+      i.body.setLinvel(v || { x: 0, y: 0, z: 0 }, !rest);
+      i.body.setAngvel(w || { x: 0, y: 0, z: 0 }, !rest);
+      i.wait = 0;
+      i.still = !!rest;
+      i.last.set(9, 9, 9);
+      this.fresh = true;
+      o.userData.fall = rest ? null : { v: 0 };
+      i.body.wakeUp();
+    },   // 靜止的也先醒著，settle() 建好接觸才讓它睡
     soft: c => byCol.get(c.handle)?.mat === 'cloth',
     // 這樣東西不再存在（紙被撕掉、換成別的）：連外形一起拿掉
     forget(o) { const i = live.get(o); if (!i) return; this.remove(o); for (const c of i.cols) byCol.delete(c.handle); W.removeRigidBody(i.body); live.delete(o); },
     remove(o, quiet) { const i = live.get(o); if (!i?.body.isEnabled()) return; if (!quiet) this.near(o); i.grip = null; i.body.setEnabled(false); o.userData.fall = null; },
     // 叫醒旁邊的東西：底下或旁邊被抽走時，它們要自己倒下來
-    near(o, pad = .015) { const b = new T.Box3().setFromObject(o).expandByScalar(pad); this.shots?.rouse(b); const c = new T.Box3(), s = b.getSize(new V()).multiplyScalar(.5), m = b.getCenter(new V()), near = new R.Cuboid(s.x, s.y, s.z), no = { x: 0, y: 0, z: 0, w: 1 }; for (const i of live.values()) if (i.o !== o && free(i) && i.body.isSleeping() && c.setFromObject(i.o).intersectsBox(b) && skin(i).some(k => k.intersectsShape(near, m, no))) this.wake(i); /* 看真的外形：螢幕底下空空的地方放著杯子，拿走杯子不關螢幕的事 */ }, wake(i) { i.body.wakeUp(); i.wait = 0; this.stir(i); i.still = false; if (!i.chair) i.o.userData.fall ||= { v: 0 }; },
-    each(i, p, q, f) { const e = new V(), r = new Q(); for (const c of skin(i)) { if (c.frame) continue; /* 骨架就在整片紙裡面，查空位看整片就夠了 */ const wp = c.translationWrtParent(), wr = c.rotationWrtParent(); if (f(c, e.copy(wp).applyQuaternion(q).add(p), r.copy(q).multiply(new Q(wr.x, wr.y, wr.z, wr.w)))) return true; } return false; },
-    clear(o, p, q, alone, skip) { const i = live.get(o), ok = skip ? c => there(c) && !skip.has(c.handle) : there; if (!alone && this.along?.(o).some(([c, l, r]) => !this.clear(c, l.clone().applyQuaternion(q).add(p), q.clone().multiply(r), false, skip))) return false; /* 容器裡裝著東西：連伸出開口的部分一起看 */ return !this.each(i, p, q, (c, cp, cq) => W.intersectionWithShape(cp, cq, c.shape, undefined, group(ITEM, FLOOR | SOLID | ITEM | CHAIR), undefined, i.body, ok)); },
-    fall(o, p, q, far, skip) { const i = live.get(o), side = new Set(skip), ok = skip ? c => there(c) && !side.has(c.handle) : there; let d = far; this.each(i, p, q, (c, cp, cq) => { for (;;) { /* 略過的不會再碰到，所以一定會停；桶子一個就有十幾塊 */ const h = W.castShape(cp, cq, { x: 0, y: -1, z: 0 }, c.shape, 0, far, true, undefined, group(ITEM, FLOOR | SOLID | ITEM | CHAIR), undefined, i.body, ok); if (skip && h && h.time_of_impact < 1e-4) { side.add(h.collider.handle); continue; } if (h) d = Math.min(d, h.time_of_impact); break; } return false; }); return d; },   // 給了 skip 時，p 是稍微抬高的位置：一開始就重疊的在旁邊或上面，不是底下撐著它的
-    reach(o, from, dir, far) { const h = W.castRay(new R.Ray(from, dir), far, true, undefined, group(ITEM, FLOOR | SOLID | ITEM | CHAIR), undefined, live.get(o)?.body); return h ? h.timeOfImpact : far; },
-    // 輕放：在瞄準的點附近找一個放得下的位置，只往旁邊挪一點點；真的沒空位就放在上面，讓重心決定會不會倒
-    spot(o, p, q, may = () => true) { const t = new V(); let best = null; for (let r = 0; r <= .1; r += .0125) for (let k = 0, n = r ? 12 : 1; k < n; k++) { const a = k / n * 6.28319; t.set(p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r); if (Math.abs(t.x) > 1.78 || Math.abs(t.z) > 2.18 || !may(t) || !this.clear(o, t, q)) continue; const d = this.fall(o, t, q, .08); if (d >= .024 && d < .045) return t.setY(t.y - Math.max(0, d - .0008)).clone(); if (!best && r < .03) best = t.clone().setY(t.y - Math.max(0, d - .0008)); }
-      if (best) return best; for (let y = .02; y < .6; y += .02) { t.set(p.x, p.y + y, p.z); if (may(t) && this.clear(o, t, q)) return t.setY(t.y - Math.max(0, this.fall(o, t, q, .08) - .0008)).clone(); } return p.clone(); },
+    near(o, pad = .015) {
+      const b = new T.Box3().setFromObject(o).expandByScalar(pad);
+      this.shots?.rouse(b);
+      const c = new T.Box3(), s = b.getSize(new V()).multiplyScalar(.5), m = b.getCenter(new V()), near = new R.Cuboid(s.x, s.y, s.z), no = { x: 0, y: 0, z: 0, w: 1 };
+      for (const i of live.values()) if (i.o !== o && free(i) && i.body.isSleeping() && c.setFromObject(i.o).intersectsBox(b) && skin(i).some(k => k.intersectsShape(near, m, no))) this.wake(i); /* 看真的外形：螢幕底下空空的地方放著杯子，拿走杯子不關螢幕的事 */
+    }, wake(i) { i.body.wakeUp(); i.wait = 0; this.stir(i); i.still = false; if (!i.chair) i.o.userData.fall ||= { v: 0 }; },
     // 手抓著：用有限的力氣跟著手走，所以會撞倒輕的東西、推不動牆
-    grip(o, to) { const i = live.get(o); if (!i.grip) { this.adopt(o, false); i.body.setGravityScale(0, true); o.userData.fall = null; i.grip = { p: new V(), q: o.getWorldQuaternion(new Q()) }; } i.grip.p.copy(to); }, release(o, v, w) { const i = live.get(o); i.grip = null; i.max = cap(v); this.stir(i); i.body.setGravityScale(1, true); i.body.setLinvel(v, true); i.body.setAngvel(w, true); i.v.copy(v); /* 是手丟的，不是被撞的 */ i.wait = 0; o.userData.fall = { v: 0 }; },
+    grip(o, to) { const i = live.get(o); if (!i.grip) { this.adopt(o, false); i.body.setGravityScale(0, true); o.userData.fall = null; i.grip = { p: new V(), q: o.getWorldQuaternion(new Q()) }; } i.grip.p.copy(to); }, release(o, v, w) {
+      const i = live.get(o);
+      i.grip = null;
+      i.max = cap(v);
+      this.stir(i);
+      i.body.setGravityScale(1, true);
+      i.body.setLinvel(v, true);
+      i.body.setAngvel(w, true);
+      i.v.copy(v); /* 是手丟的，不是被撞的 */
+      i.wait = 0;
+      o.userData.fall = { v: 0 };
+    },
     push(o, at, dir, k) { const i = live.get(o); if (!i || !free(i) || i.chair && player.seat) return; this.wake(i); const j = i.kg * Math.min(i.chair ? 2.2 : 3, .5 + 1.1 / Math.sqrt(i.arm || i.kg)) * k * Math.sqrt(1 + (i.brace || 0) / i.kg) /* 被壓著時暫時變重（見 brace）：照能量補回來，被摩擦力拖停前滑的距離才跟原本的重量一樣 */; i.body.applyImpulseAtPoint({ x: dir.x * j, y: Math.max(0, dir.y) * j, z: dir.z * j }, at, true); },
-    drive(i, h) { const { p, q } = i.grip, b = i.body, c = b.translation(), r = b.rotation(), v = new V(p.x - c.x, p.y - c.y, p.z - c.z).multiplyScalar(14).clampLength(0, i.grip.max || 3.5), d = q.clone().multiply(new Q(r.x, r.y, r.z, r.w).invert()); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w); const w = new V(d.x, d.y, d.z).multiplyScalar(24).clampLength(0, i.grip.care ? 3 : 9), a = b.linvel(), e = b.angvel(), f = 1 - Math.exp(-h * 45); if (i.grip.care) { /* 上面疊著東西：起步、停下都不超過摩擦撐得住的程度 */ const k = i.grip.care, g = new V(v.x, 0, v.z).clampLength(0, .9 * Math.sqrt(2 * k * Math.hypot(p.x - c.x, p.z - c.z))); g.x -= a.x; g.z -= a.z; g.multiplyScalar(f).clampLength(0, k * h); v.x = a.x + g.x / f; v.z = a.z + g.z / f; } b.setLinvel({ x: a.x + (v.x - a.x) * f, y: a.y + (v.y - a.y) * f, z: a.z + (v.z - a.z) * f }, true); b.setAngvel({ x: e.x + (w.x - e.x) * f, y: e.y + (w.y - e.y) * f, z: e.z + (w.z - e.z) * f }, true); },
+    drive(i, h) {
+      const { p, q } = i.grip, b = i.body, c = b.translation(), r = b.rotation(), v = new V(p.x - c.x, p.y - c.y, p.z - c.z).multiplyScalar(14).clampLength(0, i.grip.max || 3.5), d = q.clone().multiply(new Q(r.x, r.y, r.z, r.w).invert());
+      if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+      const w = new V(d.x, d.y, d.z).multiplyScalar(24).clampLength(0, i.grip.care ? 3 : 9), a = b.linvel(), e = b.angvel(), f = 1 - Math.exp(-h * 45);
+      if (i.grip.care) { /* 上面疊著東西：起步、停下都不超過摩擦撐得住的程度 */ const k = i.grip.care, g = new V(v.x, 0, v.z).clampLength(0, .9 * Math.sqrt(2 * k * Math.hypot(p.x - c.x, p.z - c.z))); g.x -= a.x; g.z -= a.z; g.multiplyScalar(f).clampLength(0, k * h); v.x = a.x + g.x / f; v.z = a.z + g.z / f; }
+      b.setLinvel({ x: a.x + (v.x - a.x) * f, y: a.y + (v.y - a.y) * f, z: a.z + (v.z - a.z) * f }, true);
+      b.setAngvel({ x: e.x + (w.x - e.x) * f, y: e.y + (w.y - e.y) * f, z: e.z + (w.z - e.z) * f }, true);
+    },
     // 抽屜夾到東西時壓得多深（公尺）：它自己壓進東西裡，或是被它頂著的東西壓進了桌板、櫃體
-    pinch(k) { let far = 0; const held = new Set(), press = (c, d, own) => W.contactPair(c, d, m => { for (let j = 0; j < m.numContacts(); j++) { const x = -m.contactDist(j); if (own && x > -.001) held.add(own); if (own?.kept !== this.steps) far = Math.max(far, x); /* 這一步才推回來的，引擎記的還是推回來以前的深度 */ } }); for (let n = 0; n < k.go.numColliders(); n++) { const c = k.go.collider(n); W.contactPairsWith(c, d => { const own = byCol.get(d.handle)?.own; if (own && own.body && !own.grip) press(c, d, own); }); }
+    pinch(k) {
+      let far = 0;
+      const held = new Set(), press = (c, d, own) => W.contactPair(c, d, m => { for (let j = 0; j < m.numContacts(); j++) { const x = -m.contactDist(j); if (own && x > -.001) held.add(own); if (own?.pushed !== this.steps) far = Math.max(far, x); /* 這一步才推回來的，引擎記的還是推回來以前的深度 */ } });
+      for (let n = 0; n < k.go.numColliders(); n++) { const c = k.go.collider(n); W.contactPairsWith(c, d => { const own = byCol.get(d.handle)?.own; if (own && own.body && !own.grip) press(c, d, own); }); }
       for (const i of held) for (const c of i.cols) W.contactPairsWith(c, d => { if (d.parent()?.isFixed() && !this.soft(d)) press(c, d); }); return far; },
     // 畫面一卡，抽屜一步就走一公分，裡面滾著的紙捲撞上前板會衝進去：會被當成夾到，再深一點就穿到外面。沒有人擋著的，當場退回板子表面；有東西頂著的是真的夾到，不動它
-    keep(k, act) { if (!/__drawer_/.test(k.o.name)) return; let z; for (const i of act) { if (i.o.parent !== k.o || i.grip || i.body.isSleeping()) continue; const { far, out } = this.deep(i, c => c.parent()?.handle === k.go.handle); if (far < .004) continue; z ||= new V(0, 0, 1).applyQuaternion(k.q); if (Math.abs(out.dot(z)) < .7 || this.squeezed(k, i, out)) continue; i.kept = this.steps; const b = i.body, t = b.translation(), v = new V().copy(b.linvel()), into = Math.min(0, v.clone().sub(k.go.linvel()).dot(out)); b.setTranslation(out.clone().multiplyScalar(far).add(t), true); b.setLinvel(v.addScaledVector(out, -into), true); } },
+    keep(k, act) {
+      if (!/__drawer_/.test(k.o.name)) return;
+      let z;
+      for (const i of act) {
+        if (i.o.parent !== k.o || i.grip || i.body.isSleeping()) continue;
+        const { far, out } = this.deep(i, c => c.parent()?.handle === k.go.handle);
+        if (far < .004) continue;
+        z ||= new V(0, 0, 1).applyQuaternion(k.q);
+        if (Math.abs(out.dot(z)) < .7 || this.squeezed(k, i, out)) continue;
+        i.pushed = this.steps;
+        const b = i.body, t = b.translation(), v = new V().copy(b.linvel()), into = Math.min(0, v.clone().sub(k.go.linvel()).dot(out));
+        b.setTranslation(out.clone().multiplyScalar(far).add(t), true);
+        b.setLinvel(v.addScaledVector(out, -into), true);
+      }
+    },
     // 有沒有抽屜以外的東西，從另一邊把它往板子壓（out 是板子把它往外推的方向）。中間可以隔著抽屜裡別的東西；只是從上面、旁邊碰到的不算
-    squeezed(k, i, out) { const all = new Set([i]); let yes = false; for (const j of all) for (const c of j.cols) W.contactPairsWith(c, d => { if (yes || d.parent()?.handle === k.go.handle) return; W.contactPair(c, d, (m, flip) => { const n = m.normal(); if ((n.x * out.x + n.y * out.y + n.z * out.z) * (flip ? 1 : -1) > -.5) return; let on = false; for (let n = 0; n < m.numContacts(); n++) on ||= m.contactDist(n) < .002; if (!on) return; const o = byCol.get(d.handle)?.own; if (o?.body && live.has(o.o) && o.o.parent === k.o && !o.grip) all.add(o); else yes = true; }); }); return yes; },
+    squeezed(k, i, out) {
+      const all = new Set([i]);
+      let yes = false;
+      for (const j of all) for (const c of j.cols) W.contactPairsWith(c, d => {
+        if (yes || d.parent()?.handle === k.go.handle) return;
+        W.contactPair(c, d, (m, flip) => { const n = m.normal(); if ((n.x * out.x + n.y * out.y + n.z * out.z) * (flip ? 1 : -1) > -.5) return; if (!closer(m, .002)) return; const o = byCol.get(d.handle)?.own; if (o?.body && live.has(o.o) && o.o.parent === k.o && !o.grip) all.add(o); else yes = true; });
+      });
+      return yes;
+    },
     // 椅子有輪子，永遠貼著地板站直；引擎的鎖軸在硬擠時會慢慢歪掉，每一步都扶正
     upright() { const b = live.get(props.chair)?.body; if (!b || b.isSleeping()) return; const t = b.translation(), r = b.rotation(), n = Math.hypot(r.y, r.w) || 1; if (Math.abs(t.y) + Math.abs(r.x) + Math.abs(r.z) < 1e-6) return; b.setTranslation({ x: t.x, y: 0, z: t.z }, false); b.setRotation({ x: 0, y: r.y / n, z: 0, w: r.w / n }, false); },
-    update(dt) { if (dt < 1e-4) return false; const me = this.me, body = player.body(), p = body || player.pos, on = !!body, my = 1.6 + p.y, mp = me.translation(), seat = live.get(props.chair), rides = !!player.seat?.node; let moving = 0; if (seat && seat.rider.isEnabled() !== rides) { seat.rider.setEnabled(rides); seat.body.recomputeMassPropertiesFromColliders(); if (rides) this.wake(seat); } const far = Math.hypot(p.x - mp.x, p.z - mp.z); if (!on) { if (me.isEnabled()) me.setEnabled(false); } else { const up = !me.isEnabled(), swap = this.pose !== body.k, hop = far > .5 || swap || Math.abs(mp.y - my) > .01; if (swap) { this.pose = body.k; for (const [k, c] of this.poses) c.setEnabled(k === body.k); } if (hop) me.setRotation({ x: 0, y: Math.sin(body.yaw / 2), z: 0, w: Math.cos(body.yaw / 2) }, false); if (up) me.setEnabled(true); if (hop) { me.setTranslation({ x: p.x, y: my, z: p.z }, false); me.setLinvel({ x: 0, y: 0, z: 0 }, false); } if (up || hop) for (const i of live.values()) { const t = i.body.translation(); if (free(i) && Math.hypot(t.x - p.x, t.z - p.z) < .7) { i.body.wakeUp(); this.fresh = true; } } if (!hop) if (far > .002) moving = 1; else if (!me.isSleeping()) { hush(me); if (![...live.values()].some(i => i.body.isEnabled() && !i.body.isSleeping())) me.sleep(); } }
+    update(dt) {
+      if (dt < 1e-4) return false;
+      const me = this.me, body = player.body(), p = body || player.pos, on = !!body, my = 1.6 + p.y, mp = me.translation(), seat = live.get(props.chair), rides = !!player.seat?.node;
+      let moving = 0;
+      if (seat && seat.rider.isEnabled() !== rides) { seat.rider.setEnabled(rides); seat.body.recomputeMassPropertiesFromColliders(); if (rides) this.wake(seat); }
+      const far = Math.hypot(p.x - mp.x, p.z - mp.z);
+      if (!on) { if (me.isEnabled()) me.setEnabled(false); } else {
+        const up = !me.isEnabled(), swap = this.pose !== body.k, hop = far > .5 || swap || Math.abs(mp.y - my) > .01;
+        if (swap) { this.pose = body.k; for (const [k, c] of this.poses) c.setEnabled(k === body.k); }
+        if (hop) me.setRotation({ x: 0, y: Math.sin(body.yaw / 2), z: 0, w: Math.cos(body.yaw / 2) }, false);
+        if (up) me.setEnabled(true);
+        if (hop) { me.setTranslation({ x: p.x, y: my, z: p.z }, false); me.setLinvel({ x: 0, y: 0, z: 0 }, false); }
+        if (up || hop) for (const i of live.values()) { const t = i.body.translation(); if (free(i) && Math.hypot(t.x - p.x, t.z - p.z) < .7) { i.body.wakeUp(); this.fresh = true; } }
+        if (!hop) if (far > .002) moving = 1; else if (!me.isSleeping()) { hush(me); if (![...live.values()].some(i => i.body.isEnabled() && !i.body.isSleeping())) me.sleep(); }
+      }
       const shift = [], swap = (k, on) => { const [a, b] = on ? [k.go, k.body] : [k.body, k.go]; k.on = on; a.setTranslation(k.p, true); a.setRotation(k.q, true); a.setEnabled(true); b.setEnabled(false); this.near(k.o, .03); };   // 抽屜與門停著時是固定的，動的時候才換成會動的那一個：引擎裡擱在會動物體上的東西，一起睡再被叫醒時會直接穿過去
-      for (const k of parts) { k.o.updateWorldMatrix(true, false); const a = k.o.getWorldPosition(new V()), b = k.o.getWorldQuaternion(new Q()); if (a.distanceToSquared(k.p) > 1e-10 || Math.abs(b.dot(k.q)) < 1 - 1e-9) { if (this.jump || a.distanceTo(k.p) > .15 || b.angleTo(k.q) > .5) { k.p.copy(a); k.q.copy(b); k.body.setTranslation(a, false); k.body.setRotation(b, false); if (k.on) swap(k, false); else if (!this.jump) this.near(k.o, .03); continue; } if (!k.on) swap(k, true); shift.push([k, k.p.clone(), k.q.clone(), a, b]); k.p.copy(a); k.q.copy(b); moving = 1; } else if (k.on) swap(k, false); } this.jump = false;
+      for (const k of parts) {
+        k.o.updateWorldMatrix(true, false);
+        const a = k.o.getWorldPosition(new V()), b = k.o.getWorldQuaternion(new Q());
+        if (a.distanceToSquared(k.p) > 1e-10 || Math.abs(b.dot(k.q)) < 1 - 1e-9) {
+          if (this.jump || a.distanceTo(k.p) > .15 || b.angleTo(k.q) > .5) { k.p.copy(a); k.q.copy(b); k.body.setTranslation(a, false); k.body.setRotation(b, false); if (k.on) swap(k, false); else if (!this.jump) this.near(k.o, .03); continue; }
+          if (!k.on) swap(k, true);
+          shift.push([k, k.p.clone(), k.q.clone(), a, b]);
+          k.p.copy(a);
+          k.q.copy(b);
+          moving = 1;
+        } else if (k.on) swap(k, false);
+      }
+      this.jump = false;
       if (this.fresh) this.settle(); if (this.shots?.awake) moving = 1; for (const i of live.values()) if (i.grip || (free(i) && !i.body.isSleeping())) moving = 1; if (!moving) { this.since = this.time; for (const i of live.values()) i.since = i.here = this.time; return false; }
       const n = Math.max(1, Math.ceil(dt * 110)), h = dt / n; W.timestep = h; const act = [...live.values()].filter(i => i.body.isEnabled() && !i.chair); this.rouse();
-      for (let s = 1; s <= n; s++) { this.steps++; for (const [k, a, b, c, d] of shift) { k.go.setNextKinematicTranslation(new V().lerpVectors(a, c, s / n)); k.go.setNextKinematicRotation(b.clone().slerp(d, s / n)); } if (on && moving && far > .002 && far <= .5) { const c = me.translation(), v = new V(p.x - c.x, 0, p.z - c.z).multiplyScalar(1 / (h * (n - s + 1))).clampLength(0, 2.2); me.setLinvel({ x: v.x, y: 0, z: v.z }, true); } for (const i of act) { if (i.grip) this.drive(i, h); else if (i.air) this.wind(i, h); else if (i.round) this.roll(i, h); i.v.copy(i.body.linvel()); if (i.tipped) i.tipped(h); } this.shots?.before(h);
-        if (act.some(i => i.laid)) for (const i of act) i.y = i.body.worldCom().y; for (const i of act) if (i.lax) this.give(i, h); step(); for (const b of pushed.splice(0)) b.resetForces(false), b.resetTorques(false); this.time += h; for (const i of act) if (i.air?.leaf) this.press(i); else if (!i.chair) this.brace(i); this.upright(); this.knock(act, h); this.shots?.after(h); for (const [k] of shift) this.keep(k, act); }
-      if (shift.length || (on && far > .002)) this.since = this.time; let any = false; for (const i of live.values()) { if (!i.body.isEnabled()) continue; const b = i.body, sleeping = b.isSleeping(); i.nod = sleeping ? (i.nod || 0) + dt : 0; if (i.nod > .5) i.since = i.here = this.time; if (sleeping && i.still) continue; const t = b.translation(), r = b.rotation(), v = b.linvel(), w = b.angvel(), q = new Q(r.x, r.y, r.z, r.w), pos = new V(t.x, t.y, t.z);
+      for (let s = 1; s <= n; s++) {
+        this.steps++;
+        for (const [k, a, b, c, d] of shift) { k.go.setNextKinematicTranslation(new V().lerpVectors(a, c, s / n)); k.go.setNextKinematicRotation(b.clone().slerp(d, s / n)); }
+        if (on && moving && far > .002 && far <= .5) { const c = me.translation(), v = new V(p.x - c.x, 0, p.z - c.z).multiplyScalar(1 / (h * (n - s + 1))).clampLength(0, 2.2); me.setLinvel({ x: v.x, y: 0, z: v.z }, true); }
+        for (const i of act) { if (i.grip) this.drive(i, h); else if (i.air) this.wind(i, h); else if (i.round) this.roll(i, h); i.v.copy(i.body.linvel()); if (i.tipped) i.tipped(h); }
+        this.shots?.before(h);
+        if (act.some(i => i.laid)) for (const i of act) i.y = i.body.worldCom().y;
+        for (const i of act) if (i.lax) this.give(i, h);
+        step();
+        for (const b of pushed.splice(0)) b.resetForces(false), b.resetTorques(false);
+        this.time += h;
+        for (const i of act) if (i.air?.leaf) this.press(i); else if (!i.chair) this.brace(i);
+        this.upright();
+        this.knock(act, h);
+        this.shots?.after(h);
+        for (const [k] of shift) this.keep(k, act); }
+      if (shift.length || (on && far > .002)) this.since = this.time;
+      let any = false;
+      for (const i of live.values()) { if (!i.body.isEnabled()) continue; const b = i.body, sleeping = b.isSleeping(); i.nod = sleeping ? (i.nod || 0) + dt : 0; if (i.nod > .5) i.since = i.here = this.time; if (sleeping && i.still) continue; const t = b.translation(), r = b.rotation(), v = b.linvel(), w = b.angvel(), q = new Q(r.x, r.y, r.z, r.w), pos = new V(t.x, t.y, t.z);
         // 飛得很快又尖的東西，引擎偶爾會讓它衝進牆或地板幾公分：當場退回表面，不讓它再往裡面去
-        if (!i.chair && !sleeping && (Math.abs(t.x) > 1.76 || t.z > 2.16 || t.z < -2.16 || t.y < .04)) { const { far, out } = this.deep(i, wall); if (far > .008) { const into = Math.min(0, out.x * v.x + out.y * v.y + out.z * v.z); if (out.y > .5) for (const j of this.over(i)) { const m = j.body.translation(), u = j.body.linvel(); j.body.setTranslation({ x: m.x, y: m.y + out.y * far, z: m.z }, true); j.body.setLinvel({ x: u.x, y: Math.max(0, u.y), z: u.z }, true); } /* 被重物砸進地板的，退回來時連壓在上面的一起抬，不然它會穿進上面那樣裡 */ pos.addScaledVector(out, far); b.setTranslation(pos, true); b.setLinvel({ x: v.x - out.x * into, y: v.y - out.y * into, z: v.z - out.z * into }, true); Object.assign(t, { x: pos.x, y: pos.y, z: pos.z }); } }
+        if (!i.chair && !sleeping && (Math.abs(t.x) > 1.76 || t.z > 2.16 || t.z < -2.16 || t.y < .04)) {
+          const { far, out } = this.deep(i, wall);
+          if (far > .008) {
+            const into = Math.min(0, out.x * v.x + out.y * v.y + out.z * v.z);
+            if (out.y > .5) for (const j of this.over(i)) { const m = j.body.translation(), u = j.body.linvel(); j.body.setTranslation({ x: m.x, y: m.y + out.y * far, z: m.z }, true); j.body.setLinvel({ x: u.x, y: Math.max(0, u.y), z: u.z }, true); } /* 被重物砸進地板的，退回來時連壓在上面的一起抬，不然它會穿進上面那樣裡 */
+            pos.addScaledVector(out, far);
+            b.setTranslation(pos, true);
+            b.setLinvel({ x: v.x - out.x * into, y: v.y - out.y * into, z: v.z - out.z * into }, true);
+            Object.assign(t, { x: pos.x, y: pos.y, z: pos.z });
+          }
+        }
         if (!i.chair && (!Number.isFinite(t.x + t.y + t.z) || Math.abs(t.x) > 1.85 || t.z > 2.25 || t.z < -2.3 || t.y < -.08 || t.y > 2.55)) { this.rescued++; pos.set(T.MathUtils.clamp(t.x || 0, -.9, .9), 1, T.MathUtils.clamp(t.z || 0, -.4, .9)); b.setTranslation(pos, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); }
-        const speed = Math.hypot(v.x, v.y, v.z), max = i.max || 9; if (speed > max) b.setLinvel({ x: v.x / speed * max, y: v.y / speed * max, z: v.z / speed * max }, true); const par = i.o.parent; par.updateWorldMatrix(true, false); if (!i.last || pos.distanceToSquared(i.last) > 1e-9 || q.angleTo(i.lq) > 1e-4) { any = true; (i.last ||= new V()).copy(pos); (i.lq ||= new Q()).copy(q); } i.o.position.copy(par.worldToLocal(pos)); i.o.quaternion.copy(par.getWorldQuaternion(new Q()).invert().multiply(q));
-        if (i.chair) { this.track(i); i.still = sleeping; if (sleeping) ctx.save(); continue; } if (i.grip) { i.into = null; continue; } this.calm(i, pos, q, dt); if (!sleeping) { this.floor(i); this.jam(i, speed); } i.lull = speed < .02 && Math.hypot(w.x, w.y, w.z) < .3 ? (i.lull || 0) + dt : 0; const busy = speed > .025 || Math.hypot(w.x, w.y, w.z) > .25; i.wait = busy ? 0 : i.wait + dt; if (sleeping && !i.still) ctx.save(); i.still = sleeping; if (sleeping || i.wait > .2) { if (i.o.userData.fall) { i.o.userData.fall = null; this.house(i); ctx.save(); } } else i.o.userData.fall ||= { v: 0 }; }
+        const speed = Math.hypot(v.x, v.y, v.z), max = i.max || 9;
+        if (speed > max) b.setLinvel({ x: v.x / speed * max, y: v.y / speed * max, z: v.z / speed * max }, true);
+        const par = i.o.parent;
+        par.updateWorldMatrix(true, false);
+        if (!i.last || pos.distanceToSquared(i.last) > 1e-9 || q.angleTo(i.lq) > 1e-4) { any = true; (i.last ||= new V()).copy(pos); (i.lq ||= new Q()).copy(q); }
+        i.o.position.copy(par.worldToLocal(pos));
+        i.o.quaternion.copy(par.getWorldQuaternion(new Q()).invert().multiply(q));
+        if (i.chair) { this.track(i); i.still = sleeping; if (sleeping) ctx.save(); continue; }
+        if (i.grip) { i.into = null; continue; }
+        this.calm(i, pos, q, dt);
+        if (!sleeping) { this.floor(i); this.jam(i, speed); }
+        i.lull = speed < .02 && Math.hypot(w.x, w.y, w.z) < .3 ? (i.lull || 0) + dt : 0;
+        const busy = speed > .025 || Math.hypot(w.x, w.y, w.z) > .25;
+        i.wait = busy ? 0 : i.wait + dt;
+        if (sleeping && !i.still) ctx.save();
+        i.still = sleeping;
+        if (sleeping || i.wait > .2) { if (i.o.userData.fall) { i.o.userData.fall = null; this.house(i); ctx.save(); } } else i.o.userData.fall ||= { v: 0 }; }
       for (const [k] of shift) { k.jam = this.pinch(k); } if (!shift.length && (!on || far <= .002)) this.nap(); if (any) ctx.world.shadows(); return any; },
     // 醒著的東西，碰著它的也要一起醒。整個房間睡著後只推醒底下那一樣時，引擎要到算的那一步才叫醒躺在上面的，會算出極大的力，把兩樣都彈飛
-    rouse() { const all = [...live.values()].filter(i => i.body.isEnabled()), up = all.filter(i => !i.body.isSleeping()); if (up.length === all.length) return; for (const i of up) for (const c of i.cols) W.contactPairsWith(c, d => { const j = byCol.get(d.handle)?.own; if (j?.body?.isEnabled() && (j.shot || live.has(j.o)) && j.body.isSleeping()) W.contactPair(c, d, m => { if (m.numContacts() && j.body.isSleeping()) { j.body.wakeUp(); up.push(j); } }); }); },
+    rouse() {
+      const all = [...live.values()].filter(i => i.body.isEnabled()), up = all.filter(i => !i.body.isSleeping());
+      if (up.length === all.length) return;
+      for (const i of up) for (const c of i.cols) W.contactPairsWith(c, d => { const j = byCol.get(d.handle)?.own; if (j?.body?.isEnabled() && (j.shot || live.has(j.o)) && j.body.isSleeping()) W.contactPair(c, d, m => { if (m.numContacts() && j.body.isSleeping()) { j.body.wakeUp(); up.push(j); } }); });
+    },
     // 停在同一點一陣子卻還在微微抖（卡在枕頭縫之類）：加大阻尼讓它靜下來；真的又動了 3 mm 或 3 度就恢復
-    // 紙團很輕，在空中主要是被空氣拖慢：減速跟速度平方成正比（½ρCdA/m，空氣 1.2 kg/m³、揉皺的球 Cd 約 .6，所以是 .36）。碰到東西之後才用滾動的阻力
-    wind(i, h) { if (i.body.isSleeping()) return; i.tips = this.tips(i, h); if (i.hitting) { const v = i.body.linvel(), d = new V(v.x - i.v.x, v.y - i.v.y + G * h, v.z - i.v.z), n = d.length(); if (n > 1) i.hitting(n, Math.abs(d.dot(Z.clone().applyQuaternion(i.body.rotation()))) / n); } if (i.k > 0) return; /* 動了五秒以上還沒停的是卡著搖，不是在飛：交給 calm() 慢慢加大阻力 */ let on = false; for (const c of i.cols) W.contactPairsWith(c, d => { if (!on) W.contactPair(c, d, m => { for (let k = 0; k < m.numContacts(); k++) if (m.contactDist(k) < .002) on = true; }); }); if (on === !!i.fly) { i.fly = !on; i.body.setLinearDamping(on ? i.damp[0] + (12 - i.damp[0]) * i.k : 0); if (i.air.h || i.air.leaf) i.body.setAngularDamping(on ? i.damp[1] : 0); } if (on) { if (i.air.h) { const v = i.body.linvel(), w = i.body.angvel(), s = Math.hypot(v.x, v.y, v.z), k = s < .012 ? 0 : Math.exp(-h * 30); if (s < .09 && Math.hypot(w.x, w.y, w.z) * i.size.y < .4) { i.body.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, false); i.body.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, false); } /* 紙捲有一道紙邊，不圓：滾得很慢就停了 */ } return; } if (i.air.h || i.air.leaf) return this.glide(i, h); const v = i.body.linvel(), k = 1 / (1 + i.air * Math.hypot(v.x, v.y, v.z) * h); i.body.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, false); },
-    // 平的紙片只靠一道邊站著，旁邊沒有東西讓它靠，是站不住的。但骨架比真的紙厚，那點厚度會變成假的底座；剛開始倒又很慢，引擎半秒就當它停了。所以把那點厚度撐住的力還回去，倒下去之前都不算停
-    // 半截插在地板、地毯裡的時候，骨架每一根各自找最近的出口，有的往上、有的往下，整片就夾在裡面：地板不會把東西往下推，直接讓它回到上面。引擎會一直記著往下推的那個碰觸，移開了也不放，所以碰撞體要重做
-    tips(i, h) { const l = i.cols.filter(c => c.frame), b = i.body; if (!l.length) return false; const n = UP.clone().applyQuaternion(b.rotation()); if (Math.abs(n.y) > .7) return false; let on = false, held = false, top = -9; for (const c of i.cols) W.contactPairsWith(c, d => W.contactPair(c, d, (m, flip) => { const y = m.normal().y * (flip ? 1 : -1); for (let k = 0; k < m.numContacts(); k++) if (m.contactDist(k) < .002) { on = true; if (Math.abs(y) < .9) held = true; else if (y < 0 && c.frame && d.collisionGroups() >>> 16 === FLOOR) top = Math.max(top, d.translation().y + d.halfExtents().y); } }));
-      if (top > -9) { const low = Math.min(...l.map(c => c.translation().y - Math.abs(UP.clone().applyQuaternion(c.rotation()).y) * c.halfHeight() - c.radius())), t = b.translation(); if (low < top) b.setTranslation({ x: t.x, y: t.y + top - low, z: t.z }, true); this.shape(i.o); return true; }
-      if (!on || held) return false; b.applyTorqueImpulse(n.cross(UP).normalize().multiplyScalar((n.y < 0 ? -1 : 1) * i.kg * G * l[0].radius() * h), true); b.wakeUp(); return true; },
-    // 軟的外圈（葉子）：引擎只管中間的硬芯；外圈是一根根從根部伸到輪廓的觸鬚，碰到什麼就彎、就推什麼。軟硬照重量算：整株壓上去，外圈彎三分之一
-    fringe(i, p, { core, skin }, kg) { const tips = [...new Set(p.t)], root = new V(p.c.x, p.b.min.y, p.c.z), thick = Math.max(p.s.x, p.s.z) / 2 * (1 - core), K = kg * G * 3 / thick, shape = new R.ConvexPolyhedron(flat(tips), null), no = { x: 0, y: 0, z: 0 }, one = { ...no, w: 1 }, b = i.body;
-      i.lax = { root, tips, skin, thick, K, C: 2.2 * Math.sqrt(K * kg), shape, pad: { shape, translationWrtParent: () => no, rotationWrtParent: () => one, intersectsShape: (s, m, q) => shape.intersectsShape(b.translation(), b.rotation(), s, m, q) } }; return tips.map(v => new V(root.x + (v.x - root.x) * core, v.y, root.z + (v.z - root.z) * core)); },
-    // 每一根碰到了什麼、彎了多少。力道（give）和葉子的樣子（bend.js）都問這裡。只剩看得到動靜的才算：自己睡著時，旁邊也沒有醒著的，就不用算（all：照樣算）
-    feel(i, all = true) { const f = i.lax, b = i.body, nap = !all && b.isSleeping(), t = b.translation(), q = new Q().copy(b.rotation()), inv = q.clone().invert(), c = new V().copy(b.worldCom()), size = i.size.length() / 2, near = [...live.values()].filter(j => j !== i && j.body.isEnabled() && !(nap && j.body.isSleeping()) && c.distanceTo(j.body.worldCom()) < size + (j.chair ? .7 : j.size.length() / 2)), hits = [], m = this.me; if (nap && !near.length && !(m.isEnabled() && !m.isSleeping() && Math.hypot(c.x - m.translation().x, c.z - m.translation().z) < size + .3)) return hits;
-      const from = f.root.clone().applyQuaternion(q).add(t), seen = new Set(), feel = tip => { const d = tip.clone().sub(f.root).applyQuaternion(q), g = W.castRayAndGetNormal(new R.Ray(from, d), 1, true, undefined, group(ITEM, FLOOR | SOLID | ITEM | BODY | CHAIR), undefined, b); if (!g || g.timeOfImpact < 1e-6 || !there(g.collider)) return; const n = new V().copy(g.normal), ground = g.collider.collisionGroups() >>> 16 === FLOOR; if (ground && n.y < .7) n.copy(UP); /* 地毯的包邊高兩公釐，打到它的側面也還是躺在地上，不是碰到一面牆 */ const into = -n.dot(d), o = g.collider.parent(), deep = (1 - g.timeOfImpact) * into; if (deep <= 0) return; const at = d.multiplyScalar(o.isDynamic() ? g.timeOfImpact : 1).add(from); if (!o.isDynamic()) at.addScaledVector(n, deep); hits.push({ o, n, at, far: Math.min(deep, f.thick), wall: ground || wall(g.collider) /* 地毯和地板一樣是整面的：葉子被別的東西推開時，也不能穿下去 */, own: byCol.get(g.collider.handle)?.own }); seen.add(o.handle); };
-      for (const tip of f.tips) feel(tip);
-      for (const j of near) if (!seen.has(j.body.handle)) { const l = new V().copy(j.body.worldCom()).sub(t).applyQuaternion(inv).sub(f.root); if (l.lengthSq() < 1e-6) continue; const x = f.shape.castRay({ origin: f.root, dir: l.normalize() }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, 1, false); if (x > 0) feel(l.multiplyScalar(x).add(f.root)); }   // 小東西會從兩根之間漏過去：朝它的方向多伸一根
-      return hits; },
-    // 葉子搆得到的牆和地板，離根部多遠。只給葉子的樣子用，不出力
-    around(i) { const f = i.lax, b = i.body, from = f.root.clone().applyQuaternion(new Q().copy(b.rotation())).add(b.translation()), far = f.reach ||= Math.max(...f.tips.map(p => p.distanceTo(f.root))) + .02, out = []; for (const [x, y, z] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) { const n = new V(x, y, z), g = W.castRay(new R.Ray(from, n.clone().negate()), far, true, undefined, undefined, undefined, undefined, wall); if (g && g.timeOfImpact > 1e-6) out.push({ n, at: from.clone().addScaledVector(n, -g.timeOfImpact), far: 0, wall: true }); } return out; },
-    // 每一根彎了多少就推多少，兩邊受一樣大、方向相反的力。彈回來只用五分之一的力：葉子會吸收力道，不是彈簧床。阻力一根一根算，算完就更新兩邊的速度再算下一根，並算進每一邊在那一點有多容易被推動、轉動：對方再輕也不會被彈飛，也不會推過頭而來回抖；彈力不算進去，不然後面幾根會以為葉子已經在彈回。力和重力一樣在引擎的每個小步裡慢慢加（addForce）：一次給完的話，明明平衡了，引擎卻每一步都量到一點速度，躺著不動的盆栽要好幾秒才睡得著
-    give(i, h) { const f = i.lax, b = i.body, hits = this.feel(i, false); if (!hits.length) return; const nap = b.isSleeping(), N = f.tips.length, k = f.K / N, u = f.C / N, moves = new Map(), move = o => { let e = moves.get(o.handle); if (!e) moves.set(o.handle, e = body(o)); return e; }, body = o => ({ o, v: new V().copy(o.linvel()), w: new V().copy(o.angvel()), c: new V().copy(o.worldCom()), j: new V(), l: new V(), pv: new V(), pw: new V() /* 彈力另外記 */, r: o.isDynamic() && !o.isSleeping() ? 1 / o.mass() : 0, I: turn(o) }), me = body(b), speed = (e, at) => at.clone().sub(e.c).cross(e.w).negate().add(e.v), light = (e, at, n) => { if (!e.r) return 0; const x = at.clone().sub(e.c).cross(n); return e.r + x.dot(x.clone().applyMatrix3(e.I)); }, lay = (e, at, j) => { const l = at.clone().sub(e.c).cross(j); e.j.add(j); e.l.add(l); return l; }, add = (e, at, j) => { const l = lay(e, at, j); if (e.r) { e.v.addScaledVector(j, e.r); e.w.add(l.applyMatrix3(e.I)); } };
-      if (nap) { if (!hits.some(x => x.o.isDynamic() && !x.o.isSleeping() && x.far > .001 && speed(move(x.o), x.at).length() > .03)) return; b.wakeUp(); i.still = false; Object.assign(me, body(b)); }
-      for (const { o, n, at, far, own } of hits) { if (own?.body && n.y > .3 && i.kg > own.kg * 8) own.leafy = { by: i, t: this.time }; const e = move(o), v = speed(me, at).sub(speed(e, at)), vn = v.dot(n), r = light(me, at, n) + light(e, at, n), most = k * far * h / (1 + k * h * h * r), w = (u + (vn > 0 ? .8 * k * far / Math.max(vn, .02) : 0)) * h, full = Math.max(0, most - w * vn / (1 + w * r)), j = own?.body && k * h * h * r > .25 ? this.mild(own, e, at, n, vn, full, r) : full, push = Math.max(0, most - full + j), J = n.clone().multiplyScalar(j - push); if (j) { v.addScaledVector(n, -vn); const s = v.length(); if (s > 1e-5) { v.divideScalar(s); J.addScaledVector(v, -Math.min(.6 * j, s / (light(me, at, v) + light(e, at, v) || 1))); } } add(me, at, J); add(e, at, J.negate()); J.copy(n).multiplyScalar(push); lay(me, at, J); const l = lay(e, at, J.negate()); e.pv.addScaledVector(J, e.r); if (e.r) e.pw.add(l.applyMatrix3(e.I)); }
-      const kick = e => { e.o.addForce(e.j.divideScalar(h), false); e.o.addTorque(e.l.divideScalar(h), false); pushed.push(e.o); }; kick(me); for (const e of moves.values()) if (e.o.isDynamic()) { if (e.o.isSleeping()) { if (me.v.length() < .03 || e.j.length() < e.o.mass() * G * h * .1) continue; e.o.wakeUp(); const j = byCol.get(e.o.collider(0).handle)?.own; if (j?.body) j.still = false; } kick(e); } },
-    // 碎紙片、橡皮筋輕到葉子的彈力在一小步裡就能把它整個推出去，陷了多深，那一步就飛多快：明明已經停在葉子上，下一刻彈到半空中。
-    // 葉子只還五分之一的力氣，所以離開時最多是撞進來的 √.2 倍快；輕輕放上去的，跟著葉子彈回的速度出去。重一點的東西一小步推不動多少，不會走到這裡
-    mild(j, e, at, n, vn, full, r) { const was = j.dent && this.time - j.dent.t < .1 ? j.dent.v : 0; j.dent = { v: Math.max(was, -vn), t: this.time }; const out = vn - at.clone().sub(e.c).cross(e.pw).negate().add(e.pv).dot(n); return T.MathUtils.clamp((Math.max(.3, j.dent.v * Math.sqrt(.2)) - out) / r, 0, full); },
-    // 圓柱躺著滾：引擎裡的圓柱沒有滾動阻力，在平地上會用同一個速度一直滾下去。真的木頭滾在地毯、地板上，每秒大約慢 .12 公尺
-    roll(i, h) { const b = i.body; if (b.isSleeping() || (!i.ball && Math.abs(UP.clone().applyQuaternion(b.rotation()).y) > .5)) return; let on = false; for (const c of i.cols) W.contactPairsWith(c, d => { if (!on) W.contactPair(c, d, m => { for (let k = 0; k < m.numContacts(); k++) if (m.contactDist(k) < .002) on = true; }); }); if (!on) return; const v = b.linvel(), w = b.angvel(), s = Math.max(Math.hypot(v.x, v.z), Math.hypot(w.x, w.y, w.z) * i.round), k = s > 1e-5 ? Math.max(0, 1 - (i.ball || .12) * h / s) : 0; b.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, false); b.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, false); },
-    // 攤平的紙片和紙捲在空中：分成四塊各算各的風。迎風面大的地方被推得多，所以紙片會飄、會側滑、會翻；紙捲直直飛的時候幾乎只有尖端擋風，橫著就慢下來。沒有任何力把它轉回「好看」的方向
-    glide(i, h) { const b = i.body, a = i.air, q = new Q().copy(b.rotation()), o = b.translation(), kg = i.kg, v = new V().copy(b.linvel()), s = v.length(); if (a.rod) { const z = Z.clone().applyQuaternion(q), j = []; for (const k of [-.75, -.25, .25, .75]) { const p = z.clone().multiplyScalar(k * a.h).add(o), u = new V().copy(b.velocityAtPoint(p)), f = u.dot(z), c = u.addScaledVector(z, -f), w = a.side * c.length() * h, x = a.along * Math.abs(f) * h; j.push([p, c.multiplyScalar(-kg / 4 * w / (1 + w)).addScaledVector(z, -kg / 4 * f * x / (1 + x))]); } for (const [p, f] of j) b.applyImpulseAtPoint(f, p, false); return; }
-      const n = UP.clone().applyQuaternion(q), inv = q.clone().invert(), t = v.clone().addScaledVector(n, -v.dot(n)), l = t.clone().applyQuaternion(inv), c = s > 1e-3 ? l.length() / s : 0, lead = l.lengthSq() > 1e-8 ? l.normalize().multiply(new V(a.hx, 0, a.hz)).multiplyScalar(.42 * c) : l.set(0, 0, 0), mid = new V().copy(b.worldCom()), I = turn(b), ax = X.clone().applyQuaternion(q), az = Z.clone().applyQuaternion(q), ix = ax.dot(ax.clone().applyMatrix3(I)), iz = az.dot(az.clone().applyMatrix3(I)), twist = new V(), j = []; let gx = 0, gz = 0; for (const x of S1) for (const z of S1) { const at = new V(x * a.hx / 2, 0, z * a.hz / 2), p = at.clone().applyQuaternion(q).add(o), u = new V().copy(b.velocityAtPoint(p)), un = u.dot(n), k = a.face * u.length() * h, g = kg / 4 * k / (1 + k), r = p.clone().sub(mid); gx += g * r.dot(az) ** 2 * ix; gz += g * r.dot(ax) ** 2 * iz; j.push([at.add(lead).applyQuaternion(q).add(o), n.clone().multiplyScalar(-g * un).addScaledVector(u.addScaledVector(n, -un), -.02 * g)]); } for (const [p, f] of j) { b.applyImpulseAtPoint(f, p, false); twist.add(p.sub(mid).cross(f)); }   // 迎著風的那一側受力比較大（壓力中心往前移），所以紙片不會乖乖平著掉
-      // 撕下來的窄片很容易轉：照整步的風算，擋它轉的力會推過頭，下一步反過來推得更大力，越轉越快、停不下來。gx、gz 是這一步會擋掉幾倍的轉動，超過一倍就縮回剛好一倍；沒超過的完全不動，所以整張紙飄落的樣子不變
-      for (const [e, g] of [[ax, gx], [az, gz]]) if (g > 1) b.applyTorqueImpulse(e.multiplyScalar(-twist.dot(e) * (1 - 1 / g)), false);
-      // 引擎每一小步最多轉 45 度，小步的長短又跟著畫面快慢變：不自己先擋住，畫面越卡轉得越快，碰到東西就彈得很高
-      const w = new V().copy(b.angvel()); if (w.length() > SPIN) b.setAngvel(w.setLength(SPIN), false); },
-    calm(i, p, q, dt) { const a = i.spot ||= { p: new V(9, 9, 9), q: new Q(), t: 0 }; if ((i.around ||= new V(9, 9, 9)).distanceTo(p) > .05) { i.around.copy(p); i.here = this.time; } if (a.p.distanceTo(p) > .003 || a.q.angleTo(q) > .05) { a.p.copy(p); a.q.copy(q); a.t = 0; } else if (i.tips) a.t = 0; else a.t += dt; const on = a.t > 1.5; if (!on && i.calm) this.stir(i, true); i.calm = on; this.drag(i, on || i.under?.size /* 被壓著的紙動不了 */ ? 1 : Math.round(T.MathUtils.clamp((this.time - (i.since ?? this.time) - 5) / 3, 0, 1) * 8) / 8); },   // 沒人碰它、也沒被撞，卻動了五秒以上（圓的東西慢慢滾、卡著搖）：阻力漸漸加大
+    calm(i, p, q, dt) {
+      const a = i.spot ||= { p: new V(9, 9, 9), q: new Q(), t: 0 };
+      if ((i.around ||= new V(9, 9, 9)).distanceTo(p) > .05) { i.around.copy(p); i.here = this.time; }
+      if (a.p.distanceTo(p) > .003 || a.q.angleTo(q) > .05) { a.p.copy(p); a.q.copy(q); a.t = 0; } else if (i.tips) a.t = 0; else a.t += dt;
+      const on = a.t > 1.5;
+      if (!on && i.calm) this.stir(i, true);
+      i.calm = on;
+      this.drag(i, on || i.under?.size /* 被壓著的紙動不了 */ ? 1 : Math.round(T.MathUtils.clamp((this.time - (i.since ?? this.time) - 5) / 3, 0, 1) * 8) / 8);
+    },   // 沒人碰它、也沒被撞，卻動了五秒以上（圓的東西慢慢滾、卡著搖）：阻力漸漸加大
     stir(i, self) { if (!self) { i.since = i.here = this.since = this.time; i.tries = i.nudged = 0; } if (i.spot) i.spot.t = 0; i.calm = false; this.drag(i, 0); }, drag(i, k) { if (i.k === k || !i.damp) return; i.k = k; i.fly = false; i.body.setLinearDamping(i.damp[0] + (12 - i.damp[0]) * k); i.body.setAngularDamping(i.damp[1] + (30 - i.damp[1]) * k); },
-    // 這片紙現在被哪些東西壓著：底下有東西托著，上面又來了比它重得多的，快碰到時就記下來；分開了才劃掉
-    press(i) { const near = new Set(), top = new Set(), on = new Set(), nap = i.body.isSleeping(); if (!i.grip) for (const c of i.cols) W.contactPairsWith(c, d => { const j = byCol.get(d.handle)?.own; W.contactPair(c, d, (m, flip) => { let hit = false; for (let k = 0; k < m.numContacts(); k++) hit ||= m.contactDist(k) < .001; if (!m.numContacts()) return; near.add(j); const up = m.normal().y * (flip ? 1 : -1); if (hit && up > .7 && !i.under?.has(j)) on.add(j); if (up < -.7 && j?.body && !j.chair && !j.air?.leaf && load(j) > i.kg * 8) top.add(j); }); }); for (const j of i.under || []) if (!near.has(j) || load(j) < i.kg * 4 /* 筆上面的盒子拿走了，只剩一枝筆壓不住紙 */) i.under.delete(j); if (!nap || !i.on) i.on = on; /* 睡著時引擎不更新碰觸，沿用睡前的 */ i.laid = !i.grip && (nap || on.size > 0); if (i.laid) for (const j of top) if (!bears(j, i)) (i.under ||= new Set()).add(j); },
-    // 紙捲、紙團、襪子、筆、剪刀都有厚度，要真的撐住壓上來的東西。兩邊重量差上百倍時，引擎會把輕的擠進地板、桌板，再從上面那樣東西裡穿出去；所以被壓著的時候，讓它有對方四分之一重，離開就恢復
-    brace(i) { let top = 0, on = false; const by = new Set(); if (i.body.isSleeping()) return; if (!i.grip) for (const c of i.cols) W.contactPairsWith(c, d => { const j = byCol.get(d.handle)?.own; W.contactPair(c, d, (m, flip) => { if (!m.numContacts()) return; const up = m.normal().y * (flip ? 1 : -1); on ||= up > .7; if (up < -.3 && j?.body && !j.chair && !j.grip /* 手還端著、推著的，重量在手上：紙被撥開就好，不然箱子會騎到紙團上 */ && j.kg > i.kg * 8 && (i.by?.has(j) || nears(m))) { by.add(j); top = Math.max(top, j.kg / 4); } }); }); i.by = by; /* 盆栽的葉子推著它，也是壓著：葉子不走碰撞，give() 會記下來 */ if (i.leafy && !i.grip) { if (this.time - i.leafy.t < .1 && live.get(i.leafy.by.o) === i.leafy.by && !i.leafy.by.grip) top = Math.max(top, Math.min(i.leafy.by.kg / 4, i.kg * 50 /* 不到一克的橡皮筋加上一公斤，被擠出來時會滾得很遠 */)); else i.leafy = null; } if (!on) top = 0; if (top !== (i.brace || 0)) { i.brace = top; this.bulk(i); } },
-    // 折彎的紙捲像拱橋一樣趴著時，繞長軸的轉動慣量不到橫向的百分之一，又輕到只有兩公克：引擎算不準，兩頭陷進地板五六公釐，力剛好撐住重量就不再往上推，拍不平也停不下來。
-    // 補到橫向的十分之一就算得對了。彎的本來就滾不起來；直的不能補，會變得很難滾動
-    firm(i, k) { const top = i.brace; i.stiff = i.brace = 0; this.bulk(i); const { x, y, z } = i.body.principalInertia(); i.stiff = Math.max(x, y, z) * k; i.brace = top; this.bulk(i); },
-    // 額外的重量與轉動慣量只在這裡寫，才不會互相蓋掉：brace 是被壓著時的重量，stiff 是東西自己要的抗翻（釘書針小車）
-    bulk(i) { const top = i.brace || 0, n = top * (i.size.length() / 2) ** 2 + (i.stiff || 0); i.body.setAdditionalMassProperties(top, i.body.localCom(), { x: n, y: n, z: n }, { x: 0, y: 0, z: 0, w: 1 }, false); /* 轉動也要一樣重：壓在邊角上時，細長的剪刀原本只會被撬開，兩頭各陷進去 4 公釐 */ i.body.recomputeMassPropertiesFromColliders(); /* 不重算的話，mass() 要到下一步才變：葉子會照舊的重量算力，剛放開的紙團、橡皮筋就被彈飛 */ },
-    // 這樣東西陷進別的東西最深多少、要往哪邊退
-    deep(i, f = () => true) { let far = 0; const out = new V(), soft = { d: 0 }; for (const c of i.cols) W.contactPairsWith(c, d => { const j = byCol.get(d.handle)?.own; if (d.parent()?.handle === this.me.handle || i.under?.has(j) || j?.under?.has(i) || !f(d)) return; W.contactPair(c, d, (m, flip) => { for (let k = 0; k < m.numContacts(); k++) { const x = -m.contactDist(k); if (x > far) { far = x; const n = m.normal(); out.set(n.x, n.y, n.z).multiplyScalar(flip ? 1 : -1); soft.d = this.soft(d) && !j?.body /* 壓在床上凹一點是對的；兩樣會動的東西互相卡住還是要退開 */ ? Math.min(.004, Math.min(i.size.x, i.size.y, i.size.z) * .1) : 0; } } }); }); return { far, out, soft: soft.d }; },
-    // 還沒停、卻在原地卡進別人裡面將近一秒（兩樣一起掉下來，一樣的角插進另一樣的縫）：引擎每一步都在推，推不開就一直抖，阻力再大也停不下來。不等全部停下來，先讓它退出來
-    yields(i) { return d => { const j = byCol.get(d.handle)?.own; return !j?.body || j.chair || j.kg > i.kg * .2; }; },   // 輕的讓重的：一片紙夾在洗衣籃邊，不該是籃子一直往上搬
-    jam(i, speed) { if (bowl(i) || i.air /* 紙又輕又軟，疊著、夾著都會陷一點，搬它只會讓它從堆上掉下來 */ || this.time - (i.look ?? -1) < .2) return; i.look = this.time; const { far, out, soft } = this.deep(i, this.yields(i)), hard = i.kg < 1 && far > .008 + soft /* 小東西陷進別人裡面快一公分：不可能是疊著，引擎也只會越擠越深，最後從薄薄的桶底穿出去。早一點讓，而且直接找空位 */; i.jams = far > .002 + soft && (hard || !(i.lull > .3 && !this.boxed(i))) /* 疊在一起的本來就會陷一點，靜靜的不算卡住；推它反而把疊好的弄散。塞在桶子裡互相卡住的不一樣，要讓開 */ && speed < .12 && (hard || this.time - i.here > .6) ? (i.jams || 0) + (hard ? 2 : 1) : Math.max(0, (i.jams || 0) - 1) /* 抖的時候深淺一直在變，淺一下不算解開了 */; if (i.jams < 4 || (i.nudged || 0) > 7) return; i.jams = 0; i.nudged = (i.nudged || 0) + 1; this.part(i); const t = i.body.translation(), r = i.body.rotation(), p = new V(t.x, t.y, t.z), may = this.side(i), up = (hard || i.nudged > 1) && this.gap(i, this.mid(i, p.clone().setY(p.y + .03), i.nudged > 3), new Q(r.x, r.y, r.z, r.w), may), to = up || this.back(i, p, out, far); if (may(to)) i.body.setTranslation(to, true); },
-    // 東西的重心（或 at）是不是在容器 j 裡面：1 裡面，0 外面，.5 杯口正上方
-    holds(j, i, at = i.body.worldCom()) { const p = j.body.translation(), r = j.body.rotation(), l = new V(at.x - p.x, at.y - p.y, at.z - p.z).applyQuaternion(new Q(-r.x, -r.y, -r.z, r.w)), w = j.cup.rings, d = wide(j.cup, l); if (l.y > w[0][1] + j.cup.h) return d < w[w.length - 1][0] * .6 ? .5 : 0; let n = 1; while (n < w.length - 1 && l.y > w[n][1]) n++; const [[a, y], [b, h]] = [w[n - 1], w[n]]; return +(l.y > w[0][1] && d < a + (b - a) * (l.y - y) / (h - y)); },
-    // 幫它換位置時不能隔著容器的壁換到另一邊：桶子裡的還在桶子裡，外面的還在外面，只有從桶口上方才進得去、出得來
-    // 被別的東西壓在底下的，也不能穿過去、換到它上面：該讓開的是上面那個。一起塞在桶子裡的除外，那裡只有往上才有空位
-    // 在抽屜裡（或夾在抽屜前板上緣的縫）、頭上被桌面蓋住的，只能在桌面底下換位置：往上找空位會隔著桌面，把它搬到桌上去
-    // 只看重心不夠：斜卡在縫裡的紙，重心在桌緣外幾公釐、後半張還在桌面底下，往上搬一樣會穿過桌面。外框上蓋在桌面底下的每一點，往上時頭頂都不能有東西；先往前退出桌緣再往上就可以
-    side(i, any) { const c = i.body.worldCom(), t = i.body.translation(), lid = this.lid(c), roofed = this.roofed(i), l = [...live.values()].filter(j => bowl(j) && j !== i && free(j)).map(j => [j, this.holds(j, i)]), over = (any || this.boxed(i) ? [] : this.over(i)).map(j => [j.body.worldCom().y, new T.Box3().setFromObject(j.o)]); return p => { const x = c.x + p.x - t.x, y = c.y + p.y - t.y, z = c.z + p.z - t.z; return (!lid || (y <= lid.y && lid.in(x, z))) && (p.y <= t.y || roofed.every(([q, o]) => !this.roof(p.clone().sub(t).setY(0).add(q), o, p.y - t.y))) && over.every(([h, b]) => y < h || x < b.min.x || x > b.max.x || z < b.min.z || z > b.max.z) && l.every(([j, was]) => { const now = this.holds(j, i, { x, y, z }); return now === was || now === .5 || was === .5; }); }; },
-    // 容器的底是實心的。桶底很薄，小東西被別的東西擠著，引擎偶爾會把它從底下擠出去：剛剛還在裡面、一下子就到底的下面，中間沒經過開口，就放回裡面的空位
-    floor(i) { const j = i.into, c = i.body.worldCom(), t = i.body.translation(); if (j?.cup && this.time - i.kept < .5 /* 之後才放到它下面的不算；剛蓋上的盒子是實心的，沒有裡面 */ && live.get(j.o) === j && free(j) && !this.holds(j, i)) { const p = j.body.translation(), r = j.body.rotation(), q = new Q(r.x, r.y, r.z, r.w), o = new V(p.x, p.y, p.z), l = new V(c.x, c.y, c.z).sub(o).applyQuaternion(q.clone().invert()), [w, y] = j.cup.rings[0]; if (l.y <= y && l.y > y - .1 && wide(j.cup, l) < w) { const s = i.body.rotation(), k = new Q(s.x, s.y, s.z, s.w), v = j.body.linvel(), may = a => this.holds(j, i, { x: c.x + a.x - t.x, y: c.y + a.y - t.y, z: c.z + a.z - t.z }) > 0; for (let h = .03; h < j.cup.h + .2; h += .03) { const a = new V(0, y + h, 0).applyQuaternion(q).add(o), to = this.gap(i, a.add(new V(t.x - c.x, t.y - c.y, t.z - c.z)), k, may); if (to) { this.part(i); i.body.setTranslation(to, true); i.body.setLinvel(v, true); return; } } } } const h = !i.air?.leaf && this.within(i); if (h && this.above(h, i)) { i.into = h; i.kept = this.time; } },
-    // 重心在底的上面。被杯子壓著的紙，重心會有一點在杯底的厚度裡，那不是裝在裡面
-    above(j, i) { const c = i.body.worldCom(), p = j.body.translation(), r = j.body.rotation(); return new V(c.x - p.x, c.y - p.y, c.z - p.z).applyQuaternion(new Q(-r.x, -r.y, -r.z, r.w)).y > j.cup.rings[0][1] + j.cup.base; },
-    // 真的裝在容器 j 裡。被杯子壓在底下的紙捲，中心也會比杯腳高，但它的底比杯底低
-    packed(j, i) { return bowl(j) && this.holds(j, i) === 1 && new T.Box3().setFromObject(i.o).min.y > new T.Box3().setFromObject(j.o).min.y; },
-    boxed(i) { return [...live.values()].some(j => j !== i && free(j) && this.packed(j, i)); },
-    // 壓在它正上方的東西（裝著它的容器不算）
-    over(i) { const c = i.body.worldCom(), b = new T.Box3(); return [...live.values()].filter(j => j !== i && !j.chair && free(j) && j.body.worldCom().y > c.y && !this.packed(j, i) && (b.setFromObject(j.o), c.x > b.min.x && c.x < b.max.x && c.z > b.min.z && c.z < b.max.z && b.min.y < c.y + i.size.length())); },
-    // 存檔裡沒有的東西：原本的地方空著就放那裡；被別的東西佔了，就在同一片地上由近到遠找一塊空的
-    make(o) { const p = o.position.clone(), q = o.quaternion, t = new V(); p.y += .004; W.timestep = 2e-4; step(); for (let r = 0; r < 1.6; r += .08) for (let k = 0, n = r ? 16 : 1; k < n; k++) { const a = k / n * 6.28319; t.set(p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r); if (Math.abs(t.x) > 1.68 || Math.abs(t.z) > 2.08 || !this.clear(o, t, q)) continue; if (r) { o.position.copy(t).setY(t.y - Math.max(0, this.fall(o, t, q, .08) - .0008)); this.adopt(o, true); /* 直接貼地放好：只要有一樣在動，整間都睡不著，抱枕會慢慢滑掉 */ } return; } this.adopt(o, false); },
-    // 往上找空位。spot() 找不到時會回傳起點，那裡可能正好在壓著它的盒子裡面：真的空著才算數
-    gap(i, p, q, may) { const to = this.spot(i.o, p, q, may); return this.clear(i.o, to, q) && to; },
-    // 在容器裡貼著壁卡住的，原地上方常常沒有空位：退了幾次都不行，就改從容器的正中間往上找
-    mid(i, p, on) { const j = on && this.within(i); if (j) { const c = i.body.worldCom(), t = i.body.translation(), m = j.body.translation(); p.x = m.x + t.x - c.x; p.z = m.z + t.z - c.z; } return p; },
-    within(i) { return [...live.values()].find(j => bowl(j) && j !== i && free(j) && this.holds(j, i) === 1); },
-    // 退開的方向朝下時，容器裡的東西不能往下退：底很薄，一推就穿過去了
-    back(i, p, out, far) { const to = p.clone().addScaledVector(out, far); if (to.y < p.y && this.within(i)) to.y = p.y; return to; },
-    // 要把它移開一點了：旁邊的東西一起叫醒
-    part(i) { const b = new T.Box3().setFromObject(i.o).expandByScalar(.015), c = new T.Box3(); for (const j of live.values()) if (j === i || (free(j) && c.setFromObject(j.o).intersectsBox(b))) { j.body.wakeUp(); j.still = false; j.eased = this.time; if (!j.chair) j.o.userData.fall ||= { v: 0 }; } },
-    // 全部停下來時，還有卡進別人裡面的（尖角楔進縫裡，引擎解不開）：退出來再停一次。退幾次都不行又陷得深，才往上找空位
-    ease(i) { const own = d => byCol.get(d.handle)?.own, hard = d => { const j = own(d); return !j?.air || !!i.air || j.kg > i.kg * .2; } /* 硬的東西不為一片紙讓開 */; let hit = this.deep(i, hard); if (i.bent && hit.far < .0033 + hit.soft) hit = this.deep(i, d => hard(d) && !own(d)?.o?.userData.band) /* 橡皮筋靠著紙捲凹一點是對的，紙捲不必為它一直讓 */; const { far, out, soft } = hit; if (far < (i.bent ? .0015 /* 撞彎的紙捲又輕又細，一頭壓進書本兩三公釐就看得出來，引擎也不會自己退 */ : .0033) + soft || (i.tries || 0) > (far > .005 ? 11 : (i.nudged || 0) > 7 ? 1 : 5) /* 還看得出陷進去就再多試幾次、抬高一點找空位：東西還在滾的時候退掉的次數不算，那時退開了又會被重的壓回來。只剩一點點的，停下來之前已經退過八次就不必再重來一輪 */ || i.eased === this.time || (i.cup && [...live.values()].some(j => j !== i && free(j) && this.packed(i, j))) /* 裝著東西的容器不退：它一移開，裡面的東西就到外面去了。讓裡面的退 */) return false; const k = i.tries || 0, t = i.body.translation(), r = i.body.rotation(), p = new V(t.x, t.y, t.z), may = this.side(i, k > 2 && far > .005) /* 在原地讓了三次還陷很深，才准越過壓著它的東西 */, up = (k > 0 || (soft && out.y < -.5)) && this.gap(i, this.mid(i, p.clone().setY(p.y + .03 * Math.max(1, k - 1)), k > 2), new Q(r.x, r.y, r.z, r.w), may), to = up || this.back(i, p, out, far); this.part(i); i.tries = k + 1; if (may(to)) i.body.setTranslation(to, true); return true; },
     // 每一樣都在原地待滿 2.5 秒了，引擎卻還不讓誰睡：全部一起睡。卡在縫裡彈個不停的，十二秒沒有人碰也算
-    nap() { if (this.shots?.busy) return; const slow = i => { const v = i.body.linvel(), w = i.body.angvel(); return Math.hypot(v.x, v.y, v.z) < .02 && Math.hypot(w.x, w.y, w.z) < .3; }, rested = i => i.eased >= i.since ? this.time - i.eased > (slow(i) ? .4 : this.time - this.since > 8 ? 1.5 : 4) : (i.calm && i.spot.t > 2.5) || (i.k === 1 && i.lull > 2.5) /* 阻力加到底了還在用看不出來的速度慢慢爬 */ || (i.air && i.k === 1 && this.time - i.here > 6) /* 很輕的紙插在衣服堆裡會一直微微顫，阻力到底了還在原地就算停了 */ || ((i.nudged || 0) > 7 && this.time - i.eased > 1.5 && slow(i)) /* 退了八次都解不開，只剩看不出來的抖 */ || this.time - i.since > 12 || this.time - this.since > 12 || this.time - Math.max(i.here + 12, (i.eased ?? 0) + 1.5) > 0 /* 夾在縫裡一直敲：每敲一下 since 都重來，改看它十二秒沒離開原地 */, all = [...live.values()].filter(i => i.body.isEnabled()), off = i => i.body.isSleeping(), down = all.every(off) && !this.shots?.awake; if (down && this.tidy) return; if (!down && !all.every(i => !i.grip && (off(i) || (i.chair ? Math.hypot(i.body.linvel().x, i.body.linvel().z, i.body.angvel().y) < .01 : rested(i))))) { this.tidy = false; return; } if (all.filter(i => !i.chair).sort((a, b) => (a.tries || 0) - (b.tries || 0) /* 兩樣互卡時輪流退，不要總是同一樣 */ || b.body.translation().y - a.body.translation().y).map(i => this.ease(i)).some(Boolean)) { this.tidy = false; return; } this.tidy = true; if (down) return; for (const i of all) { hush(i.body); i.body.sleep(); if (!i.still && !i.chair) { i.o.userData.fall = null; this.house(i); } i.still = true; } this.shots?.sleep(); hush(this.me); this.me.sleep(); step(); /* 跟 settle() 一樣，睡著後再走一步：不然下次只推醒底下那樣，躺在它上面的還睡著，引擎那一步會算出極大的力，把兩樣都彈飛 */ ctx.save(); },
+    nap() {
+      if (this.shots?.busy) return;
+      const slow = i => {
+        const v = i.body.linvel(), w = i.body.angvel();
+        return Math.hypot(v.x, v.y, v.z) < .02 && Math.hypot(w.x, w.y, w.z) < .3;
+      }, rested = i => i.eased >= i.since ? this.time - i.eased > (slow(i) ? .4 : this.time - this.since > 8 ? 1.5 : 4) : (i.calm && i.spot.t > 2.5) || (i.k === 1 && i.lull > 2.5) /* 阻力加到底了還在用看不出來的速度慢慢爬 */ || (i.air && i.k === 1 && this.time - i.here > 6) /* 很輕的紙插在衣服堆裡會一直微微顫，阻力到底了還在原地就算停了 */ || ((i.nudged || 0) > 7 && this.time - i.eased > 1.5 && slow(i)) /* 退了八次都解不開，只剩看不出來的抖 */ || this.time - i.since > 12 || this.time - this.since > 12 || this.time - Math.max(i.here + 12, (i.eased ?? 0) + 1.5) > 0 /* 夾在縫裡一直敲：每敲一下 since 都重來，改看它十二秒沒離開原地 */, all = [...live.values()].filter(i => i.body.isEnabled()), off = i => i.body.isSleeping(), down = all.every(off) && !this.shots?.awake;
+      if (down && this.tidy) return;
+      if (!down && !all.every(i => !i.grip && (off(i) || (i.chair ? Math.hypot(i.body.linvel().x, i.body.linvel().z, i.body.angvel().y) < .01 : rested(i))))) { this.tidy = false; return; }
+      if (all.filter(i => !i.chair).sort((a, b) => (a.tries || 0) - (b.tries || 0) /* 兩樣互卡時輪流退，不要總是同一樣 */ || b.body.translation().y - a.body.translation().y).map(i => this.ease(i)).some(Boolean)) { this.tidy = false; return; }
+      this.tidy = true;
+      if (down) return;
+      for (const i of all) { hush(i.body); i.body.sleep(); if (!i.still && !i.chair) { i.o.userData.fall = null; this.house(i); } i.still = true; }
+      this.shots?.sleep();
+      hush(this.me);
+      this.me.sleep();
+      step(); /* 跟 settle() 一樣，睡著後再走一步：不然下次只推醒底下那樣，躺在它上面的還睡著，引擎那一步會算出極大的力，把兩樣都彈飛 */
+      ctx.save();
+    },
     // 擺設時不小心疊進彼此或陷進家具的東西，先讓它們自己讓開，房間才從合理的樣子開始
-    relax() { this.settle(); const own = new Set(); for (const i of live.values()) if (!i.chair) for (const c of i.cols) W.contactPairsWith(c, d => { const j = byCol.get(d.handle)?.own, item = j?.body && live.has(j.o); if (!j?.chair) W.contactPair(c, d, m => { for (let n = 0; n < m.numContacts(); n++) if (m.contactDist(n) < (item ? -.002 : -.001)) { own.add(i.o); if (item) own.add(j.o); } }); }); for (const o of own) this.adopt(o, false); for (let n = 0; own.size && n < 150 && this.awake; n++) this.update(.02); for (const o of own) this.adopt(o, true); this.settle(); return own.size; },
+    relax() {
+      this.settle();
+      const own = new Set();
+      for (const i of live.values()) if (!i.chair) for (const c of i.cols) W.contactPairsWith(c, d => { const j = byCol.get(d.handle)?.own, item = j?.body && live.has(j.o); if (!j?.chair) W.contactPair(c, d, m => { if (closer(m, item ? -.002 : -.001)) { own.add(i.o); if (item) own.add(j.o); } }); });
+      for (const o of own) this.adopt(o, false);
+      for (let n = 0; own.size && n < 150 && this.awake; n++) this.update(.02);
+      for (const o of own) this.adopt(o, true);
+      this.settle();
+      return own.size;
+    },
     // 剛擺好的東西先醒著走極短的兩步，讓引擎認得誰壓著誰，再睡著。順序不能反：睡著的東西引擎不建接觸，之後被叫醒時會先往下掉兩公分
     // 強制睡著只能全部一起：引擎以「連在一起的一堆」為單位算醒睡，堆還會隔一陣子才拆開；只讓其中幾個先睡，它們會繼續受重力卻不算接觸，直接穿過層板。有東西還在動時就讓引擎自己判斷
-    settle() { this.fresh = false; W.timestep = 2e-4; for (let n = 0; n < 2; n++) { step(); for (const i of live.values()) if (!i.body.isEnabled()) continue; else if (i.air?.leaf) this.press(i); else if (!i.chair) this.brace(i); } const all = [...live.values()].filter(i => i.body.isEnabled()); for (const i of all) if (i.still) hush(i.body); if (all.every(i => i.still && !i.grip)) { for (const i of all) i.body.sleep(); hush(this.me); this.me.sleep(); step(); /* 睡著後再走一步，引擎才會把哪些東西堆在一起定案；少了它，之後被叫醒的書會陷進層板 */ } },
+    settle() {
+      this.fresh = false;
+      W.timestep = 2e-4;
+      for (let n = 0; n < 2; n++) { step(); for (const i of live.values()) if (!i.body.isEnabled()) continue; else if (i.air?.leaf) this.press(i); else if (!i.chair) this.brace(i); }
+      const all = [...live.values()].filter(i => i.body.isEnabled());
+      for (const i of all) if (i.still) hush(i.body);
+      if (all.every(i => i.still && !i.grip)) { for (const i of all) i.body.sleep(); hush(this.me); this.me.sleep(); step(); /* 睡著後再走一步，引擎才會把哪些東西堆在一起定案；少了它，之後被叫醒的書會陷進層板 */ }
+    },
     // 停下來之後看它在不在抽屜裡：在的話就歸那個抽屜管，跟著存檔
     house(i) { const o = i.o, home = this.drawer(new T.Box3().setFromObject(o).getCenter(new V()))?.o || scene; if (o.parent !== home) home.attach(o); },
-    // 這一點在哪個抽屜裡
-    drawer(c) { let home; for (const k of parts) if (/__drawer_/.test(k.o.name)) { k.o.updateWorldMatrix(true, false); const l = k.o.worldToLocal(c.clone()), b = k.inside ||= (() => { const m = k.o.matrixWorld.clone().invert(), x = new T.Box3(); for (const g of meshes(k.o, g => { for (let q = g; q && q !== k.o; q = q.parent) if (live.has(q)) return false; return true; })) x.union(new T.Box3().setFromBufferAttribute(g.geometry.attributes.position).applyMatrix4(m.clone().multiply(g.matrixWorld))); return x; })(); if (b.containsPoint(l)) home = k; } return home; },
-    // 在抽屜裡的這一點，頭上有沒有桌面或上一格蓋著：有的話，多高、以及哪些位置可以去。夾在前板上緣那條縫裡的，中心比抽屜高一點點，可以從前面出來
-    lid(c, up = .02) { const p = new V().copy(c), k = this.drawer(p), at = k || this.drawer(p.setY(c.y - up)), h = at && this.roof(c, at.o, .3); return h && { o: at.o, y: c.y + h.timeOfImpact, in: (x, z) => { const l = at.o.worldToLocal(p.set(x, c.y, z)), { min, max } = at.inside; return !k || (l.x > min.x && l.x < max.x && l.z > min.z && l.z < max.z); } }; },
-    roof(c, o, far) { return W.castRay(new R.Ray(c, UP), far, true, undefined, group(ITEM, SOLID), undefined, undefined, d => byCol.get(d.handle)?.own !== o); },
-    // 外框（中心、邊、角）有哪些點在抽屜裡、頭上又被蓋住。確定有一部分在桌面底下，才連已經陷進桌面裡的角也算：單純放在桌上、陷下去一點的，要能往上退
-    roofed(i) { const { min, max } = i.local, t = i.body.translation(), r = i.body.rotation(), q = new Q(r.x, r.y, r.z, r.w), s = max.clone().sub(min), at = [0, .5, 1], all = at.flatMap(x => at.flatMap(y => at.map(z => new V(x, y, z).multiply(s).add(min).applyQuaternion(q).add(t)))), find = up => all.map(p => [p, this.lid(p, up)?.o]).filter(l => l[1]); return find(.02).length ? find(.035) : []; },
-    track(i) { if (!i.box) return; const o = i.o, a = i.half ||= (() => { const s = i.box.getSize(new V()), y = o.rotation.y, c = Math.abs(Math.cos(y)), n = Math.abs(Math.sin(y)); const d = c * c - n * n || 1; return new V((s.x * c - s.z * n) / d / 2, 0, (s.z * c - s.x * n) / d / 2); })(), e = new T.Euler().setFromQuaternion(o.getWorldQuaternion(new Q()), 'YXZ').y, c = Math.abs(Math.cos(e)), n = Math.abs(Math.sin(e)), p = o.getWorldPosition(new V()), x = a.x * c + a.z * n, z = a.x * n + a.z * c; i.box.turn = { x: p.x, z: p.z, yaw: e, w: Math.abs(a.x), d: Math.abs(a.z) }; i.box.min.x = p.x - x; i.box.max.x = p.x + x; i.box.min.z = p.z - z; i.box.max.z = p.z + z; },
+    track(i) {
+      if (!i.box) return;
+      const o = i.o, a = i.half ||= (() => {
+        const s = i.box.getSize(new V()), y = o.rotation.y, c = Math.abs(Math.cos(y)), n = Math.abs(Math.sin(y));
+        const d = c * c - n * n || 1;
+        return new V((s.x * c - s.z * n) / d / 2, 0, (s.z * c - s.x * n) / d / 2);
+      })(), e = new T.Euler().setFromQuaternion(o.getWorldQuaternion(new Q()), 'YXZ').y, c = Math.abs(Math.cos(e)), n = Math.abs(Math.sin(e)), p = o.getWorldPosition(new V()), x = a.x * c + a.z * n, z = a.x * n + a.z * c;
+      i.box.turn = { x: p.x, z: p.z, yaw: e, w: Math.abs(a.x), d: Math.abs(a.z) };
+      i.box.min.x = p.x - x;
+      i.box.max.x = p.x + x;
+      i.box.min.z = p.z - z;
+      i.box.max.z = p.z + z;
+    },
     // 撞擊聲：看這一步速度被改變了多少，聲音跟著雙方材質與力道走。不用引擎的「開始接觸」事件：它會比真的碰到早一點
     // 一次撞擊的減速會分在兩三步裡（引擎先煞住、下一步才貼上），所以從第一步起算 20 毫秒，把整段速度變化當作一次
-    knock(act, h) { for (const i of act) { const v = i.body.linvel(), b = i.bang; if (b) { if (this.time < b.due) continue; i.bang = null; const t = this.time - b.from, d = Math.hypot(v.x - b.x, v.y - b.y + (i.grip ? 0 : G * t), v.z - b.z); this.bang(i, b.hit, Math.max(d, b.d)); continue; } if (this.time - i.hit < .07) continue; const d = Math.hypot(v.x - i.v.x, v.y - i.v.y + (i.grip ? 0 : G * h), v.z - i.v.z); if (d < .16) continue; let hit = null; const near = .003 + i.v.length() * h; for (const c of i.cols) W.contactPairsWith(c, o => { const y = byCol.get(o.handle); if (hit && y?.own?.kg !== undefined) return; W.contactPair(c, o, m => { for (let k = 0; k < m.numContacts(); k++) if (m.contactDist(k) < near) hit = y; }); }); if (hit && d > .6) this.since = this.time; if (hit) i.bang = { hit, d, x: i.v.x, y: i.v.y, z: i.v.z, from: this.time - h, due: this.time + .02 }; } },
-    bang(i, hit, d) { if (d > .5) i.since = this.time; hit.own?.struck?.(i, d); const soft = MAT[hit.mat][3], j = hit.own; if (j?.kg > i.kg && !j.chair && this.time - j.hit < .05) return; i.hit = this.time; const vol = Math.min(1, ((d - .1) / 4) ** .75 * (.45 + Math.min(.75, Math.sqrt(i.kg) * .75)) * (.25 + .75 * soft)); if (vol > .015) { ctx.sound(soft < .3 ? 'hit_soft' : i.m[2], i.o, vol); this.hits++; } },   // 兩樣東西互撞時各響各的；重的那個剛響過就不重複
-    getState() { const c = props.chair; return c && live.has(c) ? { chair: [...c.position.toArray(), ...c.quaternion.toArray()].map(x => +x.toFixed(4)) } : null; }, setState(s) { this.jump = true; const c = props.chair, i = live.get(c); if (!i) return; const h = i.home ||= [...c.position.toArray(), ...c.quaternion.toArray()], a = Array.isArray(s?.chair) && s.chair.length === 7 && s.chair.every(Number.isFinite) && Math.abs(s.chair[0]) < 1.8 && Math.abs(s.chair[2]) < 2.2 ? s.chair : h; c.position.fromArray(a); c.quaternion.fromArray(a, 3).normalize(); pose(c, i.body, false); i.body.setLinvel({ x: 0, y: 0, z: 0 }, false); i.body.setAngvel({ x: 0, y: 0, z: 0 }, false); i.body.sleep(); i.still = true; this.track(i); } };
+    knock(act, h) {
+      for (const i of act) {
+        const v = i.body.linvel(), b = i.bang;
+        if (b) { if (this.time < b.due) continue; i.bang = null; const t = this.time - b.from, d = Math.hypot(v.x - b.x, v.y - b.y + (i.grip ? 0 : G * t), v.z - b.z); this.bang(i, b.hit, Math.max(d, b.d)); continue; }
+        if (this.time - i.hit < .07) continue;
+        const d = Math.hypot(v.x - i.v.x, v.y - i.v.y + (i.grip ? 0 : G * h), v.z - i.v.z);
+        if (d < .16) continue;
+        let hit = null;
+        const near = .003 + i.v.length() * h;
+        for (const c of i.cols) W.contactPairsWith(c, o => { const y = byCol.get(o.handle); if (hit && y?.own?.kg !== undefined) return; W.contactPair(c, o, m => { if (closer(m, near)) hit = y; }); });
+        if (hit && d > .6) this.since = this.time;
+        if (hit) i.bang = { hit, d, x: i.v.x, y: i.v.y, z: i.v.z, from: this.time - h, due: this.time + .02 };
+      }
+    },
+    bang(i, hit, d) {
+      if (d > .5) i.since = this.time;
+      hit.own?.struck?.(i, d);
+      const soft = MAT[hit.mat][3], j = hit.own;
+      if (j?.kg > i.kg && !j.chair && this.time - j.hit < .05) return;
+      i.hit = this.time;
+      const vol = Math.min(1, ((d - .1) / 4) ** .75 * (.45 + Math.min(.75, Math.sqrt(i.kg) * .75)) * (.25 + .75 * soft));
+      if (vol > .015) { ctx.sound(soft < .3 ? 'hit_soft' : i.m[2], i.o, vol); this.hits++; }
+    },   // 兩樣東西互撞時各響各的；重的那個剛響過就不重複
+    getState() { const c = props.chair; return c && live.has(c) ? { chair: [...c.position.toArray(), ...c.quaternion.toArray()].map(x => +x.toFixed(4)) } : null; }, setState(s) {
+      this.jump = true;
+      const c = props.chair, i = live.get(c);
+      if (!i) return;
+      const h = i.home ||= [...c.position.toArray(), ...c.quaternion.toArray()], a = Array.isArray(s?.chair) && s.chair.length === 7 && s.chair.every(Number.isFinite) && Math.abs(s.chair[0]) < 1.8 && Math.abs(s.chair[2]) < 2.2 ? s.chair : h;
+      c.position.fromArray(a);
+      c.quaternion.fromArray(a, 3).normalize();
+      pose(c, i.body, false);
+      i.body.setLinvel({ x: 0, y: 0, z: 0 }, false);
+      i.body.setAngvel({ x: 0, y: 0, z: 0 }, false);
+      i.body.sleep();
+      i.still = true;
+      this.track(i);
+    },
+    // 其餘的方法分在 physics/ 底下，全部接在同一個 api 上，彼此用 this 呼叫
+    ...furniture(lab), ...propShape(lab), ...leaves(lab), ...air(lab), ...press.methods, ...spots(lab), ...overlap(lab)
+  };
   return api;
 }

@@ -1,13 +1,14 @@
 // 橡皮筋：套在兩根手指上，另一隻手捏著往後拉，放手就彈回去。搭著東西就把它推出去，沒搭東西就是橡皮筋自己飛走。
 // 拉多長存多少能量，離手的速度只由能量和重量算；之後全部交給物理，不修正軌道。
 import * as T from 'three';
+import { sim } from '../common.js';
 import { R, L0, OWN, speed, long, loop, rubber } from './loop.js';
 const V = T.Vector3, Q = T.Quaternion, Z = new V(0, 0, 1), HOME = [-1.52, .7405, -.6];
 const FORK = .04, GAP = .0032, DRAG = .26;   // FORK：兩根手指離中間多遠
 const REACH = .5, REST = .13, SIGHT = .058;   // REACH：手指伸多遠；REST：平常拿在準心下面多少；SIGHT：拉開時，上緣留在準心下面多少，才看得到目標，也不被「放開 射出」那行字蓋住
 const HEAVY = .03, WIDE = .08;   // 能搭的東西：三十公克以下，而且細得能被兩邊的橡皮夾住
 export function create(ctx) {
-  const { world, pickup } = ctx, phys = ctx.physics, cam = world.camera, sim = o => o.userData.sim;
+  const { world, pickup } = ctx, phys = ctx.physics, cam = world.camera;
   const { g, ring, spread, paint: tube } = loop(), n0 = new V(), b0 = new V();
   const o = new T.Mesh(g, rubber()); o.name = o.userData.prop = 'rubber_band'; o.userData.band = true; o.castShadow = o.receiveShadow = true; o.position.set(...HOME); o.rotation.y = .5;
   o.userData.paper = { mat: 'rubber', kg: OWN, ang: 3, lin: 1.2, pts: ring.filter((_, i) => i % 6 === 0).flatMap(p => [new V(p.x, 0, p.z), new V(p.x, R * 2, p.z)]) /* 十二個角就好：薄薄一片又有七十二條邊，引擎會把接觸點算到另一面去，在桌上抖個不停 */, air: DRAG };

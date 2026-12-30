@@ -1,8 +1,9 @@
 // 姿勢：哪裡能坐、能躺，蹲著鑽不鑽得過，全部現場量。只看表面的高度、大小、平不平、有沒有東西擋著，不認得任何一件家具。
 import { MathUtils, Object3D, Raycaster, Vector3 as V } from 'three';
-const FLOOR = 1, SOLID = 2, ITEM = 4, CHAIR = 16, CELL = .06, TALL = .66, EYE = .72, dirs = Array.from({ length: 16 }, (_, i) => i * Math.PI / 8 - Math.PI), fwd = a => [-Math.sin(a), -Math.cos(a)], wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+import { CHAIR, FLOOR, group, ITEM, SOLID, wrap } from './common.js';
+const CELL = .06, TALL = .66, EYE = .72, dirs = Array.from({ length: 16 }, (_, i) => i * Math.PI / 8 - Math.PI), fwd = a => [-Math.sin(a), -Math.cos(a)];
 export function createPosture(ctx) {
-  const { player: p, physics: P } = ctx, { R, W } = P, mask = m => (ITEM << 16) | m, stay = c => c.parent()?.handle === P.fixed.handle;
+  const { player: p, physics: P } = ctx, { R, W } = P, mask = m => group(ITEM, m), stay = c => c.parent()?.handle === P.fixed.handle;
   const ray = (x, y, z, d, far, m, only) => W.castRayAndGetNormal(new R.Ray({ x, y, z }, d), far, true, undefined, mask(m), undefined, undefined, only), up = { x: 0, y: 1, z: 0 }, down = { x: 0, y: -1, z: 0 };
   const clear = (s, x, y, z, a = 0, m = SOLID | CHAIR, not) => !W.intersectionWithShape({ x, y, z }, { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }, s, undefined, mask(m), undefined, not);
   // 身體各部位的外形：上半身、小腿、大腿一帶、盤腿、平躺、蹲著的整個人

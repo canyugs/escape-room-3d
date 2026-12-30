@@ -1,11 +1,12 @@
 // 面紙：一盒 30 張，抽一張少一張。抽出來的每一張都是真的布料模擬，飄落、癱在碰到的東西上，停了就定住不再計算。
 // 30 張各有一筆紀錄，永遠剛好在其中一種狀態：box 盒裡、hand 捏著、fall 落下、rest 散落、out 近看、toss 丟出去、bin 垃圾桶裡。所以總數不會變。
 import * as T from 'three';
+import { toPixel, toView } from '../common.js';
 import { M, N, SIZE, STEP, cloth, skin, step, trim } from './cloth.js';
 import { drape } from './drape.js';
 import { cellOf, createSurfaces } from './surfaces.js';
 import { crumpled } from './items.js';
-export const TOTAL = 30;
+const TOTAL = 30;
 const V = T.Vector3, C = N * N, R = .024, SLOT = .085, TIP = .094, FREE = .055, GRIP = [3, 4, 5], GRAIN = .00125, UPRIGHT = .42, HX = .115, HZ = .0575; // FREE：往上拉超過 5.5 公分就抽出來
 const INDEX = (() => { const a = []; for (let k = 0; k < M - 1; k++) for (let i = 0; i < M - 1; i++) { const q = k * M + i; a.push(q, q + M, q + 1, q + 1, q + M, q + M + 1); } return a; })();
 const pack = a => btoa(String.fromCharCode(...a.map(x => Math.max(0, Math.min(255, Math.round(x / GRAIN) + 128))))), unpack = s => { const b = atob(s); if (b.length !== C * 3) throw Error('面紙存檔長度不對'); return Float32Array.from(b, x => (x.charCodeAt(0) - 128) * GRAIN); };
@@ -115,13 +116,13 @@ export function create(ctx) {
 
   const actions = () => [{ label: '抽一張', fn: auto }], sheetActions = (o, t) => { const s = S.find(x => x.mesh === o); return s.ball ? [{ label: '丟進垃圾桶', fn: () => t.leave('toss') }] : ctx.interact.scraps.cutting ? ctx.interact.scraps.actions(o, t) : [{ label: '揉成一團', fn: () => crush(s, t) }, ...(s.crush ? [] : ctx.interact.scraps.actions(o, t)), { label: '丟進垃圾桶', fn: () => t.leave('toss') }]; };
   // 指標：按在露出來的面紙上就是抽，按在別的地方照舊是轉動盒子
-  const ndc = new T.Vector2(), aim = e => { ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ndc, closeup.camera); return ray; }, onPlane = (e, z) => { const d = aim(e).ray.direction; return d.clone().multiplyScalar(z / d.z); };
-  const grabAt = e => { if (!open || !tip) return false; sync(); const hit = aim(e).intersectObject(box, true).find(h => h.object.visible); if (hit?.object !== tip) { const px = (y => { const q = box.localToWorld(new V(0, y, 0)).project(closeup.camera); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]; }), a = px(SLOT), b = px(SLOT + TIP), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = T.MathUtils.clamp(((e.clientX - a[0]) * (b[0] - a[0]) + (e.clientY - a[1]) * (b[1] - a[1])) / l / l, 0, 1); if (hit && hit.object !== stack && hit.object !== carton || Math.hypot(e.clientX - a[0] - (b[0] - a[0]) * t, e.clientY - a[1] - (b[1] - a[1]) * t) > (left() ? 22 : 14) || (hit && t < .15 && left())) return false; } if (!left()) { empty(); return true; }
+  const ndc = new T.Vector2(), aim = e => { ndc.set(...toView(e.clientX, e.clientY)); ray.setFromCamera(ndc, closeup.camera); return ray; }, onPlane = (e, z) => { const d = aim(e).ray.direction; return d.clone().multiplyScalar(z / d.z); };
+  const grabAt = e => { if (!open || !tip) return false; sync(); const hit = aim(e).intersectObject(box, true).find(h => h.object.visible); if (hit?.object !== tip) { const px = y => toPixel(box.localToWorld(new V(0, y, 0)).project(closeup.camera)), a = px(SLOT), b = px(SLOT + TIP), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = T.MathUtils.clamp(((e.clientX - a[0]) * (b[0] - a[0]) + (e.clientY - a[1]) * (b[1] - a[1])) / l / l, 0, 1); if (hit && hit.object !== stack && hit.object !== carton || Math.hypot(e.clientX - a[0] - (b[0] - a[0]) * t, e.clientY - a[1] - (b[1] - a[1]) * t) > (left() ? 22 : 14) || (hit && t < .15 && left())) return false; } if (!left()) { empty(); return true; }
     finishAuto(); const z = box.localToWorld(new V(0, SLOT + TIP, 0)).z; pull.grab = { z, from: onPlane(e, z), s: null, off: null }; return true; };
   const dragTo = e => { const g = pull.grab; if (!g) return; const at = onPlane(e, g.z); if (g.s) { g.s.to = toRoom(at.add(g.off)); return; } const d = at.clone().sub(g.from), u = new V(0, 1, 0).transformDirection(box.matrixWorld), r = new V(1, 0, 0).transformDirection(box.matrixWorld), k = Math.hypot(u.x, u.y), l = k > .3 ? (d.x * u.x + d.y * u.y) / k / k : d.length(); pull.lift = Math.max(0, l); pull.side = T.MathUtils.clamp(d.x * r.x + d.y * r.y, -.05, .05); if (l > FREE) { const tipAt = box.localToWorld(new V(pull.side * .3, SLOT + TIP + pull.lift, 0)); pull.lift = Math.min(pull.lift, FREE * 1.2); g.off = tipAt.sub(at); g.s = pop(); g.s.to = toRoom(at.add(g.off)); } };
   const letGo = () => { const g = pull.grab; pull.grab = null; if (g?.s) drop(g.s); };
 
-  level(); const api = { loosen, source, total: TOTAL, sheets: S, field, wake, actions, sheetActions, grab: grabAt, drag: dragTo, release: letGo, toss: o => toss(S.find(s => s.mesh === o)), get left() { return left(); }, get counts() { const n = { box: 0, hand: 0, fall: 0, toss: 0, rest: 0, out: 0, bin: 0, torn: 0 }; for (const s of S) n[s.st]++; return n; }, tipAt: () => { sync(); const q = box.localToWorld(new V(0, SLOT + TIP * .6, 0)).project(closeup.camera); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]; },
+  level(); const api = { loosen, source, total: TOTAL, sheets: S, field, wake, actions, sheetActions, grab: grabAt, drag: dragTo, release: letGo, toss: o => toss(S.find(s => s.mesh === o)), get left() { return left(); }, get counts() { const n = { box: 0, hand: 0, fall: 0, toss: 0, rest: 0, out: 0, bin: 0, torn: 0 }; for (const s of S) n[s.st]++; return n; }, tipAt: () => { sync(); return toPixel(box.localToWorld(new V(0, SLOT + TIP * .6, 0)).project(closeup.camera)); },
     // 被撕開、捲起來：這張不再是布料，換成 scraps.js 的紙片。回傳身上還有多少水；正在揉的換不了
     material: paper, retire(o) { const s = S.find(x => x.mesh === o); if (!s || s.ball || s.crush) return null; const wet = s.wet || 0; if (s.dry) { o.material.dispose(); o.material = s.dry; s.dry = null; } if (s.c) draw(s, s.c.p); Object.assign(s, { st: 'torn', c: null, keep: null, along: false, base: null, wet: 0 }); still(s, false); return wet; },
     gone(o) { const s = S.find(x => x.mesh === o); pickup.remove(o); o.removeFromParent(); s.proxy.removeFromParent(); stale = 9; },

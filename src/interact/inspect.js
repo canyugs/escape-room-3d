@@ -1,5 +1,5 @@
 // 近看：拿起的東西移到眼前，拖曳轉動、滾輪或兩指縮放；這時房間裡的其他操作全部停用。每樣東西能做什麼寫在 items.js。
-import * as T from 'three';
+import * as T from 'three'; import { toView } from '../common.js';
 import { createItems } from './items.js';
 const Q = T.Quaternion, V = T.Vector3, X = new V(1, 0, 0), Y = new V(0, 1, 0), MIN = .7, MAX = 4, FOV = 32, ease = t => 1 - (1 - t) ** 3;
 export function create(ctx) {
@@ -10,7 +10,7 @@ export function create(ctx) {
   // 任何角度都不會高過可用的畫面；寬度照正面算，長的東西在手機上才不會太小
   const fit = () => { const c = cur, f = c.f = frame(), e = new V(), v = new V(); for (const p of c.pts) { v.copy(p).applyQuaternion(c.front); e.max(v.set(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z))); } c.d = Math.max(c.R / (f.t * f.h * .95) + c.R * .15, e.x / (f.t * cam.aspect * .92) + e.z); closeup.light(-c.d, c.R); };
   const clampPan = () => cur.pan.clampLength(0, cur.R * Math.max(0, 1 - 1 / cur.zoom) * 1.15);
-  const zoom = (k, x = innerWidth / 2, y = innerHeight / 2) => { const c = cur, z = T.MathUtils.clamp(c.zoom * k, MIN, MAX), s = c.d * c.f.t, nx = (x / innerWidth * 2 - 1) * cam.aspect * s, ny = (1 - y / innerHeight * 2 - c.f.y) * s; c.pan.x += nx / z - nx / c.zoom; c.pan.y += ny / z - ny / c.zoom; c.zoom = z; clampPan(); };
+  const zoom = (k, x = innerWidth / 2, y = innerHeight / 2) => { const c = cur, z = T.MathUtils.clamp(c.zoom * k, MIN, MAX), s = c.d * c.f.t, [px, py] = toView(x, y), nx = px * cam.aspect * s, ny = (py - c.f.y) * s; c.pan.x += nx / z - nx / c.zoom; c.pan.y += ny / z - ny / c.zoom; c.zoom = z; clampPan(); };
   const rise = (q, lying) => { const v = Y.clone(); if (lying) v.applyQuaternion(lying.clone().invert()); return v.applyQuaternion(q); };   // 擺成這個姿勢時哪邊是上：疊著東西的照它原本躺的樣子
   const turn = (dx, dy) => { cur.goal.premultiply(new Q().setFromAxisAngle(ctx.interact.water?.carries(cur.o) ? cur.up : Y, dx)).premultiply(new Q().setFromAxisAngle(X, dy)).normalize(); if (cur.inside) { cur.inside = false; ctx.rebar(); } };
   let pulling = null; const pts = new Map(), span = () => { const [a, b] = [...pts.values()]; return [Math.hypot(a[0] - b[0], a[1] - b[1]), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };

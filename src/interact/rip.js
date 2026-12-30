@@ -1,7 +1,8 @@
 // 撕到一半的紙：裂口從哪裡開始、往哪裡走、裂到這裡時兩邊各是什麼樣子。這裡只有幾何，手勢見 hands.js，紙片見 scraps.js。
 // 裂口是一條從紙邊到紙邊的線：裂到的那一段已經定了，後面是「照現在這樣拉會往哪裡走」，由 stress.js 依兩手的力重算。還沒裂到的那一段看不見，畫面只看已經裂開的部分。
 import * as S from './sheet.js';
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), unit = (x, y) => { const d = Math.hypot(x, y) || 1; return [x / d, y / d]; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const unit = (x, y) => { const d = Math.hypot(x, y) || 1; return [x / d, y / d]; };
 // 多邊形邊上離這一點最近的地方：回傳 [那一點, 多遠]
 export const nearest = (p, [x, y]) => { let best = null, far = 1e9; for (let i = 0, n = p.length; i < n; i += 2) { const j = (i + 2) % n, dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], t = clamp(((x - p[i]) * dx + (y - p[i + 1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), q = [p[i] + dx * t, p[i + 1] + dy * t], d = Math.hypot(q[0] - x, q[1] - y); if (d < far) { far = d; best = q; } } return [best, far]; };
 // 一點在裂口旁邊的哪裡：沿著線走了多遠、離線多遠（公尺，紙的平面座標）

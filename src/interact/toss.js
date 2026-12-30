@@ -1,9 +1,10 @@
 // 兩隻手一起用：左手拿著一盒紙，右手抽一張、揉成團、瞄準、丟出去，盒子不用放下。站著、坐著、躺著都一樣。
 // 這裡只管手的動作：紙從哪裡來、怎麼成形由「來源」和紙自己決定（見 MODULES.md），離手之後全部交給物理，不修正軌道，也不替桶子接。
 import { Vector3 as V } from 'three';
+import { sim } from '../common.js';
 const FAR = 1, SHOW = .22, MOUTH = .24;   // FAR：手離桶口超過一公尺才算是丟進去的；SHOW：抽出來先看得到一整張，再開始揉；MOUTH：桶口多高
 export function create(ctx) {
-  const { world, pickup, player } = ctx, cam = world.camera, bin = world.props.waste_bin, tag = document.querySelector('#streak'), sources = [ctx.interact.tissues.source], shots = [], look = new V(0, 0, -1), sim = o => o.userData.sim;
+  const { world, pickup, player } = ctx, cam = world.camera, bin = world.props.waste_bin, tag = document.querySelector('#streak'), sources = [ctx.interact.tissues.source], shots = [], look = new V(0, 0, -1);
   let from = null, o = null, pulling = false, want = false, age = 0, off = 0, streak = 0;   // from：正從哪個盒子抽（這時盒子靠在左手邊）；o：右手上的紙；want：按住了，抽出來就接著揉；off：盒子相對於身體轉了多少；shots：丟出去還沒停下來的
   const source = () => sources.find(s => s.from === pickup.held), ready = () => !!o && sim(o).ball(), show = () => { if (streak > 1) tag.textContent = '連進 ' + streak; tag.classList.toggle('on', streak > 1); };
   // 鏡頭前面的一點：x 往右、y 往上、z 往前。中間隔著牆或家具就縮回來，手不會伸進去；自己坐著的椅子不算，手會越過扶手和椅背

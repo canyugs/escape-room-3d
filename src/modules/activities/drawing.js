@@ -14,7 +14,7 @@ const MAX_STATE = 290000;   // 合約上限 300 KB，留一點餘裕
 const MIN_STEP = 1.5;       // 兩點之間最短距離（像素）
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
-export function encodePoints(pts) {   // [x0,y0,x1,y1,…] 整數
+function encodePoints(pts) {   // [x0,y0,x1,y1,…] 整數
   let out = '', px = 0, py = 0;
   const put = v => {
     let u = v >= 0 ? v * 2 : -v * 2 - 1;
@@ -23,7 +23,7 @@ export function encodePoints(pts) {   // [x0,y0,x1,y1,…] 整數
   for (let i = 0; i < pts.length; i += 2) { put(pts[i] - px); put(pts[i + 1] - py); px = pts[i]; py = pts[i + 1]; }
   return out;
 }
-export function decodePoints(str) {
+function decodePoints(str) {
   const pts = [];
   let u = 0, mul = 1, px = 0, py = 0;
   for (const ch of str) {
@@ -231,7 +231,6 @@ export function createDrawing(options = {}) {
       size = stateSize(); rebuild(); options.onSound?.('paper'); changed();
       return true;
     },
-    canUndo: () => !!(strokes.length || cleared),
     isEmpty: () => !strokes.length,
     stateSize: () => size,
     getState: () => JSON.parse(JSON.stringify(stateObject())),

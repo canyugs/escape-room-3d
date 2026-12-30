@@ -3,7 +3,7 @@ import { decompress } from 'fzstd';
 export const MARK = 0x4B434150;   // 'PACK'，放在原本是 'JSON' 的位置
 export const unzip = b => { const o = decompress(new Uint8Array(b)); return o.byteOffset || o.byteLength !== o.buffer.byteLength ? o.slice().buffer : o.buffer; };
 // 頂點和索引存成：先跟前一筆相減（或互斥），再把每筆的第一個位元組排在一起、第二個排在一起……，這樣才壓得小
-export function unfilter(src, out, at, size, [mode, stride, wide]) {
+function unfilter(src, out, at, size, [mode, stride, wide]) {
   if (!mode) { out.set(src, at); return; } const n = size / stride;
   for (let k = 0, p = 0; k < stride; k++) for (let i = 0, q = at + k; i < n; i++, q += stride) out[q] = src[p++];
   if (mode === 3) for (let q = at + stride, end = at + size; q < end; q++) out[q] ^= out[q - stride];

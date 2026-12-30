@@ -1,9 +1,11 @@
 // Staple rows as plain geometry, in millimetres. No scene, no physics: tests can import this file directly.
 // A row of n staples is a U-shaped channel. Local axes: x across the crown, y from the leg tips (-) to the crown (+), z along the row. The origin is the centre of the bounding box.
 // Wire, width and leg length follow a common No.10 staple. PITCH is tuned: with .5 the eighteen rows of the cube overlap, because every face must span row length + 4 wires; .48 leaves .1 mm of play.
-export const WIRE = .5, WIDTH = 9.4, LEG = 5, PITCH = .48, FULL = 50, INNER = WIDTH - 2 * WIRE, DEEP = LEG - WIRE;
+const WIRE = .5, WIDTH = 9.4, LEG = 5;
+export const PITCH = .48, FULL = 50, DEEP = LEG - WIRE;
 // The box holds two kinds. Kind 1 has the proportions of a common 24/6 staple: wider, with legs that are short for its width. The six-pointed star needs those, the legs of a No.10 run into each other there. A row without a kind is a No.10
-export const KINDS = [{ width: WIDTH, leg: LEG }, { width: 12.9, leg: 6 }, { width: 2.4, leg: 2.4, stick: true }, { width: 5, leg: 5, stick: true }], kind = r => KINDS[r.k || 0];
+const KINDS = [{ width: WIDTH, leg: LEG }, { width: 12.9, leg: 6 }, { width: 2.4, leg: 2.4, stick: true }, { width: 5, leg: 5, stick: true }];
+export const kind = r => KINDS[r.k || 0];
 // Kinds 2 and 3 are not staples but the paper stick of a cotton swab, bare or still with its two cotton ends. Same local axes, z along the stick, and the same length unit as the rows, so everything below can treat them alike
 export const STICK = 2, SWAB = 3, SWAB_LENGTH = 156, STICK_LENGTH = 90, COTTON = 16, isStick = r => !!kind(r).stick;
 export const SLOP = .03; // overlap that still counts as touching
@@ -42,11 +44,12 @@ export function clash(P, Q, enough = Infinity) { let m = -Infinity; for (const a
 
 // ---- Joints ----
 // Tuned by trial: GUIDE and SKEW are how far off a part may be when it touches a slot, HOLD is how deep it must go before it stays.
-export const GUIDE = 1, SKEW = 8 * Math.PI / 180, HOLD = 1.5, STEP = .2, SLIDES = 8;
+const GUIDE = 1, SKEW = 8 * Math.PI / 180, HOLD = 1.5, SLIDES = 8;
+export const STEP = .2;
 const far = (a, b) => { const A = kind(a), B = kind(b), r = (length(a.n) + length(b.n) + A.width + A.leg + B.width + B.leg) / 2, x = a.p[0] - b.p[0], y = a.p[1] - b.p[1], z = a.p[2] - b.p[2]; return x * x + y * y + z * z > r * r; };
 // How deep row a reaches into the channel of row b, measured from b's leg tips. 0 when nothing is between the legs. Resting against the open end of a channel does not count, only being EDGE inside it
 const EDGE = .3;
-export function reach(a, b) {
+function reach(a, b) {
   if (far(a, b)) return 0; const back = inv(b.q), q = mul(back, a.q), p = rot(back, add(a.p, b.p, -1)), l = length(b.n) / 2, inside = l - Math.min(EDGE, l / 2); let deep = 0;
   const U = [rot(q, [1, 0, 0]), rot(q, [0, 1, 0]), rot(q, [0, 0, 1])], { width, leg } = kind(b), wide = width / 2 - WIRE + SLOP, top = leg / 2 - WIRE + SLOP;
   for (const [c, h] of plates(a)) {
@@ -85,7 +88,7 @@ export function caged(stick, rows) {
 }
 // The nearest right-angled orientation relative to b, if it is within SKEW
 const SQUARE = (() => { const out = [[0, 0, 0, 1]], gen = [turn([1, 0, 0], Math.PI / 2), turn([0, 1, 0], Math.PI / 2)]; for (const q of out) for (const g of gen) { const r = mul(q, g); if (!out.some(o => Math.abs(o[0] * r[0] + o[1] * r[1] + o[2] * r[2] + o[3] * r[3]) > .999)) out.push(r); } return out; })();
-export function squared(q, b) { const rel = mul(inv(b), q); let best = 0, at = null; for (const s of SQUARE) { const c = Math.abs(s[0] * rel[0] + s[1] * rel[1] + s[2] * rel[2] + s[3] * rel[3]); if (c > best) { best = c; at = s; } } const a = 2 * Math.acos(Math.min(1, best)); return a <= SKEW ? { q: mul(b, at), a } : null; }
+function squared(q, b) { const rel = mul(inv(b), q); let best = 0, at = null; for (const s of SQUARE) { const c = Math.abs(s[0] * rel[0] + s[1] * rel[1] + s[2] * rel[2] + s[3] * rel[3]); if (c > best) { best = c; at = s; } } const a = 2 * Math.acos(Math.min(1, best)); return a <= SKEW ? { q: mul(b, at), a } : null; }
 // Everything that holds in a set of rows, as pairs of indexes. A hook has no grip of its own: rows only hold each other by hooks where the hooks close a loop, so a hook that could be cut without parting its loop counts and any other does not
 export function links(rows) {
   const all = []; for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) { if (far(rows[i], rows[j])) continue; const k = joint(rows[i], rows[j]); if (k) all.push({ i, j, ...k }); }
@@ -98,7 +101,7 @@ export function links(rows) {
 export const parts = rows => group(rows, links(rows));
 function group(rows, l) { const left = new Set(rows.keys()), out = []; for (const s of left) { const p = [s]; left.delete(s); for (const a of p) for (const { i, j } of l) { const to = i === a ? j : j === a ? i : -1; if (left.delete(to)) p.push(to); } out.push(p.map(k => rows[k])); } return out; }
 // Blocked while moving along unit vector d: is there a slot right here? Looks only GUIDE to the side and SKEW around, and only accepts a pose that really enters a channel. Returns the smallest correction
-export function guide(row, d, rows, floor) {
+function guide(row, d, rows, floor) {
   const B = near(row, rows); if (!B.length) return null; const tip = boxes(row).reduce((m, b) => Math.max(m, dot(b.c, d) + b.h.reduce((s, h, i) => s + h * Math.abs(dot(b.u[i], d)), 0)), -Infinity) - dot(row.p, d);
   const side = Math.abs(d[1]) < .8 ? [d[2], 0, -d[0]] : [1, 0, 0], k = dot(side, d), s0 = add(side, d, -k), l = Math.hypot(...s0), s = s0.map(v => v / l), t = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]];
   const N = B.flatMap(boxes), open = r => { const b = boxes(r); return !sunk(b, floor) && clash(b, N, SLOP) <= SLOP; }; // asked up to 250 times for every step along a surface
@@ -108,7 +111,7 @@ export function guide(row, d, rows, floor) {
   return best;
 }
 // The same the other way round: a part with a hole pushed onto a stick that stays where it is. r is the row that ran into it; the answer is the pose r gets when the whole part moves to put the hole over the stick
-const thread = (r, d, rows, others, floor) => { if (isStick(r)) return null; for (const s of near(r, others)) { if (!isStick(s) || clash(boxes({ ...r, p: add(r.p, d, STEP) }), boxes(s), SLOP) <= SLOP) continue; const g = guide(s, d.map(v => -v), rows, -Infinity); if (!g) continue; const q = mul(s.q, inv(g.q)); return { ...g, q: mul(q, r.q), p: add(s.p, rot(q, add(r.p, g.p, -1))) }; } return null; };
+const thread = (r, d, rows, others) => { if (isStick(r)) return null; for (const s of near(r, others)) { if (!isStick(s) || clash(boxes({ ...r, p: add(r.p, d, STEP) }), boxes(s), SLOP) <= SLOP) continue; const g = guide(s, d.map(v => -v), rows, -Infinity); if (!g) continue; const q = mul(s.q, inv(g.q)); return { ...g, q: mul(q, r.q), p: add(s.p, rot(q, add(r.p, g.p, -1))) }; } return null; };
 // A short piece may bend one leg plate out of its way, but only when a pocket that holds it on two sides lies right behind that leg. This is how the last row of the cube goes in; a full row never does
 export const SHORT = 25, bends = (row, rows) => { const B = boxes(row); let legs = 0; for (const b of near(row, rows)) for (const [i, x] of boxes(b).entries()) if (B.some(a => overlap(a, x) > SLOP)) { if (!i || ++legs > 1) return false; } return true; };
 const pocket = (row, d, rows, floor) => { for (let s = .5; s <= 7; s += s < 3 ? .5 : .1) { const n = { ...row, p: add(row.p, d, s) }; if (!bends(n, rows)) return false; if (s >= 3 && near(n, rows).filter(b => joint(n, b)).length > 1) for (const e of [0, .02, -.02, .04, -.04]) if (fits({ ...n, p: add(n.p, d, e) }, rows, floor)) return true; } return false; };
@@ -125,7 +128,7 @@ export function pushAll(rows, v, others, floor = -Infinity, { hard = false, soft
   let at = rows, left = Math.hypot(...v), guided = null, stuck = false, slides = 0; const d = left ? v.map(x => x / left) : v, free = r => clear(r, others, floor), ok = x => x.every(free), go = (x, w, s = 1) => x.map(r => ({ ...r, p: add(r.p, w, s) }));
   while (left > 1e-6) {
     const s = Math.min(STEP, left), next = go(at, d, s); if (ok(next) || soft && bends(next[0], others) && fits(next[0], [], floor)) { at = next; left -= s; continue; }
-    if (!guided && !soft && !straight) { let best = null; for (const [i, r] of at.entries()) { if (free(next[i])) continue; const g = guide(r, d, others, floor) || thread(r, d, at, others, floor); if (!g || best && g.cost >= best.cost) continue; const to = carry(at, r, g); if (ok(to) && ok(go(to, d, .6))) best = { ...g, to }; } if (best) { guided = best; at = best.to; continue; } }
+    if (!guided && !soft && !straight) { let best = null; for (const [i, r] of at.entries()) { if (free(next[i])) continue; const g = guide(r, d, others, floor) || thread(r, d, at, others); if (!g || best && g.cost >= best.cost) continue; const to = carry(at, r, g); if (ok(to) && ok(go(to, d, .6))) best = { ...g, to }; } if (best) { guided = best; at = best.to; continue; } }
     if (hard && !soft && at.length === 1 && at[0].n <= SHORT) { const to = press(at[0], d, others, floor); if (to) { at = [to]; soft = true; guided = to; continue; } }
     // slide: keep whatever part of the step is not blocked
     let slid = null; for (let i = 0; i < 3 && !slid && !soft; i++) { const w = d.map((x, j) => (j === i ? 0 : x * s)); if (Math.hypot(...w) > s * .3) { const n = go(at, w); if (ok(n)) slid = n; } }
@@ -135,7 +138,6 @@ export function pushAll(rows, v, others, floor = -Infinity, { hard = false, soft
   }
   return { rows: at, left, stuck, guided, soft };
 }
-export function push(row, v, others, floor) { const o = pushAll([row], v, others, floor); return { ...o, row: o.rows[0] }; }
 // Whether a push may bring a row here
 export const clear = (row, others, floor) => fits(row, others, floor) && !jams(row, others);
 // Rows sit in their slots with a little play, and small errors add up over an assembly. When a part being pushed along d is stopped by less than that play, the rows in its way, and the ones behind them, shift aside, as they would by hand, up to PLAY mm each from where home(row) says they belong, so repeated calls during one push do not add up. The part itself is not moved along d. Returns the part's new rows and the shifted others, or null when something really is in the way

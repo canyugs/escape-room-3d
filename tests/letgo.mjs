@@ -1,4 +1,4 @@
-// 放手與電線：在頁面裡一格一格算（每格 1/60 秒），不看畫面跑多快，每次結果都一樣。E：在頁面裡執行；T：登記一項檢查；move：run.mjs 的搬動工具
+// 放手與電線：在頁面裡一格一格算（每格 1/60 秒），不看畫面跑多快，每次結果都一樣。E：在頁面裡執行；T：登記一項檢查；move：tools.mjs 的搬動工具
 const install = () => {
   const { T, I, regs, world: w, ctx } = room, P = ctx.physics, V = T.Vector3, d = new V(), at = o => o.getWorldPosition(new V()), tick = () => { room.player.update(1 / 60); w.camera.updateMatrixWorld(); w.camera.getWorldDirection(d); for (const m of Object.values(I)) m?.update?.(1 / 60, d); }, rest = (n = 900) => { for (let i = 0; i < n && (i < 30 || P.awake || I.movable.lowering); i++) tick(); };
   const random = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
