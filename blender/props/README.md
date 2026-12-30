@@ -1,6 +1,6 @@
 # 家具與小物模型
 
-`.blend` 是唯一的原始檔，可以直接手動修改。沒有任何腳本會重建或覆寫它們；例外是下面「生活小物」與「窗外」兩組，由程式產生。
+`.blend` 是唯一的原始檔，可以直接手動修改。沒有任何腳本會重建或覆寫它們；例外是下面「生活小物」「筷子槍」「飛鏢靶」與「窗外」四組，由程式產生。
 
 ## 匯出（只讀取 .blend）
 ```
@@ -30,6 +30,29 @@ blender -b --factory-startup --python blender/props/export.py -- cables lived_in
 - 重新執行 `livedin.py` 會覆寫這七個 .blend；若改用手動編輯，就不要再執行它。
 - `cables` 與 `lived_in` 直接用房間座標建模，擺在原點。移動桌子、螢幕、檯燈、電視或櫃子時，要一起改線材的控制點。
 - 線只接固定的東西。手機的充電線躺在桌面，手機拿走後不會懸空。
+
+## 筷子槍（由程式產生）
+`chopstick_gun.blend` 由 `chopstick_gun.py` 產生，重新執行會覆寫它：
+```
+blender -b --factory-startup --python blender/props/chopstick_gun.py
+blender -b --factory-startup --python blender/props/export.py -- chopstick_gun
+```
+- 模型側躺著存：槍口朝 +Z，扳機上端朝 +X。拿在手上時由 `src/interact/pickup.js` 轉正。
+- 扣扳機：`chopstick_gun__trigger` 的 `rotation.y` 往負值轉。
+- 掛橡皮筋的兩個標記點：`chopstick_gun__hook_front` 在槍口的溝，`chopstick_gun__hook_rear` 在扳機上端的缺口，會跟著扳機轉。
+- 綁住竹筷的橡皮筋是外形的一部分，不能拆。
+
+## 飛鏢靶（由程式產生）
+
+`dartboard.blend` 由 `dartboard.py` 產生，重新執行會覆寫它：
+
+```
+blender -b --factory-startup --python blender/props/dartboard.py
+blender -b --factory-startup --python blender/props/export.py -- dartboard
+```
+
+- 原點在靶心的背面，靶面朝 +Z。分區尺寸照 World Darts Federation 的規格，靶的厚度 38 公釐與鐵絲粗細是估計。
+- 插著的三支鏢是活動部件 `dartboard__dart_1`～`dartboard__dart_3`：原點在鏢尖，鏢身往自己的 +Z 伸出去。插的位置、深度和角度寫在 `STUCK`。
 
 ## 窗外（由程式產生）
 `blender/outside/` 依序執行 `atlas.py`（一般 Python，在該資料夾內執行）、`city.py`、`bake.py`（日夜光照，最花時間，`SPP` 可調取樣數）、`finish.py`，得到 `outside.blend`，再匯出並壓縮：

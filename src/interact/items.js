@@ -1,7 +1,7 @@
 // 每樣小東西近看時的擺法、能做的事，以及湊近看才需要的細節（封面、螢幕、紙的皺褶）。沒有寫在這裡的東西就只有轉動與縮放。
 import * as T from 'three';
 const V = T.Vector3, FLAT = [1.22, 0, 0], SANS = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif', INSIDE = [1.32, 0, 0];
-const POSE = { remote: FLAT, phone: [1.3, 0, 0], magazine: [1.36, 0, 0], notebook: [1.3, 0, 0], scissors: [1.3, 0, 0], key_ring: [1.3, 0, 0], rubber_band: [1.3, 0, 0], pencil: [.9, 0, .5], tape_roll: [.8, 0, 0], slippers: [.75, -.35, 0], cushion: [.95, 0, 0], photo_frame: [.06, -.2, 0], alarm_clock: [.12, -.2, 0], headphones: [.25, -.5, 0], book: [.1, -1.15, 0], tissue: [1, -.3, 0] };
+const POSE = { remote: FLAT, phone: [1.3, 0, 0], magazine: [1.36, 0, 0], notebook: [1.3, 0, 0], scissors: [1.3, 0, 0], key_ring: [1.3, 0, 0], rubber_band: [1.3, 0, 0], pencil: [.9, 0, .5], chopstick_gun: [1.2, 1.68, 0], dart: [.42, -1.1, .6], tape_roll: [.8, 0, 0], slippers: [.75, -.35, 0], cushion: [.95, 0, 0], photo_frame: [.06, -.2, 0], alarm_clock: [.12, -.2, 0], headphones: [.25, -.5, 0], book: [.1, -1.15, 0], tissue: [1, -.3, 0] };
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }, texture = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 const rnd = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 // 揉過的紙：好幾組方向不同的摺痕疊在一起，每一組都是一折一折的平面，所以摺線是銳利的（0 到 1）
@@ -55,6 +55,7 @@ export function createItems(ctx) {
   let ring = 0, squash = 0, tilt = 0;
   const look = (t, z = 1.5) => ({ label: t.inside ? '看外面' : '看裡面', fn: () => t.look(t.inside ? null : INSIDE, z) }), tv = () => ctx.interact.screens, say = m => ctx.ui.toast(m);
   const ACT = {
+    staple_box: (t, o) => ctx.interact.staples.lid(o, t), swab_box: (t, o) => ctx.interact.staples.lid(o, t),
     book: t => [{ label: '翻開來看', fn: t.read }], magazine: t => (EXTRA.magazine.data ? [{ label: '翻開來看', fn: t.read }] : []), notebook: t => (EXTRA.notebook.data ? [{ label: '翻開來看', fn: t.read }] : []),
     remote: t => { const S = tv(); if (!S?.list.tv) return []; const off = () => say('電視沒有開，先按電源。'), press = f => () => { ctx.sound('key_click', P.remote, .6); f(); t.refresh(); }, tune = d => press(() => { const n = S.tune(d); n ? say(`電視：第 ${n} 台`) : off(); }), loud = d => press(() => { const n = S.loud(d); n === false ? off() : say(`電視音量 ${n}`); }); return [{ label: '電源', fn: press(() => { S.power(); say(S.list.tv.unit.isOn() ? '電視打開了' : '電視關掉了'); }) }, { label: '上一台', fn: tune(-1) }, { label: '下一台', fn: tune(1) }, { label: '小聲', fn: loud(-.1) }, { label: '大聲', fn: loud(.1) }]; },
     phone: () => [{ label: phone.on ? '關螢幕' : '點亮螢幕', fn: () => { phone.on = !phone.on; paint(); ctx.sound('mouse_click', P.phone, .5); } }],
@@ -67,11 +68,11 @@ export function createItems(ctx) {
   // 放大時貼圖斜看也要清楚
   const best = world.renderer.capabilities.getMaxAnisotropy(), sharpen = o => o.traverse(q => { if (q.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap']) { const t = q.material[k]; if (t && t.anisotropy < best) { t.anisotropy = best; t.needsUpdate = true; } } });
   // 杯子裡裝的東西也掛在它下面：只借用這次近看期間的位置，離開就忘掉
-  const still = o => { o.children.forEach(c => { if (c.userData.rest) { c.position.copy(c.userData.rest.p); c.rotation.copy(c.userData.rest.r); c.scale.copy(c.userData.rest.s); if (c.userData.prop) delete c.userData.rest; } }); }, rest = o => o.children.forEach(c => { c.userData.rest ||= { p: c.position.clone(), r: c.rotation.clone(), s: c.scale.clone() }; });
+  const still = o => { o.children.forEach(c => { if (c.userData.rest) { c.position.copy(c.userData.rest.p); c.rotation.copy(c.userData.rest.r); c.scale.copy(c.userData.rest.s); if (c.userData.prop) delete c.userData.rest; } }); }, rest = o => o.children.forEach(c => { if (!c.userData.moves) c.userData.rest ||= { p: c.position.clone(), r: c.rotation.clone(), s: c.scale.clone() }; });
   return {
     // The sheet that the paper ball opens into is only made when it is opened
     samples: () => ({ close: [new T.Mesh(new T.PlaneGeometry(.01, .01), new T.MeshStandardMaterial({ map: texture(canvas(4, 4, () => {})), side: T.DoubleSide, roughness: .92, flatShading: true }))] }),
-    pose: o => ctx.interact.scraps.shown(o) || POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t, o) || [], content: o => EXTRA[kind(o)],
+    pose: o => ctx.interact.scraps.shown(o) || ctx.interact.staples.pose(o) || POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t, o) || [], content: o => EXTRA[kind(o)],
     enter(o) { sharpen(o); rest(o); paint(); }, exit(o) { ring = squash = tilt = 0; still(o); foldTo = 0; setFold(0); phone.on = true; paint(); },
     update(dt, o) {
       if (!o) return; const n = kind(o); if (n === 'phone') paint(); if (n === 'remote' && tv()?.list.tv?.unit.isOn() && (tv.t = (tv.t || 0) + dt) > .5) { tv.t = 0; world.closeup.stale = true; }

@@ -9,7 +9,7 @@ export function create(ctx) {
   const { world, physics: P, player, pickup } = ctx, { props, scene } = world, { W, R } = P, home = new Map(), a = new V(), q = new Q(), heavy = new Set(HEAVY.map(n => props[n]).filter(Boolean)); let haul = null, down = null, warned = -9, clock = 0, dark = false;
   const note = o => { o.updateWorldMatrix(true, false); const p = new V(), r = new Q(); o.matrixWorld.decompose(p, r, a); home.set(o, { p, q: r }); }; for (const o of pickup.items) note(o);
   const off = o => { const h = home.get(o); if (!h) return 0; o.getWorldPosition(a); const big = heavy.has(o); return Math.max(a.distanceTo(h.p) / (big ? .01 : o.userData.split ? .008 : .004), o.getWorldQuaternion(q).angleTo(h.q) / (big ? .04 : .02)); }, moved = o => off(o) > 1;
-  P.pinned = o => HUNG.test(o.userData.prop) && o.parent === scene && !moved(o);
+  P.pinned = o => HUNG.test(o.userData.prop) && o.parent === scene && !moved(o) || !!ctx.interact.darts?.holds(o);
   const cords = createCords(ctx, moved);
   // 書架、牆上的擺設原本套著烘好的光照（含它自己落在牆上、架上的影子）；離開原位就換成一般材質，放回去再換回來
   const lit = []; for (const o of pickup.items) { if (!o.userData.split) continue; const ms = []; o.traverse(m => { if (m.isMesh && m.userData.lit) ms.push({ m, baked: m.material, plain: null }); }); if (ms.length) lit.push({ o, ms, on: true }); }

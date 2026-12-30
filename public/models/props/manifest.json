@@ -313,6 +313,22 @@
    "bytes": 635632
   },
   {
+   "name": "chopstick_gun",
+   "file": "chopstick_gun.glb",
+   "size": [
+    0.1128,
+    0.0184,
+    0.335
+   ],
+   "parts": [
+    "chopstick_gun__hook_front",
+    "chopstick_gun__hook_rear",
+    "chopstick_gun__trigger"
+   ],
+   "triangles": 3156,
+   "bytes": 101820
+  },
+  {
    "name": "computer",
    "file": "computer.glb",
    "size": [
@@ -337,6 +353,22 @@
    "parts": [],
    "triangles": 5608,
    "bytes": 242152
+  },
+  {
+   "name": "dartboard",
+   "file": "dartboard.glb",
+   "size": [
+    0.453,
+    0.453,
+    0.1891
+   ],
+   "parts": [
+    "dartboard__dart_1",
+    "dartboard__dart_2",
+    "dartboard__dart_3"
+   ],
+   "triangles": 7212,
+   "bytes": 278848
   },
   {
    "name": "desk",

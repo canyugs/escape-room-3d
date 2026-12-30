@@ -70,11 +70,13 @@ window.roomLoad = ((FILES, CODE) => {
     step(k) { at = ORDER.indexOf(k); show(); return paint(); },
     ready() { ready = true; show(); document.body.classList.remove('loading'); for (const s of ['#enter', '#gear', '#sound', '#sway', '#quality', '#reset']) $(s).disabled = false; if (!document.activeElement?.closest('#help button')) $('#enter').focus({ preventScroll: true }); },
     ui() {   // index.html 一讀到說明視窗就叫這個
-      const d = $('#help'), side = [['#ask', '#how'], ['#gear', '#prefs']], turn = to => { for (const [b, p] of side) $(b).ariaExpanded = String(!($(p).hidden = p !== to)); }; let inside = false; document.body.classList.add('loading'); document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches); d.showModal(); d.focus({ preventScroll: true });   // 開始按鈕還不能按時，瀏覽器會把焦點放到「？」；先放在視窗上，讀完才移到開始
+      const d = $('#help'), side = [['#ask', '#how'], ['#gear', '#prefs']], turn = to => { for (const [b, p] of side) $(b).ariaExpanded = String(!($(p).hidden = p !== to)); $('#shut').hidden = !to; }; let inside = false; document.body.classList.add('loading'); document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches); d.showModal(); d.focus({ preventScroll: true });   // 開始按鈕還不能按時，瀏覽器會把焦點放到「？」；先放在視窗上，讀完才移到開始
      
-      for (const [b, p] of side) $(b).onclick = () => turn($(p).hidden ? p : '');
-      // Esc：說明或設定開著就先收起來；還沒進過房間，這個畫面不能關掉（瀏覽器連按兩次 Esc 攔不住，就再打開）
-      d.addEventListener('cancel', e => { const at = side.find(([, p]) => !$(p).hidden); if (at) { turn(); $(at[0]).focus(); } if (at || !inside) e.preventDefault(); }); d.addEventListener('close', () => { turn(); if (!inside) d.showModal(); }); $('#retry').onclick = retry; $('#enter').addEventListener('click', () => { inside = true; $('#load').hidden = true; }); show();
+      // ✕ 和再按一次亮著的那顆都是關閉：開場時收起來，回到開始鈕；進過房間就直接回房間（跟按 ▶ 一樣）
+      const shut = () => { if (inside) return $('#enter').click(); const at = side.find(([, p]) => !$(p).hidden); turn(); if (at) $(at[0]).focus(); }; $('#shut').onclick = shut;
+      for (const [b, p] of side) $(b).onclick = () => ($(p).hidden ? turn(p) : shut());
+      // Esc 也是關閉；還沒進過房間，這個畫面不能關掉，只收起說明或設定（瀏覽器連按兩次 Esc 攔不住，就再打開）
+      d.addEventListener('cancel', e => { if (!inside) { shut(); e.preventDefault(); } }); d.addEventListener('close', () => { turn(); if (!inside) d.showModal(); }); $('#retry').onclick = retry; $('#enter').addEventListener('click', () => { inside = true; $('#load').hidden = true; }); show();
     },
   };
 })(__FILES__, __CODE__);

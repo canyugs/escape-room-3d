@@ -23,7 +23,7 @@ export function create(ctx) {
   }
 
   const S = Array.from({ length: TOTAL }, (_, id) => ({ id, st: 'box', ball: false, mesh: null })), of = (...st) => S.filter(s => st.includes(s.st)), left = () => of('box').length;
-  let squash = 1, tuck = 1, felt = -1, fresh = false; const pull = { lift: 0, side: 0, rise: 1, grab: null, auto: null, turn: 1 }; let acc = 0, stale = 0, session = 0, open = false, hinted = false, ballGeo = null;
+  let squash = 1, tuck = 1, felt = -1, fresh = false; const pull = { lift: 0, side: 0, rise: 1, grab: null, auto: null, turn: 1 }; let acc = 0, stale = 0, session = 0, open = false, hinted = false, ballGeo = null, readied = null;
   const make = s => {
     if (s.mesh) return s.mesh; const g = s.sheet = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(M * M * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(M * M * 3), 3)); g.setIndex(INDEX); g.boundingSphere = new T.Sphere(new V(), .17); g.boundingBox = new T.Box3();
     const m = s.mesh = new T.Mesh(g, paper); m.name = m.userData.prop = 'tissue_' + String(s.id + 1).padStart(2, '0'); m.castShadow = m.receiveShadow = true; m.userData.tissue = true; m.userData.sim = { hold: () => hold(s), unhold: () => unhold(s), grip: () => grip(s), carry: p => { (s.to ||= new V()).copy(p); }, release: (v, w) => drop(s, v, w), ball: () => s.ball, still: () => s.st === 'rest', load: () => load(s), fit: f => fit(s, f), spill: (v, w) => spill(s, v, w), settle: () => settle(s), back: () => back(s), shapes: '揉成團', form: () => crush(s), forming: () => !!s.crush }; s.proxy = new T.Mesh(g, paper); s.proxy.castShadow = s.proxy.receiveShadow = true; return m;
@@ -125,8 +125,8 @@ export function create(ctx) {
     // 被撕開、捲起來：這張不再是布料，換成 scraps.js 的紙片。回傳身上還有多少水；正在揉的換不了
     material: paper, retire(o) { const s = S.find(x => x.mesh === o); if (!s || s.ball || s.crush) return null; const wet = s.wet || 0; if (s.dry) { o.material.dispose(); o.material = s.dry; s.dry = null; } if (s.c) draw(s, s.c.p); Object.assign(s, { st: 'torn', c: null, keep: null, along: false, base: null, wet: 0 }); still(s, false); return wet; },
     gone(o) { const s = S.find(x => x.mesh === o); pickup.remove(o); o.removeFromParent(); s.proxy.removeFromParent(); stale = 9; },
-    // 趁空檔先把房間的碰撞表建好
-    ready() { refresh(); },
+    // Measures the room ahead of the first tissue, a little in each idle moment: an eighth of a frame at most, 4 ms on a fast machine, and never more than 60 pieces, however long the last frame took. Only once
+    ready(nap) { return readied ||= (async () => { let budget = 0, t = 0, n = 0; for (const _ of field.pieces(() => pickup.held, cups)) { if (++n < 60 && performance.now() - t < budget) continue; n = 0; const a = performance.now(); await nap(); t = performance.now(); budget = Math.max(4, (t - a) / 8); } })(); },
     enter(o, hand) { if (o !== box) return; open = true; session++; field.keep(hand ? null : box); seat(); pull.lift = pull.side = 0; pull.rise = 1; if (!hinted && left()) { hinted = true; ctx.ui.toast('捏住面紙往上拉，就能抽一張。'); } },
     exit(o) { const s = S.find(x => x.mesh === o); if (s?.crush) crushed(s); if (o !== box || !open) return; letGo(); finishAuto(); open = false; ctx.ui.toast(''); field.keep(null); stale = 9; pull.lift = pull.side = 0; pull.rise = 1; pose(); for (const x of S) x.proxy?.removeFromParent(); },
     update(dt) {

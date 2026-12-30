@@ -164,10 +164,27 @@ To add another paper item, give the flow a source and a sheet. Nothing in `toss.
 - The mesh is one tube of 72 rings. `path()` gives the shape for a pull depth and the thickness of the ammunition; the tube gets thinner as it gets longer.
 - Position is saved by `pickup` with the other items. Loaded ammunition is saved where it was picked up. `band.getState()` only marks that the save knows the band, so an older save puts it on the desk, next to whatever took its place.
 
+## The chopstick gun and the darts
+
+`src/interact/gun.js` (`interact.gun`) fires rubber bands without a limit. A press fires one, holding repeats.
+
+- The loop and its launch speed come from `src/interact/loop.js`, which `band.js` uses too. Shots leave from the middle of the screen, toward the point under the crosshair. Nothing corrects the path afterwards.
+- **At most `CAP` (40) shots exist.** 40 of them moving cost about 0.9 ms per physics step, 100 cost about 5 ms. When full, the gun takes back the oldest one that lies still out of sight, then the oldest that lies still, then the oldest. One that can be seen shrinks away first.
+- Shots are in their own collision group (`SHOT` in `physics.js`): they hit everything except each other. They cannot be picked up and are not saved.
+
+`src/interact/darts.js` (`interact.darts`) decides what stays in the board.
+
+- `POINT` lists the pointed items with the largest angle, the lowest speed and the depth for each. Only the `sisal` material holds a point. The wires and the rim do not. Everything else bounces or slides off by its own material.
+- `physics` calls `i.tipped` when a pointed body touches something. The item stays exactly where and how it hit. A hard enough knock frees it again.
+- `near(ray, far)` lets the crosshair pick a thin shaft from up to 1.5 cm away. It only affects picking, never the flight.
+- Pointed items are thrown tip first (`sharp()` and `ahead()` in `pickup.js`). The save keeps where each one is stuck.
+- `physics.js` fills the 3 cm gaps between the bed and the two walls, so that a fallen dart stays within reach.
+
 ## Staple craft
 
 `src/interact/staples.js` (`interact.staples`) is the staple craft: a box of rows in the top desk drawer, a cutting mat on the desk and a bench view of that mat. `src/interact/staple-geometry.js` holds the geometry only, in millimetres, and imports nothing.
 - The box holds two `KINDS`: No.10 and a wider 24/6-like one. A row with `k: 1` is wide; joints and limits are the same for both, and the two can be mixed.
+- `src/interact/craft-box.js` makes both boxes: a hollow tray, a lid hinged at the back and one mesh per kind of content, whose draw range is what is left. What is inside is not drawn while the box is shut. A box counts only when it stands on the desk near the mat (`boxNear`): not in a drawer, not in the hand. Taking a row opens a shut box, and does not work while something lies on its lid. The last row of a kind leaves an empty compartment; the next one asked for comes from a fresh pack, so nobody runs out. A whole row that goes back is counted again, a broken piece is not. A box put into a drawer shuts itself. The collider follows the lid; tipping an open box does not spill it.
 - A row of n staples is a U-shaped channel. Two rows are joined when one reaches at least `HOLD` into the channel of the other, or when their legs hold each other the other way round; `joint()` reads this from the poses, so nothing is ever joined by being near. No list of joints is saved.
 - A hook (rows side by side at an angle, open side in open side) has no grip of its own. `links()` counts it only when it lies on a closed loop of hooks, so a ring becomes one part with its last row and falls into loose rows when one is pulled out. `parts()` splits a set of rows by these links.
 - `pushAll()` moves rows in `STEP`s and stops at the first plate. Only when it is blocked does `guide()` look for a slot, at most `GUIDE` to the side and `SKEW` askew. Beyond that the row stays stuck in the mouth. After `SLIDES` steps along a surface the rest of the push waits for the next frame.
@@ -180,7 +197,7 @@ To add another paper item, give the flow a source and a sheet. Nothing in `toss.
 - Pulling a row takes along what it runs into, but not a row it only slides past: saved positions are rounded, so two rows that touch may overlap slightly more than `SLOP` after a reload.
 - `PITCH`, `GUIDE`, `SKEW`, `HOLD`, `PULL`, `SHOVE`, `PLAY` and `SHORT` were tuned by trial in the browser. None of them was measured on real staples.
 - `src/interact/staple-car.js` makes a car roll. `wheels(rows)` looks for at least three hooked rings on two parallel sticks that reach lower than everything else, so any car built that way rolls, not one fixed plan. The car stays one rigid body: while its wheels are down, `roll()` takes its friction away, holds back sideways motion (`SIDE`, `YAW`), slows it (`DRAG`, `KNOCK`) and turns the rings by the distance covered. `FIRM` adds resistance to turning over (`stiff`, written by `physics.bulk()`), because a push in the room lands on top of something 5 cm high and would throw it head over heels. These numbers were tuned by trial. The edge of the rug is about as high as the axles: the car rolls off it but not back up. The group `釘書針小車` assembles the car on the bench, pushes it along and across, and does so again after a reload. `釘書針整台車` builds the same car from an empty mat, every row out of the box (69 rows, as the last row of the cube goes in as two halves). It takes ten minutes or more, so a plain `npm test` leaves it out and says so: name the group to run it. `KEEP=path` saves the bench after every stage and `FROM=n` goes on from a saved stage.
-- Save: `{ v: 1, l: [[id, row, ...]], b: [[row, ...]] }`. A row is `[count, x, y, z in 1/100 mm, quaternion in 1/10000]`, with its kind at the end if it is not a No. 10 row (1 wide, 2 stick, 3 swab); `b` holds what lies on an open bench. `staples` is restored before `pickup`, like `scraps`, so the items exist when their positions are read.
+- Save: `{ v: 1, l: [[id, row, ...]], b: [[row, ...]] }`. A row is `[count, x, y, z in 1/100 mm, quaternion in 1/10000]`, with its kind at the end if it is not a No. 10 row (1 wide, 2 stick, 3 swab); `b` holds what lies on an open bench. `c` holds the two boxes as `[open, left of each kind ...]`; a save without it has them shut and full. `staples` is restored before `pickup`, like `scraps`, so the items exist when their positions are read.
 
 ## Torn and rolled paper
 
