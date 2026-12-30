@@ -2,6 +2,8 @@
 import { Vector3 } from 'three';
 const S = .0125, NX = 304, NZ = 368, X0 = -1.9, Z0 = -2.3, CELLS = NX * NZ, THIN = .05, SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const cellOf = (x, z) => { const i = (x - X0) / S | 0, k = (z - Z0) / S | 0; return i < 0 || k < 0 || i >= NX || k >= NZ ? -1 : k * NX + i; };
+// 離中間多遠；方的盒子（k.box 是內側的半長、半寬）照比例換算，往中間縮一樣有效
+export const wide = (k, x, z) => (k.box ? Math.max(Math.abs(x) / k.box[0], Math.abs(z) / k.box[1]) * k.r : Math.hypot(x, z));
 export function createSurfaces(scene) {
   const known = new Map(), head = new Int32Array(CELLS).fill(-1), did = { pieces: 0, things: 0 }; let start = new Int32Array(CELLS + 1), peak = new Float32Array(CELLS + 1).fill(-9), lo = new Float32Array(0), hi = lo, thin = new Uint8Array(0), keep = null, spare = { start: start.slice(), peak: peak.slice() }; // spare: the table before this one, written over by the next
   // The whole room takes almost half a second. The work below therefore stops now and then (yield, about half a millisecond apart), so that it can be spread over many frames; whoever needs all of it at once runs it to its end
@@ -31,12 +33,12 @@ export function createSurfaces(scene) {
     return new Float64Array(out);
   }
   // 垃圾桶這種寬口容器的壁：布料另外照形狀算（cloth.js 的 wall），查表時可以跳過（bare），才不會兩邊互推
-  const walls = (o, s, cups) => { const w = new Uint8Array(s.length / 3); let k = null; for (let q = o; q && !k; q = q.parent) k = cups.find(c => c.o === q); if (!k) return w; const e = k.to; for (let i = 0; i < w.length; i++) { const c = s[i * 3], x = X0 + (c % NX + .5) * S, y = s[i * 3 + 2], z = Z0 + ((c / NX | 0) + .5) * S, h = e[1] * x + e[5] * y + e[9] * z + e[13]; w[i] = h > k.floor + .006 && Math.hypot(e[0] * x + e[4] * y + e[8] * z + e[12], e[2] * x + e[6] * y + e[10] * z + e[14]) > k.hole(h) - S; } return w; };
+  const walls = (o, s, cups) => { const w = new Uint8Array(s.length / 3); let k = null; for (let q = o; q && !k; q = q.parent) k = cups.find(c => c.o === q); if (!k) return w; const e = k.to; for (let i = 0; i < w.length; i++) { const c = s[i * 3], x = X0 + (c % NX + .5) * S, y = s[i * 3 + 2], z = Z0 + ((c / NX | 0) + .5) * S, h = e[1] * x + e[5] * y + e[9] * z + e[13]; const r = wide(k, e[0] * x + e[4] * y + e[8] * z + e[12], e[2] * x + e[6] * y + e[10] * z + e[14]) - k.hole(h); w[i] = h > k.floor + .006 && r > -S && (!k.box || r < S * 2 /* 翻在外面的紙板不算壁 */); } return w; };
   const far = o => { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius > 20; }; // 天空不算
   const same = (a, b) => { for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-5) return false; return true; };
-  const fresh = o => { const k = known.get(o); return k && k.g === o.geometry && same(k.m, o.matrixWorld.elements); };
+  const fresh = o => { const k = known.get(o); return k && k.g === o.geometry && k.v === o.userData.shape /* 打開的盒子：同一塊模型換了樣子 */ && same(k.m, o.matrixWorld.elements); };
   const solid = skip => { const l = [], walk = o => { if (!o.visible || o === skip || o.isLight || o.isCamera) return; if (o.isMesh && !o.userData.ghost && !far(o)) l.push(o); for (const c of o.children) walk(c); }; scene.updateMatrixWorld(); walk(scene); return l; };
-  function* take(o, cups) { const g = o.geometry, m = o.matrixWorld.clone(), s = yield* raster(o, m); known.set(o, { g, m: m.elements, s, w: walls(o, s, cups) }); did.things++; alter(); }
+  function* take(o, cups) { const g = o.geometry, m = o.matrixWorld.clone(), s = yield* raster(o, m); known.set(o, { g, v: o.userData.shape, m: m.elements, s, w: walls(o, s, cups) }); did.things++; alter(); }
   const drop = list => { const seen = new Set(list); for (const o of known.keys()) if (!seen.has(o) && !keep?.has(o)) { known.delete(o); alter(); } };
   // The inner loops are plain functions: inside a generator they take up to twice as long, and this table is made again every time something moves
   const PART = 24000, count = (s, i, z, to) => { for (; i < z; i += 3) to[(s[i] | 0) + 1]++; }, pile = a => { let n = 0; for (let i = 0; i <= CELLS; i++) a[i] = n += a[i]; }, place = (s, w, i, z, at, top, l, h, t) => { for (; i < z; i += 3) { const e = s[i] | 0, j = at[e]++, y = s[i + 2]; l[j] = s[i + 1]; h[j] = y; t[j] = w[i / 3]; if (y > top[e]) top[e] = y; } };

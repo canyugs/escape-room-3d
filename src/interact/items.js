@@ -55,7 +55,7 @@ export function createItems(ctx) {
   let ring = 0, squash = 0, tilt = 0;
   const look = (t, z = 1.5) => ({ label: t.inside ? '看外面' : '看裡面', fn: () => t.look(t.inside ? null : INSIDE, z) }), tv = () => ctx.interact.screens, say = m => ctx.ui.toast(m);
   const ACT = {
-    staple_box: (t, o) => ctx.interact.staples.lid(o, t), swab_box: (t, o) => ctx.interact.staples.lid(o, t),
+    staple_box: (t, o) => ctx.interact.staples.lid(o, t), swab_box: (t, o) => ctx.interact.staples.lid(o, t), shoe_box: (t, o) => ctx.interact.boxes.lid(o, t, () => t.hand), storage_box: (t, o) => ctx.interact.boxes.lid(o, t, () => t.hand),
     book: t => [{ label: '翻開來看', fn: t.read }], magazine: t => (EXTRA.magazine.data ? [{ label: '翻開來看', fn: t.read }] : []), notebook: t => (EXTRA.notebook.data ? [{ label: '翻開來看', fn: t.read }] : []),
     remote: t => { const S = tv(); if (!S?.list.tv) return []; const off = () => say('電視沒有開，先按電源。'), press = f => () => { ctx.sound('key_click', P.remote, .6); f(); t.refresh(); }, tune = d => press(() => { const n = S.tune(d); n ? say(`電視：第 ${n} 台`) : off(); }), loud = d => press(() => { const n = S.loud(d); n === false ? off() : say(`電視音量 ${n}`); }); return [{ label: '電源', fn: press(() => { S.power(); say(S.list.tv.unit.isOn() ? '電視打開了' : '電視關掉了'); }) }, { label: '上一台', fn: tune(-1) }, { label: '下一台', fn: tune(1) }, { label: '小聲', fn: loud(-.1) }, { label: '大聲', fn: loud(.1) }]; },
     phone: () => [{ label: phone.on ? '關螢幕' : '點亮螢幕', fn: () => { phone.on = !phone.on; paint(); ctx.sound('mouse_click', P.phone, .5); } }],
@@ -72,7 +72,7 @@ export function createItems(ctx) {
   return {
     // The sheet that the paper ball opens into is only made when it is opened
     samples: () => ({ close: [new T.Mesh(new T.PlaneGeometry(.01, .01), new T.MeshStandardMaterial({ map: texture(canvas(4, 4, () => {})), side: T.DoubleSide, roughness: .92, flatShading: true }))] }),
-    pose: o => ctx.interact.scraps.shown(o) || ctx.interact.staples.pose(o) || POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t, o) || [], content: o => EXTRA[kind(o)],
+    pose: o => ctx.interact.scraps.shown(o) || ctx.interact.staples.pose(o) || ctx.interact.boxes.pose(o) || POSE[kind(o)] || [.42, -.45, 0], actions: (o, t) => ACT[kind(o)]?.(t, o) || [], content: o => EXTRA[kind(o)],
     enter(o) { sharpen(o); rest(o); paint(); }, exit(o) { ring = squash = tilt = 0; still(o); foldTo = 0; setFold(0); phone.on = true; paint(); },
     update(dt, o) {
       if (!o) return; const n = kind(o); if (n === 'phone') paint(); if (n === 'remote' && tv()?.list.tv?.unit.isOn() && (tv.t = (tv.t || 0) + dt) > .5) { tv.t = 0; world.closeup.stale = true; }

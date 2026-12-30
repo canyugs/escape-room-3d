@@ -7,7 +7,7 @@ export function createVeil(world, help) {
   const shoot = () => { let c = el, w = el.width, h = el.height; const W = Math.round(w / h * LOW); while (h > LOW * 2) c = sheet(c, w = Math.ceil(w / 2), h = Math.ceil(h / 2)); sheet(soft(sheet(soft(sheet(c, W, LOW)), W * 2, LOW * 2)), W * 4, LOW * 4, view); box.classList.add('real'); };
   addEventListener('resize', () => { stale = true; });
   return {
-    render(dt) { const on = help.open; if (on !== up) { up = on; stale = true; box.classList.toggle('on', on); } if (on && !stale) return; stale = false; world.render(dt); if (on) shoot(); },   // 畫完要馬上抄走，下一格就拿不到了
+    render(dt) { const on = help.open; if (on !== up) { up = on; stale = true; box.classList.toggle('on', on); } if (on && !stale) { world.scene.updateMatrixWorld(); return; } /* 平常是畫的時候順便更新每樣東西的位置。不畫也要更新，不然還在掉的濕東西會被當成停在半空中，水一下就流光 */ stale = false; world.render(dt); if (on) shoot(); },   // 畫完要馬上抄走，下一格就拿不到了
     redo() { world.instant(); stale = true; },   // 還沒進房間就換了樣子（全部還原）：亮度直接到位，重拍一張
   };
 }

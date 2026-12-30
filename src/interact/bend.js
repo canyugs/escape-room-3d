@@ -27,6 +27,6 @@ export function create(ctx) {
       e.faces = keep(e.faces.filter(s => { if (used.has(s)) return true; const w = rest(f, s.n); s.w += (w + .004 - s.w) * k; if (now || s.w > w) return false; return (e.busy = true); }).sort((a, b) => (rest(f, b.n) - b.w) - (rest(f, a.n) - a.w)));
       const deeps = e.faces.map(s => rest(f, s.n) - s.w), any = deeps.some(d => d > 1e-4);
       for (const { u, to, k: z } of skins) for (let j = 0; j < MOST; j++) { const s = e.faces[j], deep = deeps[j] ?? 0; u.uSoft.value[j].set(deep > 1e-4 ? Math.min(LAYER, deep * .5) * z : any && s?.who === 'wall' ? THIN * z /* 還沒壓到的牆：葉子被別的東西壓得攤開時，擋著就好 */ : 0, s ? (s.r + Math.max(s.r * .4, deep * 2)) * z : 0); if (!s) continue; const n = v.copy(s.n).transformDirection(to), F = u.uFace.value[j].set(n.x, n.y, n.z, 0), p = s.n.clone().multiplyScalar(-s.w).applyMatrix4(to); F.w = -(p.x * F.x + p.y * F.y + p.z * F.z); p.copy(s.at).applyMatrix4(to); u.uSpot.value[j].set(p.x, p.y, p.z, s.r * z); }
-      world.shadows(); } };
+      world.shadows(skins.map(s => s.m)); } };
   return { list, update };
 }

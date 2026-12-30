@@ -3,6 +3,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createContact } from './contact.js';
 import { createCloseup } from './closeup.js';
+import { createShadows } from './shadows.js';
 import { createOutside } from './outside.js';
 import { bowlingBall } from './bowling.js';
 import { needsShared, unpack } from './unpack.js';
@@ -20,7 +21,7 @@ export function standIn(name, [w, d, h]) {
 }
 export async function createWorld(host, config, quality) {
   const low = quality === 'low', r = new T.WebGLRenderer({ antialias: low, powerPreference: 'high-performance' }), scene = new T.Scene(), camera = new T.PerspectiveCamera(66, 1, .02, 200); scene.add(camera); host.prepend(r.domElement);
-  r.toneMapping = T.AgXToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false;
+  r.toneMapping = T.AgXToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; const shadows = createShadows(r, scene);
   let shared = null; const boot = window.roomLoad, loader = new GLTFLoader(), json = f => boot.get(base + f).then(b => JSON.parse(new TextDecoder().decode(b))), glb = async f => { const z = await boot.get(base + f), pool = needsShared(z) ? await (shared ||= boot.get(base + 'shared.bin')) : null; await boot.breathe(); const b = unpack(z, pool); const g = await loader.parseAsync(b, ''); boot.parsed(); return g; };   // 檔案由 boot.js 下載，下載不到會停在讀取條等重試
   const [room, lmi, man] = await Promise.all([glb('room.glb'), json('lightmap.json'), json('props/manifest.json')]);
   const have = new Set((man?.models || []).map(o => o.name)), missing = [];
@@ -93,5 +94,5 @@ export async function createWorld(host, config, quality) {
     ceil.visible = !!s?.ceiling; desk.visible = !!s?.lamp; for (const [env, to] of [[null, probe], [blank.texture, contact?.target || null]]) { scene.environment = env; r.setRenderTarget(to); r.compile(scene, camera); } // 沒有 env：算環境反射；有 env：畫房間
     [ceil.visible, desk.visible, scene.environment] = was; r.setRenderTarget(was[3]); blank.dispose(); probe.dispose();
   };
-  const api = { dim: 1, closeup, prime, spares, warmLights, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, L, tv, desk, lampAway(k) { if (Math.abs(k - away) > .004 || k !== away && !(k % 1)) { away = k; bounce(lmi?.intensity || [0, 0, 0]); } }, missing, shadows() { r.shadowMap.needsUpdate = true; }, instant() { exposure = target; }, render(dt) { exposure += (target * api.dim - exposure) * Math.min(1, dt * 2.5); r.info.autoReset = false; r.info.reset(); closeup.render(dt, draw); } }; return api;
+  const api = { dim: 1, closeup, prime, spares, warmLights, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, L, tv, desk, lampAway(k) { if (Math.abs(k - away) > .004 || k !== away && !(k % 1)) { away = k; bounce(lmi?.intensity || [0, 0, 0]); } }, missing, shadows: shadows.changed, redoShadows: shadows.redo, instant() { exposure = target; }, render(dt) { exposure += (target * api.dim - exposure) * Math.min(1, dt * 2.5); r.info.autoReset = false; r.info.reset(); closeup.render(dt, draw); } }; return api;
 }

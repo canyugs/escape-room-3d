@@ -1,5 +1,5 @@
 // 一張面紙：9×9 個點的布。空氣阻力逐個三角形算，正面大、側面小，所以會飄、會斜、會翻。單位是公尺與秒。
-import { cellOf } from './surfaces.js';
+import { cellOf, wide } from './surfaces.js';
 export const N = 9, SIZE = .2, STEP = 1 / 60; const C = N * N, L = SIZE / (N - 1), PASS = 6, THICK = .0016, AIR = 5.1, SKIM = 1.2;
 const links = [], tris = []; for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) { const a = k * N + i, add = (di, dk, w) => { if (i + di >= 0 && i + di < N && k + dk < N) links.push([a, a + dk * N + di, Math.hypot(di, dk) * L, w]); }; add(1, 0, 1); add(0, 1, 1); add(1, 1, .5); add(-1, 1, .5); if (i < N - 1 && k < N - 1) (i + k) % 2 ? tris.push(a, a + N, a + 1, a + 1, a + N, a + N + 1) : tris.push(a, a + N, a + N + 1, a, a + N + 1, a + 1); }
 const NEAR = links.length; for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) for (const [x, y, w] of [[2, 0, .1], [0, 2, .1], [4, 0, .3], [0, 4, .3], [3, 3, .3], [-3, 3, .3]]) if (i + x >= 0 && i + x < N && k + y < N) links.push([k * N + i, (k + y) * N + i + x, Math.hypot(x, y) * L, w]); // 後半段是撐開紙面的力，只擋縮短，不用每輪都算
@@ -11,14 +11,14 @@ export const cloth = () => { const seed = Math.random() * 99; return { p: new Fl
 // 上一格在裡面的點留在裡面，在外面的留在外面，要換邊只能翻過桶口；連著兩點的紙也不能從桶口下面切過壁，搭在桶口上的紙就掛在桶口
 const GAP = .004, RIM = .0015, A = new Float32Array(C * 3), side = new Int8Array(C), apply = (e, x, y, z, o, i) => { o[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; o[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; o[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; }, one = [0, 0, 0];
 function wall(c, k, was) {
-  const { p, v } = c, near = k.hole(k.rim) + .15; apply(k.to, p[C * 3 / 2 - 1.5 | 0], p[(C * 3 / 2 - 1.5 | 0) + 1], p[(C * 3 / 2 - 1.5 | 0) + 2], one, 0); if (Math.hypot(one[0], one[2]) > near || one[1] > k.rim + .15 || one[1] < k.low - .15) return 0;
+  const { p, v } = c, near = k.hole(k.rim) + .15; apply(k.to, p[C * 3 / 2 - 1.5 | 0], p[(C * 3 / 2 - 1.5 | 0) + 1], p[(C * 3 / 2 - 1.5 | 0) + 2], one, 0); if (wide(k, one[0], one[2]) > near || one[1] > k.rim + .15 || one[1] < k.low - .15) return 0;
   let hit = 0, most = 0; const moved = new Set(), rim = new Set(); for (let i = 0; i < C; i++) {
-    const j = i * 3; apply(k.to, was[j], was[j + 1], was[j + 2], one, 0); const y0 = one[1], r0 = Math.hypot(one[0], one[2]); apply(k.to, p[j], p[j + 1], p[j + 2], A, j); const y = A[j + 1], r = Math.hypot(A[j], A[j + 2]) || 1e-6, R = k.hole(y), through = y0 > k.low && y0 < k.rim; side[i] = through ? (r0 < k.hole(y0) ? 1 : -1) : r < R ? 1 : -1; most += side[i]; if (y <= k.low || y >= k.rim) continue;
+    const j = i * 3; apply(k.to, was[j], was[j + 1], was[j + 2], one, 0); const y0 = one[1], r0 = wide(k, one[0], one[2]); apply(k.to, p[j], p[j + 1], p[j + 2], A, j); const y = A[j + 1], r = wide(k, A[j], A[j + 2]) || 1e-6, R = k.hole(y), through = y0 > k.low && y0 < k.rim; side[i] = through ? (r0 < k.hole(y0) ? 1 : -1) : r < R ? 1 : -1; most += side[i]; if (y <= k.low || y >= k.rim) continue;
     if (!through && y0 >= k.rim && Math.abs(r - R) < GAP) { A[j + 1] = k.rim + RIM; moved.add(i); rim.add(i); continue; } const to = side[i] > 0 ? Math.min(r, R - GAP) : Math.max(r, R + GAP); if (to !== r) { A[j] *= to / r; A[j + 2] *= to / r; moved.add(i); }
   }
   for (let n = 0; n < 2; n++) for (let l = 0; l < NEAR; l++) { const a = LA[l], b = LB[l]; if (side[a] === side[b]) continue; const i = a * 3, j = b * 3, ya = A[i + 1], yb = A[j + 1]; if (ya >= k.rim && yb >= k.rim || ya <= k.low || yb <= k.low) continue;
-    const ga = Math.abs(Math.hypot(A[i], A[i + 2]) - k.hole(ya)), gb = Math.abs(Math.hypot(A[j], A[j + 2]) - k.hole(yb)), t = ga / (ga + gb || 1), d = k.rim + RIM - ya - (yb - ya) * t; if (d <= 0) continue;
-    if (d > .03 && c.age < .05) { const o = side[a] * most >= 0 ? b : a, q = o * 3, r = Math.hypot(A[q], A[q + 2]) || 1e-6, to = k.hole(A[q + 1]) - GAP * -side[o]; side[o] = -side[o]; A[q] *= to / r; A[q + 2] *= to / r; moved.add(o); continue; } // 一開始就穿在壁上的（舊存檔）：收回多數那一邊
+    const ga = Math.abs(wide(k, A[i], A[i + 2]) - k.hole(ya)), gb = Math.abs(wide(k, A[j], A[j + 2]) - k.hole(yb)), t = ga / (ga + gb || 1), d = k.rim + RIM - ya - (yb - ya) * t; if (d <= 0) continue;
+    if (d > .03 && c.age < .05) { const o = side[a] * most >= 0 ? b : a, q = o * 3, r = wide(k, A[q], A[q + 2]) || 1e-6, to = k.hole(A[q + 1]) - GAP * -side[o]; side[o] = -side[o]; A[q] *= to / r; A[q + 2] *= to / r; moved.add(o); continue; } // 一開始就穿在壁上的（舊存檔）：收回多數那一邊
     const f = Math.min(d, .006) / ((1 - t) ** 2 + t * t); A[i + 1] += f * (1 - t); A[j + 1] += f * t; moved.add(a); moved.add(b); rim.add(a); rim.add(b); }
   for (const i of moved) { const j = i * 3, x = p[j], y = p[j + 1], z = p[j + 2]; apply(k.from, A[j], A[j + 1], A[j + 2], p, j); const g = rim.has(i) ? .2 : .8; v[j] = (v[j] + (p[j] - x) / STEP) * g; v[j + 1] = (v[j + 1] + (p[j + 1] - y) / STEP) * g; v[j + 2] = (v[j + 2] + (p[j + 2] - z) / STEP) * g; hit++; }
   if (hit - rim.size > 3) for (let i = 0; i < C * 3; i++) v[i] *= .7; // 塞在桶裡、皺在一起的紙，自己摩擦自己，很快就不動了
@@ -26,7 +26,7 @@ function wall(c, k, was) {
 }
 // 補出來的點夾在 81 個點中間，曲面會往外鼓一點：四周的點都在同一邊，它也留在那一邊。a 是以 o 為原點的 17×17 個點
 export function trim(a, o, cups) {
-  for (const k of cups) { const at = (i, q) => { apply(k.to, a[i * 3] + o.x, a[i * 3 + 1] + o.y, a[i * 3 + 2] + o.z, q, 0); return Math.hypot(q[0], q[2]); }, q = [0, 0, 0], sideOf = i => { const r = at(i, q); return q[1] <= k.low || q[1] >= k.rim ? 0 : r < k.hole(q[1]) ? 1 : -1; };
+  for (const k of cups) { const at = (i, q) => { apply(k.to, a[i * 3] + o.x, a[i * 3 + 1] + o.y, a[i * 3 + 2] + o.z, q, 0); return wide(k, q[0], q[2]); }, q = [0, 0, 0], sideOf = i => { const r = at(i, q); return q[1] <= k.low || q[1] >= k.rim ? 0 : r < k.hole(q[1]) ? 1 : -1; };
     for (let n = 0; n < M; n++) for (let i = 0; i < M; i++) { if (!(n % 2 || i % 2)) continue; let s = 0; for (const x of i % 2 ? [i - 1, i + 1] : [i]) for (const z of n % 2 ? [n - 1, n + 1] : [n]) { const u = sideOf(z * M + x); s = u; if (!u) break; } if (!s) continue; const e = n * M + i, r = at(e, q); if (q[1] <= k.low || q[1] >= k.rim) continue; const R = k.hole(q[1]), to = s > 0 ? Math.min(r, R - GAP / 2) : Math.max(r, R + GAP / 2); if (to === r) continue; apply(k.from, q[0] * to / r, q[1], q[2] * to / r, q, 0); a[e * 3] = q[0] - o.x; a[e * 3 + 1] = q[1] - o.y; a[e * 3 + 2] = q[2] - o.z; } }
 }
 // 走一步。pins：被捏住的點 → 位置；ghost：還在盒子裡，先不碰撞

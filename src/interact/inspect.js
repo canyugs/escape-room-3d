@@ -30,7 +30,7 @@ export function create(ctx) {
     else if (exit === 'toss') { const c = world.camera; world.scene.add(o); o.position.copy(c.position).addScaledVector(c.getWorldDirection(new V()), .3).y -= .12; pickup.done(); pickup.settleAll(); pickup.into(o); }
     else if (exit === 'shelf') { pickup.shed(); books().shelve(o); pickup.done(); pickup.settleAll(); ctx.sound('putdown_wood', o); world.shadows(); } else pickup.back(); };
   const shut = () => { books().close(); cur.reading = false; ctx.swap(main); fit(); };
-  const tools = { get inside() { return cur?.inside; }, look(p, z) { cur.inside = !!p; cur.goal = p ? aim(p) : cur.front.clone(); cur.up = rise(cur.goal, cur.stand); cur.zoom = p ? z : 1; cur.pan.set(0, 0); }, refresh() { closeup.stale = true; }, leave: how => out(how)(),
+  const tools = { get inside() { return cur?.inside; }, get hand() { return cur?.hand; }, look(p, z) { cur.inside = !!p; cur.goal = p ? aim(p) : cur.front.clone(); cur.up = rise(cur.goal, cur.stand); cur.zoom = p ? z : 1; cur.pan.set(0, 0); }, refresh() { closeup.stale = true; }, leave: how => out(how)(),
     // 眼前的東西換成另一個（面紙撕開之後）
     swap(o) { pivot.remove(cur.o); pivot.add(o); o.position.set(0, 0, 0); o.quaternion.identity(); cur.o = o; cur.first = null; closeup.stale = true; },
     // 樣子變了（紙團攤開）：照新的大小與擺法重新取景；null 就是回到原本的
