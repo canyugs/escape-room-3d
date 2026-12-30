@@ -233,6 +233,15 @@ export async function createPhysics(ctx) {
       this.drag(i, on || i.under?.size /* 被壓著的紙動不了 */ ? 1 : Math.round(T.MathUtils.clamp((this.time - (i.since ?? this.time) - 5) / 3, 0, 1) * 8) / 8);
     },   // 沒人碰它、也沒被撞，卻動了五秒以上（圓的東西慢慢滾、卡著搖）：阻力漸漸加大
     stir(i, self) { if (!self) { i.since = i.here = this.since = this.time; i.tries = i.nudged = 0; } if (i.spot) i.spot.t = 0; i.calm = false; this.drag(i, 0); }, drag(i, k) { if (i.k === k || !i.damp) return; i.k = k; i.fly = false; i.body.setLinearDamping(i.damp[0] + (12 - i.damp[0]) * k); i.body.setAngularDamping(i.damp[1] + (30 - i.damp[1]) * k); },
+    // 讀檔後姿勢也擺好了：身體直接放到定位、椅子直接算有人坐著，整個房間再一起睡著。讓 update() 自己補的話，身體會從存檔的位置一路滑過去，把椅子推醒，本來靜止的整桌東西就跟著滑
+    land() {
+      const seat = live.get(props.chair), rides = !!player.seat?.node;
+      if (seat && seat.rider.isEnabled() !== rides) { seat.rider.setEnabled(rides); seat.body.recomputeMassPropertiesFromColliders(); }
+      this.pose = null;   // 當作剛換姿勢：直接放過去，不用滑的
+      for (const i of live.values()) if (i.body.isEnabled()) i.body.wakeUp();
+      this.fresh = true;
+      this.update(.001);
+    },
     // 每一樣都在原地待滿 2.5 秒了，引擎卻還不讓誰睡：全部一起睡。卡在縫裡彈個不停的，十二秒沒有人碰也算
     nap() {
       if (this.shots?.busy) return;

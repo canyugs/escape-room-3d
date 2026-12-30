@@ -90,8 +90,8 @@ export async function start({ phone, cx, group, p, E, W, shot, until, calm, T, l
       await pose(); await calm(() => room.player.low); await out('蹲著', phone ? '站起來' : 'C 站起來', '#pose', 'KeyC');
       const modes = { 近看: ['mug', 'inspect', '放回原位'], 看書: ['magazine', 'inspect', '闔上', '翻開來看'], 電視: ['tv', 'tv', '離開'], 電腦: [[-.4, -.6], 'computer', '離開'], 畫畫: [[-.6, -.6], 'draw', '離開'], 勞作: ['', 'staples', '離開'] };
       for (const [what, [prop, id, leave, first]] of Object.entries(modes)) { await E(() => room.reset()); if (Array.isArray(prop)) { await face(id === 'draw' ? 'drawing' : id, prop); await aim(what); await hit(); } else await E(k => { k ? room.act(room.world.props[k]) : room.I.staples.bring(); }, prop); await until(id => room.mode?.id === id, id); await W(500); if (first) { await btn(first); await until(() => room.I.books.reading && !room.I.books.reading.turning); }
-        const b = p.locator('#bar button', { hasText: leave }).first(); if (!await b.isVisible()) throw Error(what + '：沒有「' + leave + '」'); const r = await b.boundingBox(), v = p.viewportSize(); if (r.x < 0 || r.y < 0 || r.x + r.width > v.width || r.y + r.height > v.height) throw Error(what + '：「' + leave + '」超出畫面');
-        await btn(leave); await until(() => !room.I.books.reading); if (first) await btn('放回原位'); await until(() => !room.mode); n.push(what); }
+        const b = p.locator('#bar button, #bench button', { hasText: leave }).first(); if (!await b.isVisible()) throw Error(what + '：沒有「' + leave + '」'); const r = await b.boundingBox(), v = p.viewportSize(); if (r.x < 0 || r.y < 0 || r.x + r.width > v.width || r.y + r.height > v.height) throw Error(what + '：「' + leave + '」超出畫面');
+        await (phone ? b.tap() : b.click()); await until(() => !room.I.books.reading); if (first) await btn('放回原位'); await until(() => !room.mode); n.push(what); }
       await bare([[.1, 1.2], [.1, .3, -1]]); await E(() => { leaf.hold(leaf.paper()); }); await sheetKey(); await until(() => room.I.scraps.cutting); await btn('不撕了'); await until(() => !room.I.scraps.cutting); await E(() => room.reset()); n.push('撕紙'); return n.join('、'); });
   }
 }

@@ -27,6 +27,7 @@ export function createSave(ctx) {
     } else restore(initial);
     ctx.physics.update(.001);
     ctx.posture.load(saved?.pose);
+    if (saved) ctx.physics.land();
     player.jump();
   }
   function begin() {   // 從這裡開始才寫存檔

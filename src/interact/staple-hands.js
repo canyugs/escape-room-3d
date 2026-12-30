@@ -7,9 +7,9 @@ const SIZE = SHEET.size, RAD = Math.PI / 180;
 // MOST is the longest pull a well-held row can ask for, PRESS mm of pushing before a short piece may bend a leg aside
 const PULL = 7, MOST = 18, SHOVE = 2.5, PRESS = 5, ALONG = Math.cos(25 * Math.PI / 180);
 export function createHands(ctx, now, bench) {
-  const { mat } = now, { others, moved, free, set, onBoard, pan, look, zoom, pick, plane, point, steep, mark, weld, spin } = bench, draw = bench.draw;
+  const { mat } = now, { others, moved, free, set, onBoard, pan, look, zoom, pick, plane, point, steep, mark, weld, spin, take, cut, discard, never, begin, note, tools } = bench, draw = bench.draw;
   const fingers = new Map(); const angle = () => { const [a, b] = [...fingers.values()]; return [Math.atan2(b.y - a.y, b.x - a.x), Math.hypot(b.x - a.x, b.y - a.y), (a.x + b.x) / 2, (a.y + b.y) / 2]; };
-  const grab = (f, h) => { if (now.B.sel !== h.row) mark(h.row); now.B.tap = { row: h.row, z: G.dot(G.add(h.at.toArray(), h.row.p, -1), G.rot(h.row.q, [0, 0, 1])) }; now.B.hand = { id: f.id, row: h.row, g: h.g, plane: plane(h.at), off: G.add(h.row.p, h.at.toArray(), -1), want: [...h.row.p], start: [...h.row.p], hit: [] }; };
+  const grab = (f, h, on) => { if (!on) begin(); if (now.B.sel !== h.row) mark(h.row); now.B.tap = { row: h.row, z: G.dot(G.add(h.at.toArray(), h.row.p, -1), G.rot(h.row.q, [0, 0, 1])) }; now.B.hand = { id: f.id, row: h.row, g: h.g, plane: plane(h.at), off: G.add(h.row.p, h.at.toArray(), -1), want: [...h.row.p], start: [...h.row.p], hit: [] }; };
   const drop = () => { const H = now.B.hand; now.B.hand = null; if (!H) return; if (H.soft && !free(H.g.rows, others(H.g))) set(H.g, H.safe); /* a leg left half bent springs back */ if (weld(H.g)) { ctx.sound('pin', mat, .7); ctx.rebar(); } now.B.dirty = true; };
   const held = g => g.pin || [...fingers.values()].some(f => f.on === g && f.id !== now.B.hand?.id);
   // What comes along when row is pulled along u, and how strongly the rest holds on to it. Rows that cannot slide past each other move together
@@ -31,7 +31,7 @@ export function createHands(ctx, now, bench) {
   const work = () => { const H = now.B.hand; if (!H || H.wait) return; const { row, g } = H, d = G.add(H.want, row.p, -1), l = Math.hypot(...d);
     if (g.rows.length > 1 && held(g)) { // held down: a pull has to be free geometrically, then stronger than the grip
       if (l < 1 || H.tried && Math.hypot(...G.add(H.want, H.tried, -1)) < .5) return; H.tried = [...H.want]; const o = peel(g, row, d.map(x => x / l)); if (!o || l < o.need) return; const safe = o.M.map(r => ({ p: r.p, q: r.q }));
-      g.rows = g.rows.filter(r => !o.M.includes(r)); H.g = { rows: o.M }; H.soft = o.soft; H.safe = safe; H.stuck = null; now.B.g.push(H.g); split(g); ctx.sound('hit_metal', mat, .45); ctx.rebar(); return; }
+      g.rows = g.rows.filter(r => !o.M.includes(r)); H.g = { rows: o.M }; H.soft = o.soft; H.safe = safe; H.stuck = null; now.B.g.push(H.g); split(g); note(); ctx.sound('hit_metal', mat, .45); ctx.rebar(); return; }
     if (l < .02 || H.stuck && Math.hypot(...G.add(H.want, H.stuck, -1)) < (l > PRESS ? .8 : .3)) return;
     const o0 = others(g), flat = Math.abs(d[1]) < l * .5, roomy = !!H.bent && Math.hypot(...G.add(row.p, H.bent, -1)) < .5, /* the others have just made room for it right here */ way = H.soft || roomy ? along(row, d.map(x => x / l)) : null, v = way ? way.map(x => x * Math.min(5, G.dot(way, d))) : d.map(x => x * Math.min(1, 5 / l)), firm = !flat || H.hit.length && H.hit.every(held), ease = (rows, bend) => {
       H.home ||= new Map(o0.map(r => [r, r.p]));
@@ -56,10 +56,14 @@ export function createHands(ctx, now, bench) {
   // Rows that no longer touch the rest of their assembly become assemblies of their own
   const split = g => { const parts = G.parts(g.rows); now.B.dirty = true; if (parts.length < 2) return; g.rows = parts[0]; for (const rows of parts.slice(1)) now.B.g.push({ rows, pin: g.pin }); };
   const follow = f => { const p = point(now.B.hand, f.x, f.y); if (!p) return; const w = G.add(p.toArray(), now.B.hand.off); w[0] = T.MathUtils.clamp(w[0], -SIZE[0] / 2, SIZE[0] / 2); w[1] = T.MathUtils.clamp(w[1], -5, 70); w[2] = T.MathUtils.clamp(w[2], -SIZE[1] / 2, SIZE[1] / 2); now.B.hand.want = w; };
+  // The arrow keys push and pull like a slow finger: every press takes the hand a little further, and letting go of the key lets go of the row
+  const nudge = ([x, y], mm) => { const r = now.B.sel; if (!r || fingers.size) return; const H = now.B.hand, v = new T.Vector3(...r.p); if (H?.id !== 'key') grab({ id: 'key' }, { row: r, g: now.B.g.find(g => g.rows.includes(r)), at: v }); const a = Math.round(now.B.az / (Math.PI / 2)) * Math.PI / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)); now.B.hand.want = G.add(now.B.hand.want, steep() ? [x * c + y * s, 0, y * c - x * s] : [x * c, -y, -x * s], mm); };
+  // Let go of a row over its box and it is back inside. One pulled out by this very finger was never taken
+  const put = (f, type) => { const H = now.B.hand; if (type === 'pointercancel' || !f.far || !tools.over(f.x, f.y)) return drop(); if (H.g.rows.length > 1) { drop(); return ctx.ui.think('還接在一起呢。'); } if (f.taken === now.B.past.length) never(); else discard(); now.B.hand = null; };
   // Carrying a loose part to the edge of the screen brings the rest of the mat into view
   const roam = dt => {
     const H = now.B.hand, f = H && fingers.get(H.id);
-    if (!f || H.wait || fingers.size > 1 || !steep() || held(H.g) || Math.hypot(f.x - f.from[0], f.y - f.from[1]) < 24) return;
+    if (!f || H.wait || fingers.size > 1 || !steep() || held(H.g) || tools.over(f.x, f.y) || Math.hypot(f.x - f.from[0], f.y - f.from[1]) < 24) return;
     const m = Math.min(innerWidth, innerHeight) * .06, out = (v, l) => Math.max(0, v - l + m) - Math.max(0, m - v), x = out(f.x, innerWidth), y = out(f.y, innerHeight);
     if (!x && !y) return;
     const k = 15 * dt;
@@ -67,17 +71,25 @@ export function createHands(ctx, now, bench) {
     follow(f);
   };
   const pointer = (type, e) => {
-    if (type === 'wheel') { const a = T.MathUtils.clamp(e.deltaY, -120, 120); if (now.B.hand && !held(now.B.hand.g)) return spin(a / 40 * RAD); return zoom(now.B.dist * Math.exp(a * .0016), e.clientX, e.clientY); }
+    if (type === 'wheel') { const a = T.MathUtils.clamp(e.deltaY, -120, 120); if (now.B.hand && now.B.hand.id !== 'key' && !held(now.B.hand.g)) return spin(a / 40 * RAD); return zoom(now.B.dist * Math.exp(a * .0016), e.clientX, e.clientY); }
     if (type === 'down') {
       if (e.pointerType === 'mouse' && e.button) { fingers.set(e.pointerId, { id: e.pointerId, x: e.clientX, y: e.clientY, slide: true }); return; }
-      const h = now.B.cut ? null : pick(e.clientX, e.clientY), f = { id: e.pointerId, x: e.clientX, y: e.clientY, from: [e.clientX, e.clientY], on: h?.g, h };
+      const { clientX: x, clientY: y } = e, f = { id: e.pointerId, x, y, from: [x, y] }, one = [...fingers.values()][0]; if (now.B.hand?.id === 'key') drop();
+      // The box, the break and the arc come before the view, and the arc before a row that only lies near the finger. A second finger beside the one that turns the arc does nothing
+      if (one?.arc) f.idle = true; else if (one) one.box = one.snap = null; else { f.box = !now.B.cut && tools.box(x, y); f.snap = now.B.cut && tools.snap(x, y); f.arc = !f.box && (tools.arc(x, y, true) || tools.arc(x, y) && !pick(x, y, true)); if (f.arc) { begin(); f.a = tools.angle(x, y); } }
+      const h = now.B.cut || f.box || f.arc || f.idle ? null : pick(x, y); f.on = h?.g; f.h = h;
       fingers.set(e.pointerId, f);
+      if (f.box || f.arc || f.snap || f.idle) return;
       const H = now.B.hand;
       if (fingers.size === 1) { if (h) grab(f, h); } else if (fingers.size === 2) { now.B.two = angle(); if (H && h && h.g !== H.g) { if (H.row.p.every((v, i) => Math.abs(v - H.start[i]) < .3)) grab(f, h); } else if (H && h && h.row !== H.row && !g0(H)) { H.wait = now.B.duo = true; for (const x of fingers.values()) x.sx = x.x, x.sy = x.y; } }
       return;
     }
-    const f = fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY; if (f.slide && type === 'move') return pan(f.x, f.y, dx, dy);
-    if (type === 'up') { fingers.delete(e.pointerId); if (now.B.duo) { now.B.duo = null; if (now.B.hand) now.B.hand.wait = false; } if (now.B.hand?.id === e.pointerId) drop(); return; }
+    const f = fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY; f.far ||= !!f.from && Math.hypot(f.x - f.from[0], f.y - f.from[1]) >= 6; if (f.slide && type === 'move') return pan(f.x, f.y, dx, dy);
+    if (type === 'up') { fingers.delete(e.pointerId); if (now.B.duo) { now.B.duo = null; if (now.B.hand) now.B.hand.wait = false; } if (now.B.hand?.id === e.pointerId) put(f, e.type); return; }
+    if (f.idle) return;
+    if (f.arc) { const a = tools.angle(f.x, f.y), d = a - f.a; f.a = a; return spin(-Math.atan2(Math.sin(d), Math.cos(d))); }
+    if (f.snap) { if (f.near ||= Math.hypot(f.x - f.from[0], f.y - f.from[1]) >= 3) { /* a few staples are only a few pixels from far away */ const n = tools.count(f); if (n !== now.B.cut.n) cut(n); } return; }
+    if (f.box) { if (!f.far) return; const h = take(f.box.k || undefined, [f.x, f.y]); f.box = null; if (!h) { f.idle = true; return; } f.on = h.g; f.h = h; f.taken = now.B.past.length; grab(f, h, true); }
     // Two fingers on two rows of one part: if one rests while the other moves, the resting one holds and the other pulls. If both move, they turn the part
     if (now.B.duo === true) {
       const [a, b] = [...fingers.values()].map(x => [Math.hypot(x.x - x.sx, x.y - x.sy), x]).sort((a, b) => b[0] - a[0]);
@@ -94,5 +106,5 @@ export function createHands(ctx, now, bench) {
       return;
     }
     if (!now.B.hand) { now.B.az -= dx * .006; now.B.el = T.MathUtils.clamp(now.B.el + dy * .006, 6 * RAD, 85 * RAD); now.B.goal = null; const top = steep(); if (top !== now.B.top) { now.B.top = top; ctx.rebar(); } look(); } }, g0 = H => H.g.pin;
-  return { fingers, drop, held, pointer, roam, work };
+  return { fingers, drop, held, pointer, nudge, roam, work };
 }

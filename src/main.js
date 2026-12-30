@@ -34,14 +34,16 @@ import { create as scraps } from './interact/scraps.js';
 import { create as toss } from './interact/toss.js';
 import { create as band } from './interact/band.js';
 import { create as gun } from './interact/gun.js';
-import { create as darts } from './interact/darts.js';
+import { create as darts } from './interact/darts.js'; import { create as tally } from './interact/tally.js';
 const Q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches;
 const files = import.meta.glob('./modules/*/index.js'), modules = {}; await Promise.all(Object.entries(files).map(async ([p, f]) => { modules[p.split('/')[2]] = await f(); })); const boot = window.roomLoad; boot.code();   // 沒下載到就停在讀取條，由 boot.js 顯示「重試」
 const quality = store.get(KEY + '-q') || (touch ? 'low' : 'high'), world = (await Promise.all([createWorld($('#stage'), config, quality), loadEngine()]))[0], { camera, renderer } = world, audio = modules.audio?.createAudio?.(); audio?.setMuted(store.get(KEY + '-mute') === '1');
 const names = { phone: '手機', water_cup: '水杯', magazine: '雜誌', paper_ball: '紙團', mug: '馬克杯', pencil: '鉛筆', pen_cup: '筆筒', scissors: '剪刀', tape_roll: '膠帶', chopstick_gun: '筷子槍', notebook: '筆記本', key_ring: '鑰匙圈', rubber_band: '橡皮筋', alarm_clock: '鬧鐘', headphones: '耳機', tissue_box: '面紙盒', tissue: '面紙', waste_bin: '垃圾桶', slippers: '拖鞋', cushion: '抱枕', photo_frame: '相框', wood_block: '積木', bowling_ball: '保齡球', remote: '遙控器', book: '書', plant: '盆栽' };
-const regs = new Map(), toast = m => { const t = $('#toast'); if (!m) return t.classList.remove('on'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); }; let amb = null;
+const regs = new Map(), toast = m => { const t = $('#toast'); if (!m) return t.classList.remove('on'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); };
+// What the player would think at the moment: what is missing, or why it cannot be done. Thinking the same again only keeps it there longer
+const think = m => { const t = $('#think'); if (!t.matches('.on') || t.textContent !== m) t.textContent = m; t.classList.add('on'); clearTimeout(think.t); think.t = setTimeout(() => t.classList.remove('on'), 2600); }; let amb = null;
 const player = createPlayer(world, () => audio?.play('footstep', { volume: .35 }));
-const ctx = { world, config, coarse: touch, game: { mode: null, target: null, started: false, fresh: false } /* 現在的情況：在哪個畫面、指著什麼、進房間了沒、還沒走過 */, modules, audio, player, names, ui: { toast }, register(o, api) { if (o) { regs.set(o, api); o.userData.pick = true; } }, unregister: o => regs.delete(o), sound: (n, o, volume = .8) => audio?.play(n, { volume, position: o?.getWorldPosition?.(new T.Vector3()) }), ambience() { amb?.stop(); amb = audio?.loop(world.L.night ? 'room_night' : 'room_day', { volume: .35 }); },
+const ctx = { world, config, coarse: touch, game: { mode: null, target: null, started: false, fresh: false } /* 現在的情況：在哪個畫面、指著什麼、進房間了沒、還沒走過 */, modules, audio, player, names, ui: { toast, think }, register(o, api) { if (o) { regs.set(o, api); o.userData.pick = true; } }, unregister: o => regs.delete(o), sound: (n, o, volume = .8) => audio?.play(n, { volume, position: o?.getWorldPosition?.(new T.Vector3()) }), ambience() { amb?.stop(); amb = audio?.loop(world.L.night ? 'room_night' : 'room_day', { volume: .35 }); },
   viewFrom(pos, to, up) { const o = new T.PerspectiveCamera(); if (up) o.up.copy(up); o.position.copy(pos); o.lookAt(to); return { pos: pos.clone(), quat: o.quaternion.clone() }; } }, { game } = ctx;
 Object.assign(SPEC, WEIGHT);
 Object.assign(names, NAMES);
@@ -90,6 +92,7 @@ I.movable = movable(ctx);
 I.toss = toss(ctx);
 I.band = band(ctx);
 I.darts = darts(ctx);
+I.tally = tally(ctx);
 I.gun = gun(ctx);
 I.staples = staples(ctx);
 I.boxes = boxes(ctx);

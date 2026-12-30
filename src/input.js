@@ -81,6 +81,7 @@ export function createInput(ctx, eyes, act) {
     if (game.mode) {
       if (e.key === 'Escape') return game.mode.esc ? game.mode.esc() : ctx.leave();
       if (e.target.tagName === 'BUTTON' && /Enter|Space/.test(e.code)) return;
+      if (e.code === 'Tab' && game.mode.tabs) return; // the buttons of this one can be walked through
       if (game.mode.key) {
         if (e.isComposing || e.keyCode === 229) return;
         if (game.mode.text?.() && (e.key.length === 1 && !e.ctrlKey && !e.metaKey || e.key === 'Process')) return;

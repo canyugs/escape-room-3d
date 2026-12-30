@@ -1,7 +1,8 @@
 // 飛鏢和靶：尖的東西照當下的角度和速度，插得進麻纖維就停在那裡；角度太斜、太慢、撞到鐵絲或外框就照物理彈開。
 // 不吸附、不扶正：插住的就是碰到靶那一刻的樣子。插著的東西被撞得夠用力會掉下來。
 import * as T from 'three'; import { CHAIR, ITEM, SOLID } from '../common.js';
-const V = T.Vector3, Q = T.Quaternion, FACE = .038, WIDE = .2235, OUT = .12, PULL = .03;   // FACE、WIDE：靶面離牆多遠、多大；OUT、PULL：拔下來要多久、先直直退多遠（公尺）
+export const FACE = .038;
+const V = T.Vector3, Q = T.Quaternion, WIDE = .2235, OUT = .12, PULL = .03;   // FACE、WIDE：靶面離牆多遠、多大；OUT、PULL：拔下來要多久、先直直退多遠（公尺）
 // 插得住的條件：針跟靶面垂直線差幾度以內、往靶裡的速度、插多深（公尺，愈快愈深）
 const POINT = { dart: { tilt: 40, min: 2.5, deep: [.006, .012] }, pencil: { tilt: 20, min: 6, deep: [.003, .005] } };
 export function create(ctx) {
@@ -17,7 +18,7 @@ export function create(ctx) {
   // 飛的時候每一步：尾翼把鏢轉向它前進的方向；針尖這一步會碰到靶面，就看插不插得住
   const v = new V(), w = new V(), q = new Q(), f = new V(), tip = new V(), c = new V(), fly = (o, i, h) => { const b = i.body, t = tips.get(o); if (i.grip || b.isSleeping() || !b.isEnabled()) return; v.copy(b.linvel()); const n = v.length(); if (n < 1.5) return; q.copy(b.rotation()); f.copy(t.f).applyQuaternion(q); if (t.dart) { w.copy(b.angvel()); c.crossVectors(f, v).divideScalar(n); w.addScaledVector(c, 4 * n * n * h).multiplyScalar(Math.max(0, 1 - 2.4 * n * h)); b.setAngvel(w, true); }
     if (!board) return; tip.copy(t.p).applyQuaternion(q).add(b.translation()); board.getWorldPosition(c); const face = c.z + FACE; v.copy(b.velocityAtPoint(tip)); if (v.z > -t.min || tip.z < face - .012 || tip.z + v.z * h > face + .003 || -f.z < Math.cos(t.tilt * Math.PI / 180)) return; tip.addScaledVector(v, (face - tip.z) / v.z); if (Math.hypot(tip.x - c.x, tip.y - c.y) > WIDE) return; ray.set(w.copy(tip).addScaledVector(f, -.02), f); ray.far = .05; if (ray.intersectObject(board, true)[0]?.object.material.name !== 'sisal') return;
-    const deep = t.deep[0] + (t.deep[1] - t.deep[0]) * Math.min(1, (-v.z - t.min) / 5), p = tip.clone().addScaledVector(f, deep).sub(w.copy(t.p).applyQuaternion(q)); b.setLinvel({ x: 0, y: 0, z: 0 }, false); b.setAngvel({ x: 0, y: 0, z: 0 }, false); b.setEnabled(false); i.bang = null; o.userData.fall = null; if (o.parent !== scene) scene.attach(o); o.position.copy(p); o.quaternion.copy(q); spots.set(o, { p, q: q.clone(), deep }); api.stuck++; queue.push(() => { if (api.holds(o)) { ctx.sound('pin', o, .9); ctx.sound('hit_soft', o, .5); world.shadows(); ctx.save(); } }); };
+    const deep = t.deep[0] + (t.deep[1] - t.deep[0]) * Math.min(1, (-v.z - t.min) / 5), p = tip.clone().addScaledVector(f, deep).sub(w.copy(t.p).applyQuaternion(q)); b.setLinvel({ x: 0, y: 0, z: 0 }, false); b.setAngvel({ x: 0, y: 0, z: 0 }, false); b.setEnabled(false); i.bang = null; o.userData.fall = null; if (o.parent !== scene) scene.attach(o); o.position.copy(p); o.quaternion.copy(q); spots.set(o, { p, q: q.clone(), deep }); api.stuck++; ctx.interact.tally?.stuck(o, tip.x - c.x, tip.y - c.y); queue.push(() => { if (api.holds(o)) { ctx.sound('pin', o, .9); ctx.sound('hit_soft', o, .5); world.shadows(); ctx.save(); } }); };
   const api = { stuck: 0, spots, tip: o => tips.get(o),
     // 鏢桿只有幾公釐粗，視線離它 1.5 公分以內就是在看它；被擋住的不算（far：視線碰到東西的距離）
     near(r, far) { let best = null, bd = .015 ** 2; for (const [o, t] of tips) { if (!t.dart || !o.visible) continue; const q = o.getWorldQuaternion(new Q()), a = t.p.clone().applyQuaternion(q).add(o.getWorldPosition(new V())), b = a.clone().addScaledVector(f.copy(t.f).applyQuaternion(q), -t.long), at = new V(), d = r.distanceSqToSegment(a, b, at); if (d < bd && at.distanceTo(r.origin) < far + .02) { bd = d; best = o; } } return best; },

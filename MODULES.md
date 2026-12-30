@@ -180,6 +180,14 @@ To add another paper item, give the flow a source and a sheet. Nothing in `toss.
 - Pointed items are thrown tip first (`sharp()` and `ahead()` in `pickup.js`). The save keeps where each one is stuck.
 - `physics/furniture.js` fills the 3 cm gaps between the bed and the two walls, so that a fallen dart stays within reach.
 
+`src/interact/tally.js` (`interact.tally`) keeps the score and `src/interact/slate.js` draws it on the chalkboard beside the board.
+
+- `points(x, y)` takes the tip's offset from the bull in metres. The ring radii are measured from `dartboard.glb`; change both together.
+- `pickup` reports a dart leaving the hand (`thrown`), `darts.js` reports where a tip went in (`stuck`). Neither changes the flight. A dart counts when it is thrown within `NEAR` of the bull, straight or along its arc. If it comes to rest, falls below the board or is picked up first, it scores 0.
+- Three darts make a round. The scores stay until the next dart leaves the hand toward the board. A dart that is pulled out and thrown again is the next throw, and one that drops out later keeps its score.
+- The chalkboard is one mesh and one canvas texture, redrawn only when the scores change (`sign.writes` counts it).
+- The save holds the scores of the round. A save without them gives an empty chalkboard.
+
 ## Staple craft
 
 `src/interact/staples.js` (`interact.staples`) is the staple craft: a box of rows in the top desk drawer, a cutting mat on the desk and a bench view of that mat. The bench is in `staple-bench.js`, the fingers on it in `staple-hands.js`, textures and row shapes in `staple-look.js`. `src/interact/staple-geometry.js` holds the geometry only, in millimetres, and imports nothing.
