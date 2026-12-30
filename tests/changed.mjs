@@ -108,6 +108,6 @@ if (process.argv[1]?.endsWith('changed.mjs')) {
   const { why, all, groups } = pick(base), run = partsOf(groups), slow = LONG.filter(g => groups.includes(g)); console.log(`跟 ${git('log', '-1', '--format=%h %s', base).trim()} 比，改了 ${why.length} 個檔案`);
   for (const { f, groups: g } of why) console.log(`  ${f} → ${!g ? '全部' : g.length ? g.join('、') : '不用跑'}`);
   console.log(!run.length ? '沒有要跑的檢查' : `要跑 ${run.length} 組，全部是 ${PARTS.length} 組${all ? '' : '：' + groups.filter(g => !slow.includes(g)).join('、')}`);
-  if (slow.length) console.log(`另外這幾組要十分鐘以上，請指名跑：${slow.flatMap(g => DEVICES.map(d => `node tests/site.mjs ${d} ${g}`)).join('；')}`);
+  if (slow.length) console.log(`另外這幾組各約九分鐘，請指名跑：${slow.flatMap(g => DEVICES.map(d => `node tests/site.mjs ${d} ${g}`)).join('；')}`);
   if (!list && run.length) for (const a of [['node_modules/vite/bin/vite.js', 'build'], ['settle.js'], ['tests/all.mjs', 'only', ...run]]) if (spawnSync(process.execPath, a, { cwd: HERE, stdio: 'inherit' }).status) process.exit(1);
 }

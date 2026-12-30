@@ -67,7 +67,7 @@ export function createComputer(options = {}) {
   const paper = canvas(784,384), p = paper.getContext('2d');
   let on=true, boot=.75, wallpaper=0, windows=[], drag=null;
   let note=0, notes=notesDefault(), caret=0, selection=0, composing='', noteScroll=0, editing=false;
-  let strokes=[], active=null, brush=0, size=1, erasing=false, points=0;
+  let strokes=[], cleared=null, active=null, brush=0, size=1, erasing=false, points=0;
   let blink=0, lastMinute=-1, displayTime=new Date(), gameFrame=0;
   let rowSource=null, rowCache=[];
 
@@ -380,11 +380,14 @@ export function createComputer(options = {}) {
       if(color>=0 && color<colors.length) {brush=color;erasing=false;}
       else if(width>=0 && width<sizes.length) size=width;
       else if(x>=414&&x<519) erasing=!erasing;
-      else if(x>=529&&x<605&&strokes.length) {
-        points-=strokes.pop().xy.length/2;
+      else if(x>=529&&x<605&&(cleared||strokes.length)) {
+        if(cleared) {   // 剛清空：一次救回整張，跟桌上畫圖一樣
+          strokes=cleared;cleared=null;
+          points=strokes.reduce((n,s)=>n+s.xy.length/2,0);
+        } else points-=strokes.pop().xy.length/2;
         repaintPaper();changed();
       } else if(x>=616&&x<691&&strokes.length) {
-        strokes=[];points=0;repaintPaper();changed();
+        cleared=strokes;strokes=[];points=0;repaintPaper();changed();
       }
       frame.dirty();
       return;
@@ -392,7 +395,7 @@ export function createComputer(options = {}) {
     if(type==='down' && includes(x,y,40,125,784,384)) {
       if(points>=maxPoints || strokes.length>=maxStrokes) return;
       active={b:erasing?-1:brush,s:size,xy:[]};
-      strokes.push(active);
+      strokes.push(active);cleared=null;
       frame.sound('pencil');
     }
     if(!active || !['down','move','up'].includes(type)) return;
@@ -525,7 +528,7 @@ export function createComputer(options = {}) {
     wallpaper=Math.trunc(finite(state.wallpaper,0,themes.length-1));
     const defaults=notesDefault();
     notes=defaults.map((fallback,i)=>typeof state.notes?.[i]==='string'?state.notes[i].slice(0,maxNote):fallback);
-    active=null;drag=null;points=0;strokes=[];
+    active=null;drag=null;points=0;strokes=[];cleared=null;
     if(Array.isArray(state.strokes)){
       for(const item of state.strokes.slice(0,maxStrokes)){
         if(!Array.isArray(item?.xy)) continue;

@@ -1,8 +1,8 @@
 // 每一種檢查都會用到的手和眼睛：走過去、瞄準、按、拖、丟，還有量東西的方法。只有一種檢查用得到的，寫在那個檔案裡。
-import { waiter, waitUntil, settler, URL0, slow, within } from './browser.mjs'; import { REAL, EVERY, groupOf } from './checks.mjs';
+import { waiter, waitUntil, settler, URL0, slow, within } from './browser.mjs'; import { REAL, LONG, EVERY, groupOf } from './checks.mjs';
 export function tools(page) {
   const { name, phone, group, cx, p, out } = page;
-  const E = (f, a) => p.evaluate(f, a), W = waiter(p), shot = n => p.screenshot({ path: `tests/shots/${name}-${group}-${n}.png` }), until = waitUntil(p), calm = settler(p, until, W, REAL.includes(`${name} ${group}`));
+  const E = (f, a) => p.evaluate(f, a), W = waiter(p), shot = n => p.screenshot({ path: `tests/shots/${name}-${group}-${n}.png` }), until = waitUntil(p), calm = settler(p, until, W, REAL.includes(`${name} ${group}`) || LONG.includes(group));
   // 手一空、坐下或起身，手機右下角那排按鈕就會移位，而按鈕每 4 張畫面才更新一次。快轉之後、畫面很慢時，剛量好位置按鈕就移走，手指會點空；所以按之前先讓按鈕跟上房間現在的樣子
   const fresh = () => E(() => { window.room?.hud(); }), boxOf = async id => { await fresh(); return p.locator(id).boundingBox(); }; { const tap = p.tap.bind(p); p.tap = async (...a) => { await fresh(); return tap(...a); }; }
   // 記住現在按著什麼：滑鼠、鍵盤、手指。檢查在按著的時候失敗，後面放開的那行就跑不到，下一項會跟著失敗，所以 T 記下錯誤之後用 letGo 全部放開

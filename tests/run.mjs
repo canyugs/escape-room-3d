@@ -36,6 +36,6 @@ async function run(name, phone, group) {
   const ran = new Set(out.map(r => r[1])), lost = [...EVERY, ...GROUPS[group]].filter(n => !ran.has(n)); if (lost.length) { out.push([false, '清單上的檢查都有跑到', '少了 ' + lost.join('、')]); say(); }
   await cx.close(); return out.map(r => r[0]);
 }
-if (!part.length) console.log(`  沒有跑：${LONG.join('、')}（要十分鐘以上，指名才跑）`);
+if (!part.length) console.log(`  沒有跑：${LONG.join('、')}（約九分鐘，指名才跑）`);
 const t = Date.now(), all = async d => { const res = []; for (const g of part.length ? part : Object.keys(GROUPS).filter(g => !LONG.includes(g))) { const s = Date.now(); res.push(...await run(d, d === '手機', g).catch(e => { console.log(`✗ [${d} ${g}] 中斷：${e.message}`); return [false]; })); console.log(`  [${d} ${g}] 共 ${((Date.now() - s) / 1000).toFixed(0)} 秒`); } return res; };
 const res = (await Promise.all(DEVICES.filter(d => !only || d === only).map(all))).flat(); await within(br.close(), 9000, '關閉瀏覽器').catch(() => {}); const f = res.filter(r => !r).length; console.log(`${res.length - f}/${res.length} 通過，${((Date.now() - t) / 1000).toFixed(0)} 秒`); process.exit(f ? 1 : 0);

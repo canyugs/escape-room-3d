@@ -49,7 +49,7 @@ export async function bowling({ T, E, W, until, calm, still, aim, hit, btn, shot
       const a = await see(); await E(() => { room.ctx.save(); room.flush(); }); await load(); await quiet(); same(a, await see(), .003, n + '：再存一次就不一樣'); } return '球離角落：' + said.join('、');
   });
   await T('保齡球：全部還原，球回角落，書和積木重新擺好', async () => {
-    await E(() => localStorage.clear()); await fresh(); const a = await see(); await grab(); await throwAt(.95); await W(600); await p.click('#menu'); await p.click('#gear'); await p.click('#reset'); await p.click('#reset'); await W(400); await quiet(); same(a, await see(), .001, '還原後不一樣');
-    await grab(); await p.click('#menu'); await p.click('#gear'); await p.click('#reset'); await p.click('#reset'); await W(400); await quiet(); if (await E(() => !!room.I.pickup.held)) throw Error('還在手上'); same(a, await see(), .001, '拿著時還原不一樣');
+    await E(() => localStorage.clear()); await fresh(); const a = await see(); await grab(); await throwAt(.95); await W(600); await p.click('#menu'); await p.click('#gear'); await p.click('#reset'); await p.click('#sure'); await W(400); await quiet(); same(a, await see(), .001, '還原後不一樣');
+    await grab(); await p.click('#menu'); await p.click('#gear'); await p.click('#reset'); await p.click('#sure'); await W(400); await quiet(); if (await E(() => !!room.I.pickup.held)) throw Error('還在手上'); same(a, await see(), .001, '拿著時還原不一樣');
   });
 }

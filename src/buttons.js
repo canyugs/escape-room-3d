@@ -46,13 +46,17 @@ export function createButtons(ctx, act, { leaveSeat, sheet }, { quality, flush, 
     b.oncontextmenu = e => e.preventDefault();
     b.onclick = () => { if (!used) I.pickup.rotate(Math.PI / 8); used = false; };
   } /* 點一下轉一格，按住往前傾倒 */ 
-  // 全部還原會清掉存檔，要按兩次：第一次變成紅色的「確定還原」，旁邊多一顆「取消」；按別的地方、關掉選單都算取消
+  // 全部還原會清掉存檔，要再按「確定還原」：原位換成「取消」，焦點也在那裡，連點、連按 Enter 都不會還原；按別的地方、關掉選單都算取消
   {
-    const b = $('#reset'), ask = on => { b.toggleAttribute('data-sure', on); $('#keep').hidden = !on; b.ariaLabel = b.title = on ? '再按一次確定還原' : '全部還原'; };
-    b.onclick = () => { if (!b.hasAttribute('data-sure')) return ask(true); ask(false); if (game.started) $('#help').close(); reset(); icons(); };
-    $('#keep').onclick = () => b.focus();
-    $('#help').addEventListener('click', e => { if (!e.target.closest('#reset')) ask(false); });
-    for (const n of ['cancel', 'close']) $('#help').addEventListener(n, () => ask(false));
+    const b = $('#reset'), keep = $('#keep'), sure = $('#sure');
+    let timer;
+    // 剛出現時先不能按：第一下要是按在右半邊，「確定還原」就在手指底下。還在連點就繼續等
+    const rest = () => { sure.ariaDisabled = 'true'; clearTimeout(timer); timer = setTimeout(() => sure.ariaDisabled = null, 700); };
+    const ask = on => { const mine = $('#wipe').contains(document.activeElement); b.hidden = on; keep.hidden = sure.hidden = !on; if (on) { rest(); keep.focus(); } else if (mine) b.focus(); };
+    b.onclick = () => ask(true);
+    sure.onclick = () => { if (sure.ariaDisabled) return rest(); ask(false); if (game.started) $('#help').close(); reset(); icons(); };
+    $('#help').addEventListener('click', e => { if (!keep.hidden && !e.target.closest('#reset,#sure')) ask(false); });
+    for (const n of ['cancel', 'close']) $('#help').addEventListener(n, () => { if (!keep.hidden) ask(false); });
   }
   $('#quality').ariaChecked = String(quality === 'high'); $('#quality').onclick = () => { store.set(KEY + '-q', quality === 'high' ? 'low' : 'high'); flush(); location.reload(); };
   const joy = $('#joy'), jm = e => {
