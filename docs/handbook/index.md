@@ -207,6 +207,7 @@
 | [One-handed play](terms-gameplay.md#單手操作one-handed-play) | 單手操作 | 還沒用到 |
 | [Oriented bounding box (OBB)](terms-controls.md#跟著轉的外框oriented-bounding-box-obb) | 跟著轉的外框 | 用過 |
 | [Origin / pivot / units](terms-visuals.md#原點與單位origin--pivot--units) | 原點與單位 | 用過 |
+| [Overdraw](terms-production.md#重複繪製overdraw) | 重複繪製 | 用過 |
 
 ## P
 

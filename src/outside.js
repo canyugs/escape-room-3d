@@ -10,15 +10,15 @@ vec3 tri(vec3 a,vec3 b,vec3 c,vec3 d){return a*(1.-night-dusk)+mix(b,c,dawn)*dus
 vec3 haze(){return tri(vec3(.66,.74,.80),vec3(.60,.37,.27),vec3(.56,.51,.50),vec3(.030,.030,.045));}`;
 export function createOutside(scene, model, terrace) {
   const u = { night: { value: 0 }, dusk: { value: 0 }, dawn: { value: 0 }, gain: { value: 1 } }, group = new T.Group(); group.name = 'outside_view';
-  const sky = new T.Mesh(new T.SphereGeometry(185, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  const sky = new T.Mesh(new T.SphereGeometry(185, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
     fragmentShader: skyColor + `uniform float gain;varying vec3 d;void main(){vec3 n=normalize(d);float y=max(n.y,0.),az=atan(n.x,-n.z);
 vec3 c=mix(haze(),tri(vec3(.16,.33,.62),vec3(.075,.115,.24),vec3(.15,.23,.38),vec3(.0035,.005,.013)),pow(smoothstep(0.,.75,y),.6));
 vec2 q=n.xz/(y+.22);float k=smoothstep(.5,.78,fbm(q*1.5+3.))*smoothstep(.02,.2,y);c=mix(c,tri(vec3(1.,.98,.95),vec3(.52,.32,.29),vec3(.66,.54,.52),vec3(.028,.026,.034)),k*.75);
 float s=max(dot(n,normalize(vec3(3.5,6.,-7.))),0.);c+=(1.-night-dusk)*(vec3(1.,.85,.6)*pow(s,24.)*.5+vec3(6.)*smoothstep(.9994,.9998,s));
 c+=dusk*mix(vec3(.62,.27,.10),vec3(.40,.27,.17),dawn)*exp(-y*5.)*pow(max(dot(normalize(n.xz+1e-5),normalize(vec2(mix(3.5,-3.5,dawn),-7.))),0.),3.);   // 太陽剛下去（剛要出來）的那一邊，地平線上比較亮
 for(int i=0;i<2;i++){float f=float(i),r=.035+.03*(1.-f)+.07*(fbm(vec2(az*(3.+f*2.)+f*9.,1.))-.5);if(n.y<r)c=mix(haze(),tri(vec3(.20,.29,.32),vec3(.10,.10,.14),vec3(.17,.19,.23),vec3(.007,.009,.014)),.35+.25*f);}
-gl_FragColor=vec4(c*gain,1.);${tail}}` })); sky.renderOrder = -1; sky.frustumCulled = false; group.add(sky);
-  model?.updateMatrixWorld(true); model?.traverse(o => { if (!o.isMesh) return; const m = o.material; for (const t of [m.map, m.emissiveMap, m.roughnessMap]) if (t) t.anisotropy = 8;
+gl_FragColor=vec4(c*gain,1.);${tail}}` })); sky.renderOrder = 2; sky.frustumCulled = false; group.add(sky);
+  model?.updateMatrixWorld(true); model?.traverse(o => { if (!o.isMesh) return; o.renderOrder = 1; const m = o.material; for (const t of [m.map, m.emissiveMap, m.roughnessMap]) if (t) t.anisotropy = 8;
     o.material = new T.ShaderMaterial({ side: T.DoubleSide, alphaToCoverage: true, uniforms: { ...u, tex: { value: m.map }, day: { value: m.emissiveMap }, dark: { value: m.roughnessMap } }, vertexColors: !!o.geometry.attributes.color,
       vertexShader: `attribute vec2 uv1,uv2;varying vec2 a,b;varying vec3 tint,p;flat varying float s;void main(){a=uv;b=uv1;s=uv2.x;tint=vec3(1.);
 #ifdef USE_COLOR

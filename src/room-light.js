@@ -1,6 +1,13 @@
 // 燈光：太陽、吸頂燈、檯燈、電視的光，天色與窗簾，還有鏡頭要調多亮
 import * as T from 'three';
 const C = (r, g, b) => new T.Vector3(r, g, b);
+// A light that is off, in shadow or behind the surface adds nothing, so skip the work for it: three.js does all of it for every light on every pixel. (A clear coat has its own normal, so it still gets everything.)
+T.ShaderChunk.lights_fragment_begin = `#ifdef USE_CLEARCOAT
+#define FACES true
+#else
+#define FACES ( dot( geometryNormal, directLight.direction ) > 0. )
+#endif
+` + T.ShaderChunk.lights_fragment_begin.replace(/directLight\.visible && receiveShadow/g, '$& && FACES').replace(/\tRE_Direct\(/g, '\tif ( FACES && directLight.color != vec3( 0. ) ) RE_Direct(');
 export function createLight({ scene, camera, r, low, props, lmi, outside, weights, get }) {
   const flat = lmi?.intensity ? null : new T.HemisphereLight('#fff6ea', '#b89f86', 1); if (flat) scene.add(flat);   // 還沒烘光照圖（export:fast）時的替代環境光
   const at = n => { scene.updateMatrixWorld(true); const b = get(n); return b ? new T.Box3().setFromObject(b).getCenter(new T.Vector3()) : new T.Vector3(0, 2, 0); };

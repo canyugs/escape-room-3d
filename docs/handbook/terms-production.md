@@ -71,6 +71,15 @@
 - **這個房間**：[`main.js`](../../src/main.js) 讀得到每格次數。
 - **來源**：[docs.unity3d.com](https://docs.unity3d.com/Manual/optimizing-draw-calls.html)
 
+### 重複繪製（Overdraw）
+
+`用過` 同一個點畫了又被蓋掉，前面那次就白畫了。
+
+- **何時用**：視窗一放大就變慢，縮小就變快時。
+- **常見的坑**：把遠的背景先畫，等於整張都畫兩次。
+- **這個房間**：[`outside.js`](../../src/outside.js) 讓窗外最後才畫。見[說明](release-log.md#看不到的就不要算重複繪製overdraw)。
+- **來源**：[en.wikipedia.org](https://en.wikipedia.org/wiki/Z-buffering)（怎麼用遠近跳過被擋住的點）
+
 ### 像素比例（Pixel ratio）
 
 `用過` 實際畫的像素和版面像素的倍率。

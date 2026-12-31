@@ -83,7 +83,7 @@
 
 - **何時用**：物品看起來浮著時。
 - **常見的坑**：太重會像髒污或黑邊。
-- **這個房間**：[`contact.js`](../../src/contact.js) 自己寫的螢幕空間版，用半解析度算。
+- **這個房間**：[`contact.js`](../../src/contact.js) 自己寫的螢幕空間版，計算和柔化都用一半大小的圖。
 - **來源**：[docs.blender.org](https://docs.blender.org/manual/en/latest/render/shader_nodes/input/ao.html)
 
 ### 反鋸齒（Anti-aliasing (MSAA)）

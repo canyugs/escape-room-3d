@@ -25,7 +25,7 @@ if D.objects.get('window_sill'):
     bpy.ops.wm.save_mainfile(compress=True); print('DOOR_OK')
 # 保溫瓶搬到書桌，小多肉搬到陽臺的矮花架
 f = os.path.join(HERE, 'props/lived_in.blend'); bpy.ops.wm.open_mainfile(filepath=f); moved = 0
-MOVE = {'thermos': ((-.7, 2.135), (-1.20, .37, .741)), 'succulent': ((.13, 2.14), (-.15, 2.66, .229))}
+MOVE = {'thermos': ((-.7, 2.135), (-1.46, .37, .741)), 'succulent': ((.13, 2.14), (-.15, 2.66, .229))}
 for (cx, cy), to in MOVE.values():
     hit = []
     for o in bpy.data.objects:
