@@ -6,6 +6,7 @@ const SHAPES = 600, OVERLAPS = 1100000; // 304 and 966000 now; 30700 and 1235000
 const POINTS = 4000; // looked at to place the arrows and the arc when a row is selected: 1230 at most now, 10000 or more when every place was worked out to the end
 const ROOM = 320, BENCH = 110; // draw calls in one frame: 244 in the room, 71 with 73 rows on the mat when this was written
 const PAIRS = 60; // contacts measured to find what is stacked on a thing, on average over everything in the room
+const KINDS = 300, TRIED = 1500; // materials in the room after the checks before this one: 263 now, 394 when each model kept its own. Triangles tried for one ray: 169 now, 3414 when it was every one
 export async function smooth({ T, E, W, p, until, move, lamps }) {
   // What each frame draws: into the shadow maps and altogether
   const count = n => E(async n => { const { renderer: r } = room.world, m = r.shadowMap, old = m.render, own = Object.hasOwn(m, 'render'), auto = r.info.autoReset, next = () => new Promise(requestAnimationFrame), l = []; let sh = 0;
@@ -67,4 +68,13 @@ export async function smooth({ T, E, W, p, until, move, lamps }) {
   await T('順暢：推一件釘書針去碰擺滿的墊子，要算的次數有上限', async () => { const others = [cube(0, 0), cube(-34, 0)].flat(), t = G.tally, s = { ...t }; let hits = 0;
     for (let i = 0; i < 24; i++) { const a = i / 24 * .3, q = G.turn([0, 1, 0], a), g = i % 2 ? cube(35, i - 12).map(r => ({ ...r, p: G.add(G.rot(q, G.add(r.p, [-35, 0, 0])), [35, 0, 0]), q: G.mul(q, r.q) })) : [{ n: 50, p: [20 + i % 5, 3 + i, i - 12], q: G.turn([0, 1, 0], (i % 4) * Math.PI / 2 + a * .3) }]; for (let k = 0, h = g; k < 4; k++) { const r = G.pushAll(h, [-3, 0, 0], others, 0, {}); h = r.rows; if (r.stuck) hits++; } }
     const shapes = t.shapes - s.shapes, overlaps = t.overlaps - s.overlaps; if (hits < 10) throw Error('沒有碰到 ' + hits); if (shapes > SHAPES || overlaps > OVERLAPS) throw Error(`形狀算了 ${shapes} 次（最多 ${SHAPES}），比對 ${overlaps} 次（最多 ${OVERLAPS}）`); return `碰到 ${hits} 次，形狀 ${shapes}、比對 ${overlaps}`; });
+  await T('順暢：內容一樣的材質共用一份，換材質的次數有上限', async () => { await move.fresh(); await move.quiet();
+    const r = await E(() => { const all = new Set(), G = room.world.scene; let n = 0; G.traverse(o => { if (o.isMesh && !Array.isArray(o.material)) { n++; all.add(o.material); } }); return { n, kinds: all.size }; });
+    if (r.n < 300) throw Error('沒有數到東西 ' + r.n); if (r.kinds > KINDS) throw Error(`${r.n} 個面用了 ${r.kinds} 種材質，最多 ${KINDS}`); return `${r.n} 個面用 ${r.kinds} 種`; });
+  await T('順暢：往房間打射線，打中的跟逐個三角形試的一樣，要試的少很多', async () => { await move.fresh(); await move.quiet();
+    const r = await E(() => { const { T, world: w } = room, M = T.Mesh.prototype, fast = M._computeIntersections, plain = fast.plain || fast, Y = T.Ray.prototype, tri = Y.intersectTriangle, rc = new T.Raycaster(), rays = []; let s = 11, n = 0; const R = () => (s = s * 16807 % 2147483647) / 2147483647;
+      for (let i = 0; i < 300; i++) rays.push([new T.Vector3((R() - .5) * 4, R() * 2.4 + .05, (R() - .5) * 4), i % 4 ? new T.Vector3(R() - .5, R() - .5, R() - .5).normalize() : new T.Vector3(0, -1, 0), i % 3 ? 9 : .11]);
+      const go = f => { M._computeIntersections = f; n = 0; const l = rays.map(([o, d, far]) => { rc.set(o, d); rc.far = far; return rc.intersectObjects(w.scene.children, true).map(h => [h.object.id, h.faceIndex, h.instanceId, h.distance, ...h.point, h.uv?.x, h.uv?.y].join()).join('|'); }); return { l, n }; };
+      rc.camera = w.camera; Y.intersectTriangle = function (...a) { n++; return tri.apply(this, a); }; try { go(fast); go(fast); const a = go(fast), b = go(plain); return { off: a.l.filter((x, i) => x !== b.l[i]).length, hits: b.l.filter(Boolean).length, a: a.n / rays.length, b: b.n / rays.length }; } finally { M._computeIntersections = fast; Y.intersectTriangle = tri; } });
+    if (r.hits < 100) throw Error('幾乎沒打中東西 ' + r.hits); if (r.off) throw Error(`300 條裡有 ${r.off} 條打中的不一樣`); if (r.a > TRIED) throw Error(`一條平均試 ${r.a.toFixed(0)} 個三角形，最多 ${TRIED}`); return `一條平均試 ${r.a.toFixed(0)} 個，全試要 ${r.b.toFixed(0)} 個`; });
 }

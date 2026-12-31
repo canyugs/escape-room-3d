@@ -27,6 +27,18 @@ export async function balcony({ phone, p, E, W, T, shot, until, calm, stand, lay
     for (const n of ['bowling_ball', 'mug', 'pencil']) for (const x of [-.85, -.6, -.4]) { const far = await E(([n, x]) => { const { world: w, ctx: { physics: P } } = room, o = w.props[n]; P.remove(o); w.scene.attach(o); o.position.set(x, 1.2, -1.5); o.rotation.set(0, 0, 0); P.adopt(o, false, { x: 0, y: 0, z: -14 }); let far = 0; for (let i = 0; i < 24; i++) { P.update(1 / 60); far = Math.min(far, P.live.get(o).body.worldCom().z); } return far; }, [n, x]); if (far < -2.22) throw Error(`${n} 從 ${x} 穿過關著的門 ${far.toFixed(2)}`); }
     await E(() => room.reset()); await rest();
     if (await E(() => room.ctx.physics.rescued) !== n0) throw Error('停在陽臺的被當成跑出去了'); await lay('mug', [.1, 1.4, -2.7], [0, 0, 0], [0, 1, -3]); await rest(); const a = await at('mug'); if (a[2] < -2.98 || a[1] < -.05) throw Error('丟過欄杆的不見了 ' + a); });
+  await T('陽臺：扁的東西貼著地面滑向欄杆腳，擋得住，不會從底下鑽出去', async () => {
+    await E(() => room.reset()); await calm(() => !room.ctx.physics.awake, null, 15000);
+    const r = await E(() => { const { world: w, ctx: { physics: P }, T: { Vector3: V } } = room, l = [], q = Math.PI / 2;
+      for (const n of ['rubber_band', 'pen_1', 'key_ring']) for (const [side, x, z, vx, vz] of [['前', -.95, -2.7, 0, -1], ['左', -1.08, -2.6, -1, 0], ['右', .52, -2.6, 1, 0]]) for (const speed of [1, 2.5]) {
+        const o = w.props[n]; P.remove(o); w.scene.attach(o);
+        // 躺平，長的那頭朝著欄杆：最容易鑽過去的樣子
+        let best; for (const a of [0, q]) for (const b of [0, q]) for (const c of [0, q]) { o.position.set(0, 0, 0); o.rotation.set(a, b, c); const s = window.exact(o).getSize(new V()), k = s.y * 10 + (vx ? s.z : s.x); if (!best || k < best.k - 1e-6) best = { k, r: [a, b, c], tall: s.y }; }
+        o.rotation.set(...best.r); const b = window.exact(o), c = b.getCenter(new V()); o.position.set(x - c.x, -.029 - b.min.y, z - c.z); const was = P.rescued; P.adopt(o, false, { x: vx * speed, y: 0, z: vz * speed });
+        let near = 9; for (let i = 0; i < 90; i++) { P.update(1 / 60); const m = P.live.get(o).body.worldCom(); if (P.rescued === was) near = Math.min(near, vx < 0 ? m.x + 1.29 : vx ? .69 - m.x : m.z + 2.96); }
+        l.push([n, side, speed, +near.toFixed(3), P.rescued - was, +best.tall.toFixed(3)]); P.remove(o); o.position.set(0, 1, 0); P.adopt(o, false); /* 拿回房裡，才不會擋到下一樣 */ }
+      return l; });
+    const out = r.filter(v => v[3] < 0 || v[4]); if (out.length) throw Error('鑽到欄杆底下 ' + out.map(v => v.join(' ')).join('、')); const far = r.filter(v => v[2] > 2 && v[3] > .12); if (far.length) throw Error('沒有滑到欄杆 ' + far.map(v => v.join(' ')).join('、')); return `${r.length} 次都留在陽臺，最近離欄杆 ${Math.min(...r.map(v => v[3]))} 公尺`; });
   await T('陽臺：以前的存檔裡放在窗臺上的東西，換到桌上和陽臺的矮花架上，自己放的落到地上，不會浮在半空', async () => {
     // 以前開場時，保溫瓶和多肉在窗臺上
     const raw = await E(async () => { room.reset(); room.flush(); const o = JSON.parse(localStorage.getItem('room3d-v1')); const old = { thermos: ['thermos', '', -.7, .9004, -2.135, 0, .0654, 0, .9979], succulent: ['succulent', '', .13, .9004, -2.14, 0, .1951, 0, .9808] }; const mine = ['mug', 'remote', 'wood_block_01', 'bowl'].map((n, k) => { const w = room.world.props[n], b = new room.T.Box3().setFromObject(w); w.updateWorldMatrix(true, false); const p = w.getWorldPosition(new room.T.Vector3()); return [n, '', -.5 + k * .28, .9 + p.y - b.min.y, -2.14, ...w.getWorldQuaternion(new room.T.Quaternion()).toArray()]; }); for (const e of mine) old[e[0]] = e; o.s.pickup = [...o.s.pickup.filter(e => !old[e[0]]), ...Object.values(old)]; room.ctx.save = () => {}; return JSON.stringify(o); });

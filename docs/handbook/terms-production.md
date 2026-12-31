@@ -62,6 +62,15 @@
 - **這個房間**：替釘書針的箭頭找位置，在 [`staple-tools.js`](../../src/interact/staple-tools.js)。見[說明](release-log.md#少做白工畫面就不停頓背景執行緒web-worker和沒變就不重做dirty-flag)。
 - **來源**：[wikipedia.org](https://en.wikipedia.org/wiki/Branch_and_bound)
 
+### 包圍盒（Bounding volume）
+
+`用過` 用簡單的盒子包住複雜的形狀，先問盒子，碰到了才細算。
+
+- **何時用**：點選、碰撞、判斷看不看得到。
+- **常見的坑**：形狀變了，盒子沒跟著更新，就會漏掉。
+- **這個房間**：每 64 個三角形一盒，射線只試碰得到的。見[先問大盒子](release-log.md#先問大盒子再問小三角形bounding-volumes)。
+- **來源**：[en.wikipedia.org](https://en.wikipedia.org/wiki/Bounding_volume)
+
 ### 繪製呼叫（Draw call）
 
 `用過` 叫顯示卡畫一批東西的次數。

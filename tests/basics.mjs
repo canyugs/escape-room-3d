@@ -62,6 +62,15 @@ export async function basics({ phone, group, cx, p, E, W, shot, until, calm, T, 
     for (const n of ['book_03', 'magazine', 'notebook']) { await near(n); await btn('翻開來看'); await until(() => room.mode?.id === 'book'); await btn('下一頁'); await W(900); await compiles.none('翻開 ' + n); await E(() => room.ctx.leave()); await calm(() => !room.mode); }
     await E(b => { const s = room.I.staples; s.setState({ v: 1, b }); s.bring(); }, CROOKED); await until(() => room.mode?.id === 'staples'); await E(() => room.ctx.leave()); await calm(() => !room.mode); await E(() => { room.act([...room.I.staples.list.values()].at(-1).o); }); /* the one on top */ await until(() => room.I.inspect.state && !room.I.inspect.state.moving); await E(() => new Promise(k => requestAnimationFrame(() => requestAnimationFrame(k)))); await compiles.none('近看釘書針作品'); await E(() => { room.ctx.leave(); room.I.staples.setState(null); }); return names.length + ' 樣'; });
   await T('開關燈不用現場編著色器', async () => { await warmed(); await compiles.watch(); for (const [ceiling, lamp] of [[true, false], [false, true], [true, true], [false, false]]) { await E(([ceiling, lamp]) => room.world.light({ ceiling, lamp }), [ceiling, lamp]); await compiles.look(); } await compiles.none('開關燈'); });
+  // A drop of water that dries up while its shader is on the way takes the program with it. Asking after that one is an error, and it never counts as ready, so the rest would wait for ever
+  await T('著色器還在準備，東西就收走了：不再問它，其他照樣準備完', async () => { await warmed(); const r = await E(async () => {
+    const { T, world: w } = room, g = w.renderer.getContext(), ask = g.getProgramParameter, drop = g.deleteProgram, gone = new WeakSet(), DONE = 0x91B1, had = p => w.renderer.properties.get(p.material).programs?.size;
+    const things = Array.from({ length: 12 }, (_, i) => { const m = new T.MeshBasicMaterial(); m.customProgramCacheKey = () => 'short-lived ' + i; return new T.Mesh(new T.PlaneGeometry(.01, .01), m); }), out = { late: 0, taken: 0, ended: false }; let hold = true;
+    g.getProgramParameter = (p, what) => { if (gone.has(p)) out.late++; return what === DONE && hold ? false : ask.call(g, p, what); }; g.deleteProgram = p => { gone.add(p); drop.call(g, p); }; w.scene.add(...things);
+    const nap = () => { if (hold && things.filter(had).length > 6) { for (const o of things) { out.taken += !!had(o); o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); } hold = false; } return new Promise(k => setTimeout(k)); };
+    try { await Promise.race([w.warmLights(nap).then(() => { out.ended = true; }), new Promise(k => setTimeout(k, 20000))]); } finally { hold = false; delete g.getProgramParameter; delete g.deleteProgram; for (const o of things) o.removeFromParent(); }
+    return out; });
+    if (r.taken < 7) throw Error('只收走 ' + r.taken + ' 樣，測不出來'); if (r.late || !r.ended) throw Error(`收走之後又問了 ${r.late} 次` + (r.ended ? '' : '，而且一直沒準備完')); return `收走 ${r.taken} 樣`; });
   await measured();
   await T('抽屜：關著時隔著面板拿不到裡面的東西，拉開就拿得到', async () => {
     await E(() => room.reset()); await W(200); const d = 'desk__drawer_1', L = 'cabinet__door_l', R = 'cabinet__door_r';

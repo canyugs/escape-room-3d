@@ -35,6 +35,7 @@
 | [Before / after review](terms-production.md#前後對照before--after-review) | 前後對照 | 用過 |
 | [Blender](terms-production.md#3d-建模工具blender) | 3D 建模工具 | 用過 |
 | [Bloom](terms-visuals.md#泛光bloom) | 泛光 | 還沒用到 |
+| [Bounding volume](terms-production.md#包圍盒bounding-volume) | 包圍盒 | 用過 |
 | [Branch](terms-production.md#版本分支branch) | 版本分支 | 用過 |
 | [Branch and bound](terms-production.md#提早放棄branch-and-bound) | 提早放棄 | 用過 |
 | [Button label matches action](terms-controls.md#按鈕文字等於動作button-label-matches-action) | 按鈕文字等於動作 | 經驗法則 |

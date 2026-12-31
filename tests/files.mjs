@@ -9,7 +9,7 @@ export const CASES = ['run', 'tools', 'basics', 'things', 'start', 'sky', 'balco
 const SHARED = [
   'index.html', 'package.json', 'package-lock.json', 'vite.config.js', 'pack.js', 'settle.js', 'public/models/**', 'src/config/room.json', 'src/style.css',
   ...['main', 'boot', 'clock', 'physics', 'world', 'player', 'posture', 'closeup', 'contact', 'shadows', 'split', 'unpack', 'veil'].map(n => `src/${n}.js`), 'src/common.js', 'src/physics/*.js',
-  ...['act', 'buttons', 'hud', 'input', 'modes', 'pick', 'save', 'taps', 'models', 'precompile', 'room-light', 'stand-in'].map(n => `src/${n}.js`), // 從 main、world 拆出來的
+  ...['act', 'buttons', 'hud', 'input', 'modes', 'pick', 'save', 'taps', 'models', 'precompile', 'ray', 'room-light', 'share', 'stand-in'].map(n => `src/${n}.js`), // 從 main、world 拆出來的
   ...['pickup', 'items', 'hold', 'inspect', 'surfaces', 'bend'].map(n => `src/interact/${n}.js`), 'src/modules/audio/index.js', 'src/modules/audio/sounds.js', 'src/modules/audio/worker.js',
   'tests/browser.mjs', 'tests/site.mjs',
 ];

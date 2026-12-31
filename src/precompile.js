@@ -25,6 +25,8 @@ export function createPrecompile({ scene, camera, r, contact, ceil, desk, pm }) 
   };
   const cover = async (c, d, nap, budget) => {
     shade ||= casts(); const id = name(c, d), used = sets.get(id) || sets.set(id, new Set()).get(id), kinds = new Map(); for (const o of [scene, spares]) o.traverse(m => { if ((m.isMesh || m.isSprite) && m.layers.test(camera.layers)) kinds.set(kind(m), m); }); const seen = [...kinds.values()];
+    // Whatever wears a shader may be gone before it is ready (a drop of water that dries up), and its program with it. Asking after a program that is gone is an error and never gets a yes, so each is kept until the end, as in check
+    const held = new Set(), prune = () => { for (const p of used) if (!p.usedTimes) used.delete(p); }, hold = () => { for (const p of used) if (!held.has(p)) { held.add(p); p.usedTimes++; } }; prune(); hold(); try {
     // three draws the shadows before it counts the lamps, so the first ones of a lamp that comes on still use the shaders for the lamps of the frame before: those too
     for (const [env, to, list, c1 = c, d1 = d] of [...looks.map(([env, to]) => [env, to, env ? seen : [...shade, ...seen]]), [false, probe, shade, ceil.visible, desk.visible]]) for (let i = 0; i < list.length;) {
       await nap(); const was = [ceil.visible, desk.visible, scene.environment, r.getRenderTarget()], t = performance.now(), had = r.info.programs.length;
@@ -32,10 +34,10 @@ export function createPrecompile({ scene, camera, r, contact, ceil, desk, pm }) 
       while (i < list.length && performance.now() - t < budget()) { const m = list[i++]; if (m.parent || shade.includes(m)) put(m, used); }
       for (const p of r.info.programs.slice(had)) used.add(p);
       [ceil.visible, desk.visible, scene.environment] = was; r.setRenderTarget(was[3]);
-      while ([...used].filter(p => !p.isReady()).length > QUEUE) await nap(); // asking the graphics card anything waits for all it has been given so far, so never give it much at once
+      hold(); while ([...used].filter(p => !p.isReady()).length > QUEUE) await nap(); // asking the graphics card anything waits for all it has been given so far, so never give it much at once
     }
-    for (const p of used) if (!p.usedTimes) used.delete(p); // gone with its last material
-    await check(nap, budget, used); done.add(id);
+    await check(nap, budget, used); } finally { for (const p of held) p.usedTimes--; prune(); }
+    done.add(id);
   };
   // Someone wants a set of lamps that is not ready yet: do it now, ahead of the rest
   const frame = () => new Promise(k => requestAnimationFrame(k)), ahead = { ready: (c, d) => done.has(name(c, d)), shown: (c, d) => done.add(name(c, d)), hurry: (c, d) => { const id = name(c, d); if (!asked.has(id)) asked.set(id, cover(c, d, frame, () => 6).catch(() => {}).finally(() => { done.add(id); })); return asked.get(id); } };

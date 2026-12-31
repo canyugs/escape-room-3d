@@ -1,6 +1,7 @@
 import './style.css';
 import { createVeil } from './veil.js';
 import * as T from 'three';
+import './ray.js';
 import config from './config/room.json';
 import { createWorld } from './world.js';
 import { createPlayer } from './player.js';

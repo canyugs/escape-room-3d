@@ -13,7 +13,7 @@ export function create(ctx) {
   const cords = createCords(ctx, moved);
   // 書架、牆上的擺設原本套著烘好的光照（含它自己落在牆上、架上的影子）；離開原位就換成一般材質，放回去再換回來
   const lit = []; for (const o of pickup.items) { if (!o.userData.split) continue; const ms = []; o.traverse(m => { if (m.isMesh && m.userData.lit) ms.push({ m, baked: m.material, plain: null }); }); if (ms.length) lit.push({ o, ms, on: true }); }
-  const unlit = e => { if (!e.plain) { e.plain = e.baked.clone(); e.plain.lightMap = null; e.plain.onBeforeCompile = () => {}; e.plain.envMapIntensity = 1; e.plain.needsUpdate = true; } return e.plain; };
+  const plain = new Map(), unlit = e => { let m = e.plain ||= plain.get(e.baked); if (!m) { plain.set(e.baked, m = e.plain = e.baked.clone()); m.lightMap = null; m.onBeforeCompile = () => {}; m.envMapIntensity = 1; m.needsUpdate = true; } return m; };   // 同一種表面的東西離開原位後也還是共用一份
   const bake = (l, on) => { if (l.on === on) return; l.on = on; for (const e of l.ms) { e.m.material = on ? e.baked : unlit(e); e.m.userData.lit = on; } };
   // 檯燈的光源記在它自己的座標裡，搬到哪裡就從哪裡亮
   const glow = [[props.desk_lamp, world.desk]].filter(([o, l]) => o && l).map(([o, l]) => { o.updateWorldMatrix(true, false); return { o, l, at: o.worldToLocal(l.position.clone()) }; });
