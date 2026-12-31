@@ -195,6 +195,16 @@
 - **這個房間**：拉抽屜是直接拖。釘書針也是：從盒子拖出來，拖旁邊的弧線就能轉。見[直接操作](release-log.md#直接操作direct-manipulation)。
 - **來源**：[nngroup.com](https://www.nngroup.com/articles/direct-manipulation/)
 
+### 模式（Mode）
+
+`經驗法則` `用過` 同一個動作，在不同狀態下會有不同結果。
+
+- **何時用**：動作不夠分，需要讓同一個拖曳做兩件事時。
+- **常見的坑**：玩家不知道有另一種模式，或不知道自己在哪一種。
+- **替代品**：能分成兩個看得到的把手，就不必切換。
+- **這個房間**：從上面看，拖曳是水平移動；從側面看，是上下和左右。見[可發現性](release-log.md#可發現性discoverability)。
+- **來源**：[nngroup.com](https://www.nngroup.com/articles/modes/)
+
 ## 手感
 
 > 先修反應慢，再加效果。順序反了，越加越亂。

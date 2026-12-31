@@ -34,6 +34,16 @@
 - **這個房間**：房間有可開的抽屜，但沒有為謎題設計這種引導。
 - **來源**：[en.wikipedia.org](https://en.wikipedia.org/wiki/Affordance)
 
+### 可發現性（Discoverability）
+
+`經驗法則` `用過` 玩家自己看得出這裡可以做什麼。
+
+- **何時用**：做好一個功能，卻沒有人用到時。
+- **常見的坑**：為了畫面乾淨，把必要的按鈕也藏起來。
+- **替代品**：本來就想讓玩家找的祕密，可以藏，但不能擋住主要的玩法。
+- **這個房間**：「從側面看」原本只有用鍵盤的人看得到，玩家以為釘書針不能往上抬。見[可發現性](release-log.md#可發現性discoverability)。
+- **來源**：[en.wikipedia.org](https://en.wikipedia.org/wiki/Discoverability)
+
 ### 謎題依賴圖（Puzzle dependency chart）
 
 `還沒用到` 畫出先解哪一題，才能解哪一題。

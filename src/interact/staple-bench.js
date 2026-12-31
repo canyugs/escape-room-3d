@@ -5,7 +5,7 @@ import * as G from './staple-geometry.js';
 import { MAT as SHEET } from './craft-mat.js';
 import { createHands } from './staple-hands.js';
 import { createTools } from './staple-tools.js';
-const V = T.Vector3, S = .01, MAX = 80, SIZE = SHEET.size, FOV = 30, RAD = Math.PI / 180, Y = [0, 1, 0];
+const V = T.Vector3, S = .01, MAX = 80, SIZE = SHEET.size, FOV = 30, ABOVE = 58, SIDE = 18, RAD = Math.PI / 180, Y = [0, 1, 0];
 export function createBench(ctx, now, looks) {
   const { world, pickup } = ctx, phys = ctx.physics, { closeup } = world, cam = closeup.camera, touch = matchMedia('(pointer: coarse)').matches, { L, mat, box, swabs, count, heft, hits, make, build, remove, toBench, onMat, boxNear, guests, swing } = now, { shape, skin, board, shiny, lit } = looks;
   const stage = new T.Group(); stage.scale.setScalar(S); closeup.scene.add(stage); stage.visible = false; const base = board(); base.scale.setScalar(1000); base.position.y = -.75; stage.add(base);
@@ -14,21 +14,24 @@ export function createBench(ctx, now, looks) {
   const moved = (g, d) => g.rows.map(r => ({ ...r, p: G.add(r.p, d) })), free = (rows, o) => rows.every(r => G.fits(r, o, 0)), set = (g, rows) => { g.rows.forEach((r, i) => { r.p = rows[i].p; r.q = rows[i].q; draw(r); }); if (now.B) now.B.dirty = true; }, onBoard = rows => rows.every(r => Math.abs(r.p[0]) < SIZE[0] / 2 && Math.abs(r.p[2]) < SIZE[1] / 2);
   const deep = () => now.B.dist * Math.max(1, .62 / cam.aspect), HALF = Math.tan(FOV / 2 * RAD), keep = () => { now.B.at.x = T.MathUtils.clamp(now.B.at.x, -SIZE[0] / 2, SIZE[0] / 2); now.B.at.z = T.MathUtils.clamp(now.B.at.z, -SIZE[1] / 2, SIZE[1] / 2); };
   // Moves the view so that what was under one spot of the screen comes to be under another. Seen from low down that spot may lie far behind the mat, so there the drag is measured in the middle of the view instead
-  const ground = (x, y) => { const { origin: o, direction: d } = cast(x, y).ray, k = -o.y / d.y; return d.y < -.3 ? [(o.x + d.x * k) / S, (o.z + d.z * k) / S] : null; }, shift = (a, b) => { if (a && b) { now.B.at.x += a[0] - b[0]; now.B.at.z += a[1] - b[1]; keep(); look(); } };
+  const ground = (x, y) => { const { origin: o, direction: d } = cast(x, y).ray, k = -o.y / d.y; return d.y < -.3 ? [(o.x + d.x * k) / S, (o.z + d.z * k) / S] : null; }, shift = (a, b) => { if (a && b) { now.B.at.x += a[0] - b[0]; now.B.at.z += a[1] - b[1]; now.B.to = null; keep(); look(); } };
   const pan = (x, y, dx, dy) => {
     const a = ground(x - dx, y - dy), b = ground(x, y);
     if (a && b) return shift(a, b);
     const k = 2 * deep() * HALF / innerHeight, c = Math.cos(now.B.az), s = Math.sin(now.B.az), u = dx * k, v = dy * k / Math.max(.35, Math.sin(now.B.el));
     shift([0, 0], [u * c + v * s, v * c - u * s]);
   }, zoom = (to, x, y) => { const a = ground(x, y); now.B.dist = T.MathUtils.clamp(to, 60, 480); look(); shift(a, ground(x, y)); };
-  const look = () => {
-    const e = now.B.el, d = deep(), t = now.B.at;
+  const aim = (e, t) => {
+    const d = deep();
     cam.fov = FOV;
     cam.up.set(0, 1, 0);
     cam.position.set(t.x + Math.sin(now.B.az) * Math.cos(e) * d, t.y + Math.sin(e) * d, t.z + Math.cos(now.B.az) * Math.cos(e) * d).multiplyScalar(S);
     cam.lookAt(t.x * S, (t.y - d * (touch ? .06 : .03)) * S, t.z * S);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld(true);
+  };
+  const look = () => {
+    const d = deep(), t = now.B.at; aim(now.B.el, t);
     tools.look();
     closeup.light(t.z * S, Math.max(.75, d * HALF * Math.max(1, cam.aspect) * .0112), t.x * S);
   };
@@ -40,7 +43,7 @@ export function createBench(ctx, now, looks) {
   const mark = r => { if (now.B.sel) now.B.sel.mesh.material = skin(now.B.sel); now.B.sel = r; if (r) r.mesh.material = skin(r, true); ctx.rebar(); };
   // ---- The way back ----
   // One step is one thing done, by a word, a key or one drag from touch to release, however much came of it. It holds the rows, what is pressed down and what the boxes held, but not the view
-  const state = () => ({ g: now.B.g.map(g => ({ pin: g.pin, rows: g.rows.map(r => ({ n: r.n, k: r.k, p: [...r.p], q: [...r.q], sel: r === now.B.sel })) })), left: [box, swabs].map(c => c.state.slice(1)) }), fill = left => [box, swabs].forEach((c, i) => { if (`${c.state.slice(1)}` !== `${left[i]}`) c.state = [+c.open, ...left[i]]; });
+  const state = () => ({ g: now.B.g.map(g => ({ pin: g.pin, rows: g.rows.map(r => ({ n: r.n, k: r.k, p: [...r.p], q: [...r.q], up: r.up, sel: r === now.B.sel })) })), left: [box, swabs].map(c => c.state.slice(1)) }), fill = left => [box, swabs].forEach((c, i) => { if (`${c.state.slice(1)}` !== `${left[i]}`) c.state = [+c.open, ...left[i]]; });
   // `begin` remembers how things were, `note` makes a step of it once something happened that is worth going back for
   const begin = () => { now.B.step = { was: state(), noted: false }; }, note = () => { const s = now.B.step; if (!s || s.noted) return; s.noted = true; now.B.past.push(s.was); if (now.B.past.length > 200) now.B.past.shift(); ctx.rebar(); }, step = () => { if (!now.B.hand) begin(); note(); };
   const undo = () => {
@@ -84,7 +87,15 @@ export function createBench(ctx, now, looks) {
   // Turns a whole part about one of its rows
   const rotate = (g, r, dq) => { const c = r.p; set(g, g.rows.map(x => ({ ...x, q: G.mul(dq, x.q), p: x === r ? [...c] : G.add(c, G.rot(dq, G.add(x.p, c, -1))) }))); clear(g); if (now.B.hand?.g === g) { now.B.hand.want = [...now.B.hand.row.p]; now.B.hand.stuck = null; } };
   const spin = a => { const r = now.B.sel; if (r && !now.B.cut) rotate(home(r), r, G.turn(Y, a)); };
-  const flip = axis => { const r = now.B.sel; if (!r) return ctx.ui.think('要動哪一排？'); if (now.B.cut) return; step(); rotate(home(r), r, G.mul(G.mul(r.q, G.turn(axis, Math.PI / 2)), G.inv(r.q))); ctx.sound('hit_metal', mat, .25); };
+  const own = (r, t) => { step(); rotate(home(r), r, G.mul(G.mul(r.q, t), G.inv(r.q))); ctx.rebar(); ctx.sound('hit_metal', mat, .25); }, able = () => now.B.sel ? !now.B.cut : void ctx.ui.think('要動哪一排？');
+  const flip = () => { if (able()) own(now.B.sel, G.turn([0, 0, -1], Math.PI / 2)); };
+  // On its end and down again. A row on its side has its own x upright, so there it is stood up about its y. `up` is the turn that stood it up, and undoing that lays it down as it lay, wherever it was turned to meanwhile.
+  // A row nobody stood up here, such as one from a save, comes down on its legs
+  const upright = r => Math.abs(G.rot(r.q, [0, 0, 1])[1]) > .7, stand = () => {
+    if (!able()) return; const r = now.B.sel, X = [1, 0, 0];
+    if (upright(r)) { const t = r.up ? G.inv(r.up) : G.turn(X, Math.sign(G.rot(r.q, [0, 0, 1])[1]) * Math.PI / 2); own(r, t); r.up = null; }
+    else { const t = G.turn(Math.abs(G.rot(r.q, X)[1]) > .7 ? Y : X, Math.PI / 2); own(r, t); r.up = t; }
+  };
   // Parts come back from the room a little tilted; lay them flat again
   const level = g => { const r = g.rows[0], u = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(a => G.rot(r.q, a)).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0], k = Math.sign(u[1]), a = Math.acos(Math.min(1, Math.abs(u[1]))); if (a < 1e-4 || a > 10 * RAD) return; const x = [-u[2] * k, 0, u[0] * k], l = Math.hypot(...x); rotate(g, r, G.turn(x.map(v => v / l), a)); };
   // ---- What can be done ----
@@ -138,7 +149,7 @@ export function createBench(ctx, now, looks) {
   const never = () => { const s = now.B.past.pop(); discard(); fill(s.left); now.B.step = null; ctx.rebar(); };
   const hold = () => { const r = now.B.sel, g = r && home(r); if (!r) return ctx.ui.think('要動哪一排？'); g.pin = !g.pin; ctx.rebar(); };
   // Breaking: pick how many staples come off, counted from the end that was touched, then snap
-  const halves = (r, n, end, gap = 0) => { const z = G.rot(r.q, [0, 0, end]), l = G.length(r.n) / 2; return [[n, l - G.length(n) / 2 + gap], [r.n - n, -(l - G.length(r.n - n) / 2) - gap]].map(([n, s]) => ({ n, k: r.k, q: [...r.q], p: G.add(r.p, z, s) })); };
+  const halves = (r, n, end, gap = 0) => { const z = G.rot(r.q, [0, 0, end]), l = G.length(r.n) / 2; return [[n, l - G.length(n) / 2 + gap], [r.n - n, -(l - G.length(r.n - n) / 2) - gap]].map(([n, s]) => ({ n, k: r.k, q: [...r.q], up: r.up, p: G.add(r.p, z, s) })); };
   const cut = n => {
     const c = now.B.cut;
     for (const m of c.ghost || []) stage.remove(m);
@@ -164,10 +175,19 @@ export function createBench(ctx, now, looks) {
     cut(now.B.last < r.n ? now.B.last : Math.round(r.n / 2 - Math.abs(z) / G.PITCH));
   }; // offers the last count again, so equal pieces are quick to make
   const crack = () => { const { row, n, end } = now.B.cut, g = home(row); if (full()) return; now.B.last = n; cut(null); step(); stage.remove(row.mesh); now.B.g.splice(now.B.g.indexOf(g), 1); now.B.sel = null; const [a, b] = halves(row, n, end, .5).map(h => ({ rows: [mesh(h)] })); now.B.g.push(b); clear(b); now.B.g.push(a); clear(a); mark(a.rows[0]); ctx.sound('pin', mat, .8); };
-  const view = () => { now.B.goal = steep() ? 18 * RAD : 58 * RAD; };
+  // From above or from the side. The view comes level with the selected row on the way, along the line of sight only, so the row stays in the picture and hardly moves sideways
+  const view = () => {
+    if (now.B.cut) return; const up = !steep(), r = now.B.sel; now.B.goal = (up ? ABOVE : SIDE) * RAD; now.B.to = r && toward(r, up);
+  };
+  const toward = (r, up) => {
+    const a = now.B.at, half = deep() * HALF, s = Math.sin(now.B.az), c = Math.cos(now.B.az), y = Math.max(4, r.p[1] - half * .3), d = [r.p[0] - a.x, r.p[2] - a.z], far = -d[0] * s - d[1] * c + (up ? (r.p[1] - y) / Math.tan(ABOVE * RAD) : 0), side = d[0] * c - d[1] * s, wide = half * cam.aspect * .5, u = side - T.MathUtils.clamp(side, -wide, wide);
+    return new V(a.x + u * c - far * s, y, a.z - u * s - far * c);
+  };
+  // What something measured on the screen comes to once the view has gone above
+  const above = (r, f) => { aim(ABOVE * RAD, toward(r, true)); const o = f(); aim(now.B.el, now.B.at); return o; };
   // The next row in turn, for those who cannot point at one
   const next = () => { const l = others(); if (!l.length || now.B.cut) return; const r = l[(l.indexOf(now.B.sel) + 1) % l.length]; mark(r); show(r.p); };
-  const tools = createTools(ctx, now, { cast, steep, next, take: k => take(k), flip, snap, hold, crack, cut, discard, undo, view, spin });
+  const tools = createTools(ctx, now, { cast, steep, above, next, take: k => take(k), flip, stand, upright, snap, hold, crack, cut, discard, undo, view, spin });
   const { fingers, drop, pointer, nudge, roam, work } = createHands(ctx, now, { others, moved, free, set, draw, onBoard, pan, look, zoom, pick, plane, point, steep, mark, weld, spin, take, cut, discard, never, begin, note, tools });
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const key = e => {
@@ -178,7 +198,7 @@ export function createBench(ctx, now, looks) {
     if (now.B.cut) { const n = a ? (a[0] || -a[1]) * (e.shiftKey ? 5 : 1) : { PageUp: 5, PageDown: -5 }[e.code]; if (n) cut(now.B.cut.n + n); else if (e.code === 'Enter') crack(); return; }
     if (a) { if (!/slider/.test(e.target.role)) nudge(a, e.shiftKey ? 5 : 1); else { if (!e.repeat) begin(); spin(-(a[0] || -a[1]) * (e.shiftKey ? 15 : 3) * RAD); } return; }
     if (/^Key[QE]$/.test(e.code) && !e.repeat && !now.B.hand) begin();
-    ({ KeyQ: () => spin(3 * RAD), KeyE: () => spin(-3 * RAD), KeyR: () => flip([0, 0, -1]), KeyT: () => flip([1, 0, 0]), KeyV: view, KeyN: () => take(), KeyB: snap, KeyH: hold, Delete: discard, Backspace: discard })[e.code]?.();
+    ({ KeyQ: () => spin(3 * RAD), KeyE: () => spin(-3 * RAD), KeyR: flip, KeyT: stand, KeyV: view, KeyN: () => take(), KeyB: snap, KeyH: hold, Delete: discard, Backspace: discard })[e.code]?.();
   };
   // A part that was put where something of the room stands goes to the nearest free place beside it. One that already lay there stays: it may be inside the bow of the headphones
   const lies = r => [r.p[0], r.p[2]].map(v => v.toFixed(1)).join(), aside = g => { if (g.rows.every(r => now.B.had.has(lies(r)))) return; const o = [1e3, -1e3, 1e3, -1e3]; for (const b of g.rows.flatMap(r => G.boxes(r))) [0, 2].forEach(k => { const h = b.h.reduce((s, v, i) => s + v * Math.abs(b.u[i][k]), 0); o[k] = Math.min(o[k], b.c[k] - h); o[k + 1] = Math.max(o[k + 1], b.c[k] + h); });
@@ -200,13 +220,13 @@ export function createBench(ctx, now, looks) {
     world.shadows();
   };
   const open = () => { const mine = [...L.values()].filter(g => g.o !== pickup.hand && onMat(g.o)); if (!mine.length && !boxNear() && !boxNear(swabs)) return ctx.ui.think('釘書針盒呢？');
-    now.B = { past: [], step: null, g: [], sel: null, hand: null, cut: null, az: 24 * RAD, el: 50 * RAD, goal: null, top: true, dist: 190, at: new V(0, 4, 4), guests: guests() }; const parts = mine.map(g => { const rows = toBench(g); remove(g); return { rows }; }).sort((a, b) => low(a) - low(b)); for (const g of parts) { g.rows.forEach(mesh); level(g); now.B.g.push(g); clear(g); }
+    now.B = { past: [], step: null, g: [], sel: null, hand: null, cut: null, az: 24 * RAD, el: 50 * RAD, goal: null, to: null, top: true, dist: 190, at: new V(0, 4, 4), guests: guests() }; const parts = mine.map(g => { const rows = toBench(g); remove(g); return { rows }; }).sort((a, b) => low(a) - low(b)); for (const g of parts) { g.rows.forEach(mesh); level(g); now.B.g.push(g); clear(g); }
     // Start where the work is, or on a free part of the mat when there is none
     now.B.had = new Set(now.B.g.flatMap(g => g.rows.map(lies)));
     const mid = g => g.rows.reduce((s, r) => G.add(s, r.p, 1 / g.rows.length), [0, 0, 0]), l = now.B.g.map(mid), by = l.map(c => l.filter(o => Math.hypot(o[0] - c[0], o[2] - c[2]) < 60)).sort((a, b) => b.length - a.length)[0];
     const [x, z] = by ? [0, 2].map(i => by.reduce((s, c) => s + c[i] / by.length, 0)) : [[0, 4], ...[-90, 90, -45, 45, 0].flatMap(x => [4, 50, -45].map(z => [x, z]))].find(([x, z]) => !hits(now.B.guests, x, z, 45, 36)) || [0, 4];
     now.B.at.x = x; now.B.at.z = z; keep(); now.B.dirty = true; stage.visible = true; closeup.start(); for (const m of [shiny, lit]) { m.envMap = closeup.scene.environment; m.needsUpdate = true; } tools.open(); look();
     ctx.mode({ id: 'staples', freeze: true, tabs: true, done: null, bar: () => (tools.refresh(), []), pointer, key, exit: close, resize: () => { tools.resize(); look(); } }); };
-  const update = dt => { if (!now.B) return; if (now.B.goal !== null) { const d = now.B.goal - now.B.el; now.B.el += d * Math.min(1, dt * 9); if (Math.abs(d) < .004) { now.B.el = now.B.goal; now.B.goal = null; } const top = steep(); if (top !== now.B.top) { now.B.top = top; ctx.rebar(); } look(); } roam(dt); work(); if (now.B.dirty) settle(); tools.update(fingers); };
+  const update = dt => { if (!now.B) return; if (now.B.goal !== null) { const d = now.B.goal - now.B.el; const k = Math.min(1, dt * 9), end = Math.abs(d) < .004; now.B.el += d * k; if (now.B.to) { now.B.at.lerp(now.B.to, end ? 1 : k); keep(); } if (end) { now.B.el = now.B.goal; now.B.goal = null; } const top = steep(); if (top !== now.B.top) { now.B.top = top; ctx.rebar(); } look(); } roam(dt); work(); if (now.B.dirty) settle(); tools.update(fingers); };
   return { open, update };
 }

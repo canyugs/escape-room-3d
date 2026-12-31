@@ -78,6 +78,7 @@
 | [Diegetic interface](terms-gameplay.md#場景內介面diegetic-interface) | 場景內介面 | 用過 |
 | [Difficulty curve](terms-gameplay.md#難度曲線difficulty-curve) | 難度曲線 | 還沒用到 |
 | [Direct manipulation](terms-controls.md#直接操作direct-manipulation) | 直接操作 | 用過 |
+| [Discoverability](terms-gameplay.md#可發現性discoverability) | 可發現性 | 用過 |
 | [Draw call](terms-production.md#繪製呼叫draw-call) | 繪製呼叫 | 用過 |
 | [Ducking](terms-controls.md#閃避ducking) | 閃避 | 還沒用到 |
 
@@ -175,6 +176,7 @@
 | [Mental model](terms-gameplay.md#心智模型mental-model) | 心智模型 | 經驗法則 |
 | [Mesh / triangles](terms-visuals.md#網格與三角面mesh--triangles) | 網格與三角面 | 用過 |
 | [MIT License](terms-production.md#mit-授權mit-license) | MIT 授權 | 用過 |
+| [Mode](terms-controls.md#模式mode) | 模式 | 用過 |
 | [Morph target / shape key](terms-visuals.md#變形目標morph-target--shape-key) | 變形目標 | 用過 |
 | [Motif](terms-gameplay.md#母題motif) | 母題 | 還沒用到 |
 
