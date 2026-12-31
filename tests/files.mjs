@@ -4,17 +4,17 @@
 import { readdirSync } from 'fs'; import { fileURLToPath } from 'url';
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 // 檢查本身寫在這些檔案裡，tools 是大家共用的小工具。changed.mjs 會看改到哪一項、哪個小工具，對不清楚就全部跑
-export const CASES = ['run', 'tools', 'basics', 'things', 'start', 'tissues', 'throws', 'body', 'stack', 'water', 'haul', 'sheets', 'shoot', 'buttons', 'bowling', 'boxes', 'letgo', 'staples'].map(n => `tests/${n}.mjs`);
+export const CASES = ['run', 'tools', 'basics', 'things', 'start', 'sky', 'tissues', 'throws', 'body', 'stack', 'water', 'haul', 'sheets', 'shoot', 'buttons', 'bowling', 'boxes', 'letgo', 'staples'].map(n => `tests/${n}.mjs`);
 // 共用的檔案：改了就全部跑。物理、主程式、房間、玩家、拿東西，每一格畫面都在做的事，還有模型和設定
 const SHARED = [
   'index.html', 'package.json', 'package-lock.json', 'vite.config.js', 'pack.js', 'settle.js', 'public/models/**', 'src/config/room.json', 'src/style.css',
-  ...['main', 'boot', 'physics', 'world', 'player', 'posture', 'closeup', 'contact', 'shadows', 'split', 'unpack', 'veil'].map(n => `src/${n}.js`), 'src/common.js', 'src/physics/*.js',
+  ...['main', 'boot', 'clock', 'physics', 'world', 'player', 'posture', 'closeup', 'contact', 'shadows', 'split', 'unpack', 'veil'].map(n => `src/${n}.js`), 'src/common.js', 'src/physics/*.js',
   ...['act', 'buttons', 'hud', 'input', 'modes', 'pick', 'save', 'taps', 'models', 'precompile', 'room-light', 'stand-in'].map(n => `src/${n}.js`), // 從 main、world 拆出來的
   ...['pickup', 'items', 'hold', 'inspect', 'surfaces', 'bend'].map(n => `src/interact/${n}.js`), 'src/modules/audio/index.js', 'src/modules/audio/sounds.js',
   'tests/browser.mjs', 'tests/site.mjs',
 ];
 // 不影響遊戲、也沒有檢查會用到：說明、授權、單獨試模組的頁面、做模型和截圖的工具、挑檢查的工具本身
-const NONE = ['.gitignore', '.github/**', 'LICENSE', '*.md', 'docs/**', 'blender/**', 'public/licenses/**', 'src/modules/*/README.md', 'src/modules/*/demo.html', 'src/modules/*/demo.js', 'src/modules/*/verify.mjs', ...['all', 'changed', 'files', 'look', 'view', 'backdrop'].map(n => `tests/${n}.mjs`)];
+const NONE = ['.gitignore', '.github/**', 'LICENSE', '*.md', 'docs/**', 'blender/**', 'public/licenses/**', 'src/modules/*/README.md', 'src/modules/*/demo.html', 'src/modules/*/demo.js', 'src/modules/*/verify.mjs', ...['all', 'changed', 'files', 'look', 'view', 'backdrop', 'sky-shots'].map(n => `tests/${n}.mjs`)];
 // 每個 src 檔案都另外加跑這三組：開得起來、每樣東西畫得出來、存得回去
 const ALWAYS = ['讀取', '著色器', '存檔'];
 // 只跟共用的檔案有關的組，下面的表用不到它們
@@ -22,8 +22,10 @@ const ONLY_SHARED = ['布邊', '坐地上'];
 // 星號代表同樣開頭的每一組，以後加的也算
 const USES = {
   'src/bowling.js': '近看 細節 丟撞 保齡球',
-  'src/outside.js': '開場 離開 燈光',
-  'src/back/**': '開場 離開 燈光',
+  'src/outside.js': '開場 離開 燈光 天色',
+  'src/back/**': '開場 離開 燈光 天色',
+  'src/interact/sky.js': '開場 離開 燈光 天色',
+  'src/interact/calendar.js': '細節 月曆',
   'src/interact/band.js': '細節 亂丟 準心 揮手存 揮手 橡皮筋 搭著射 彈射 搭面紙團 丟完再搭 坐著射 坐床射 提示 蓄力提示 反覆玩 橡皮筋存 飛鏢',
   'src/interact/books.js': '離開 書本 小東西 細節 丟撞 亂丟 疊著* 長按其他',
   'src/interact/box-shapes.js': '細節 搬盒子 盒子*',
@@ -39,7 +41,7 @@ const USES = {
   'src/interact/draw.js': '離開 畫畫 翻動 撕紙 兩手撕 撕完 紙片 紙捲 準心 揮手存 揮手 紙片存 收紙 推紙箱 推紙籃 疊紙 坐著撕 坐床撕 彈射 提示 蓄力提示 反覆玩 釘書針大墊 盒子裝 打靶 飛鏢',
   'src/interact/gun.js': '走路晃動 細節 面紙 保齡球 墊紙 蹲下 椅子 收拾 容器存 疊著存 水 搬完 連進 兩手撕 紙捲 揮手存 紙片存 收紙 疊紙 橡皮筋 蓄力提示 釘書針* 盒子剛放 盒子存 橡皮筋存 筷子槍 打靶 飛鏢 飛鏢存',
   'src/interact/hands.js': '離開 撕紙 兩手撕 撕完 紙捲 紙片存 收紙 推紙箱 推紙籃 疊紙 坐著撕 坐床撕 反覆玩 盒子裝',
-  'src/interact/lights.js': '走動 開場 離開 燈光 保齡球 姿勢 椅子 搬重物 搬螢幕 電線 搬完 右下按鈕 長按家具 長按其他 操作',
+  'src/interact/lights.js': '走動 開場 離開 燈光 天色 保齡球 姿勢 椅子 搬重物 搬螢幕 電線 搬完 右下按鈕 長按家具 長按其他 操作',
   'src/interact/loop.js': '亂丟 紙捲 準心 揮手存 揮手 橡皮筋 搭著射 彈射 搭面紙團 丟完再搭 坐著射 坐床射 提示 蓄力提示 反覆玩 橡皮筋存 筷子槍 打靶 飛鏢',
   'src/interact/old-mat.js': '走路晃動 開場 面紙 保齡球 蹲下 椅子 收拾 容器存 疊著存 搬螢幕 搬完 連進 揮手存 紙片存 釘書針* 盒子剛放 盒子存 橡皮筋存 筷子槍 飛鏢存',
   'src/interact/parts.js': '抽屜 走動 翻動 墊紙 椅子 半開 夾住 搬重物 電線 坐著丟 收紙 提示 長按家具 釘書針* 操作',

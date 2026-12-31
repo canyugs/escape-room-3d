@@ -67,6 +67,16 @@
 - **這個房間**：[`room-light.js`](../../src/room-light.js) 用 PMREMGenerator 產生。
 - **來源**：[threejs.org](https://threejs.org/docs/pages/PMREMGenerator.html)
 
+### 日夜循環（Day–night cycle）
+
+`用過` 天色照時間從白天變到晚上，再變回來。
+
+- **何時用**：想讓房間像真的有時間在過。
+- **常見的坑**：只把畫面調暗，窗外、反射和燈光對不起來；或到了某一秒突然跳成晚上。
+- **怎麼跟 AI 說**：「照現在的時間換天色，慢慢變。晚上關燈也要看得到路。」
+- **這個房間**：[`clock.js`](../../src/clock.js) 估太陽的高度，[`sky.js`](../../src/interact/sky.js) 讓天色慢慢追上。見[說明](release-log.md#窗外跟著真的時間走日夜循環daynight-cycle和節流throttling)。
+- **來源**：[en.wikipedia.org](https://en.wikipedia.org/wiki/Sunrise_equation)（日出日落怎麼算）
+
 ### 環境光遮蔽（Ambient occlusion (AO)）
 
 `用過` 讓縫隙與接觸處暗一點，東西才像真的放在桌上。

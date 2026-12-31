@@ -22,6 +22,16 @@
 - **這個房間**：放手後找位置，每格的目標是 3 毫秒，實際會超過。見[放手就近放穩](release-log.md#放手就近放穩分幾格找位置time-slicing)。
 - **來源**：[docs.unity3d.com](https://docs.unity3d.com/Manual/performance-incremental-garbage-collection.html)
 
+### 節流（Throttling）
+
+`用過` 一件事再怎麼被要求，隔一段時間最多只做一次。
+
+- **何時用**：某個值一直在變，但每變一次就重算太貴。
+- **常見的坑**：最後一次變化剛好被擋掉，結果停在差一點點的地方。
+- **怎麼跟 AI 說**：「不要每一格都重算。變得夠多才算，而且隔一段時間最多一次，最後要補到剛好。」
+- **這個房間**：天色變了三十二分之一才重算環境反射，最快半秒一次，在 [`sky.js`](../../src/interact/sky.js)。見[說明](release-log.md#窗外跟著真的時間走日夜循環daynight-cycle和節流throttling)。
+- **來源**：[developer.mozilla.org](https://developer.mozilla.org/en-US/docs/Glossary/Throttle)
+
 ### 繪製呼叫（Draw call）
 
 `用過` 叫顯示卡畫一批東西的次數。
@@ -149,6 +159,26 @@
 - **常見的坑**：如果計算還會受電腦快慢影響，只固定種子不夠。
 - **怎麼跟 AI 說**：「先找出會出錯的種子，修好後把它們留在檢查裡。」
 - **這個房間的例子**：紙箱放手後偶爾浮起來，就是用一千多個種子找出來的。
+
+### 測試用的時鐘（Fake clock）
+
+`用過` 檢查時把時間停在指定的那一刻，或直接撥過去，不用等。
+
+- **何時用**：結果會跟著日期或時間變的功能。
+- **常見的坑**：有些地方還在看真的時間，結果白天跑會過、晚上跑會失敗。
+- **怎麼跟 AI 說**：「所有時間都問同一個地方，檢查時可以指定幾點；玩家不能改。」
+- **這個房間**：網址有 `?debug` 時才能指定時間，在 [`clock.js`](../../src/clock.js)。見[說明](release-log.md#窗外跟著真的時間走日夜循環daynight-cycle和節流throttling)。
+- **來源**：[playwright.dev](https://playwright.dev/docs/clock)
+
+### 變異測試（Mutation testing）
+
+`用過` 故意把程式改壞一點，看檢查會不會發現。沒發現，就是檢查有漏洞。
+
+- **何時用**：檢查全部通過，但想知道它是不是真的有在看。
+- **常見的坑**：改壞的地方對結果沒影響，看起來像檢查漏掉；一次改壞太多，也分不出是哪一項抓到的。
+- **怎麼跟 AI 說**：「把這個功能故意弄壞，確認檢查會失敗，再改回來。」
+- **這個房間**：天色和月曆的檢查做過一次，手動改壞六個版本，沒有用自動工具。見[說明](release-log.md#窗外跟著真的時間走日夜循環daynight-cycle和節流throttling)。
+- **來源**：[en.wikipedia.org](https://en.wikipedia.org/wiki/Mutation_testing)
 
 ### 競態條件（Race condition）
 

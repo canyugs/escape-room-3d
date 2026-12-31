@@ -2,15 +2,12 @@
 import { $ } from './common.js'; import { KEY, store } from './save.js'; import { guardTaps } from './taps.js';
 export function createButtons(ctx, act, { leaveSeat, sheet }, { quality, flush, reset }) {
   const { world, audio, player, game, interact: I } = ctx;
-  // 右上角的圖示畫的是現在的樣子（太陽是白天、喇叭打叉是靜音），名稱寫的是按下去會怎樣
+  // 右上角的圖示畫的是現在的樣子（喇叭打叉是靜音），名稱寫的是按下去會怎樣
   const icon = (id, pic, say) => { const b = $(id); b.querySelector('use').setAttribute('href', '#i-' + pic); b.ariaLabel = b.title = say; };
   const icons = ctx.ui.icons = () => {
-    icon('#night', ...world.L.night ? ['moon', '換成白天'] : ['sun', '換成夜晚']);
     icon('#mute', ...audio?.isMuted() ? ['silent', '開聲音'] : ['sound', '靜音']);
     $('#sound').ariaChecked = String(!audio?.isMuted());
-    $('#help').toggleAttribute('data-night', world.L.night);
-  }, night = ctx.ui.night = () => { I.lights.night(!world.L.night); icons(); }, mute = ctx.ui.mute = () => { const m = !audio?.isMuted(); audio?.setMuted(m); store.set(KEY + '-mute', m ? '1' : '0'); if (!m && game.started) { ctx.ambience(); I.screens?.sync(); } icons(); };
-  $('#night').onclick = night;
+  }, mute = ctx.ui.mute = () => { const m = !audio?.isMuted(); audio?.setMuted(m); store.set(KEY + '-mute', m ? '1' : '0'); if (!m && game.started) { ctx.ambience(); I.screens?.sync(); } icons(); };
   $('#mute').onclick = $('#sound').onclick = mute;
   for (const [b, tab] of [['#menu', '#ask'], ['#cog', '#gear']]) $(b).onclick = () => { icons(); I.hold.drop(); I.pickup.cancel(); document.exitPointerLock?.(); $('#help').showModal(); $(tab).click(); };
   $('#act').onclick = () => (player.seat && !game.target && !I.pickup.held ? player.stand() : act(game.target)); // 手機：「丟」按住蓄力、放開丟出；右下角的大按鈕只做上面寫的事，空手時按多久都一樣，不會推

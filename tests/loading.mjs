@@ -1,12 +1,12 @@
 // 讀取條的檢查（組名「讀取」）。每一項都開新的分頁、走自己的線（link.mjs），不沿用 run.mjs 那一頁。
-import { openLink } from './link.mjs'; import { slow, URL0 } from './browser.mjs';
+import { openLink } from './link.mjs'; import { NOON, slow, URL0 } from './browser.mjs';
 export async function loading(T, br, main, phone, dev, shot) {
   await main.goto('about:blank');   // run.mjs 那一頁用完了，別讓它在旁邊一直畫圖、跟這裡搶運算；它記到的錯誤最後照樣檢查
   const open = async (rule, extra) => {
     const link = await openLink(URL0), cx = await br.newContext({ ...dev, ...extra }), p = await cx.newPage(), errs = []; link.rule = rule; p.setDefaultTimeout(30000 * slow); p.on('pageerror', e => errs.push(String(e.message)));
     // 讀取條每次改變都記下來：百分比、文字、按鈕能不能按、房間畫了沒
     await p.addInitScript(() => { window.log = []; const note = () => { const g = document.querySelector('#gauge'), e = document.querySelector('#enter'); if (g && e) window.log.push([+g.ariaValueNow, document.querySelector('#step').textContent, !e.disabled, (window.room?.stats.calls || 0) > 0]); }; new MutationObserver(note).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); });
-    const o = { link, cx, p, errs, E: (f, a) => p.evaluate(f, a), go: () => p.goto(link.url + '?debug&nolock', { waitUntil: 'commit' }), tap: s => (phone ? p.tap(s) : p.click(s)), n: () => p.evaluate(() => +document.querySelector('#gauge').ariaValueNow), says: re => p.waitForFunction(s => new RegExp(s).test(document.querySelector('#step')?.textContent), re, { polling: 100 }), past: n => p.waitForFunction(n => +document.querySelector('#gauge')?.ariaValueNow >= n, n, { polling: 100 }) };
+    const o = { link, cx, p, errs, E: (f, a) => p.evaluate(f, a), go: () => p.goto(link.url + '?debug&nolock' + NOON, { waitUntil: 'commit' }), tap: s => (phone ? p.tap(s) : p.click(s)), n: () => p.evaluate(() => +document.querySelector('#gauge').ariaValueNow), says: re => p.waitForFunction(s => new RegExp(s).test(document.querySelector('#step')?.textContent), re, { polling: 100 }), past: n => p.waitForFunction(n => +document.querySelector('#gauge')?.ariaValueNow >= n, n, { polling: 100 }) };
     // 讀完：只往前、按鈕跟 100% 同時、那時第一格已經畫出來、真的進得去
     o.done = async () => { await p.waitForFunction(() => window.room, null, { polling: 100 }); const log = await o.E(() => window.log), n = log.map(x => x[0]); if (n.some((x, i) => i && x < n[i - 1])) throw Error('倒退了：' + n.join(' ')); const early = log.find(x => x[2] !== (x[0] === 100) && x[1] !== '房間準備好了'); if (early) throw Error('按鈕和進度不一致：' + early); if (n.at(-1) !== 100) throw Error('停在 ' + n.at(-1)); if (!await o.E(() => room.stats.calls > 0)) throw Error('還沒畫第一格就說好了'); return log; };
     o.enter = async () => { await o.tap('#enter'); if (await o.E(() => document.querySelector('#help').open || !document.querySelector('#load').hidden)) throw Error('按了進不去'); if (errs.length) throw Error(errs.join(' | ')); };

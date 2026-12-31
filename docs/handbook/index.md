@@ -73,6 +73,7 @@
 | 英文 | 中文 | 狀態 |
 | --- | --- | --- |
 | [Damping](terms-controls.md#阻尼damping) | 阻尼 | 用過 |
+| [Day–night cycle](terms-visuals.md#日夜循環daynight-cycle) | 日夜循環 | 用過 |
 | [Decal](terms-visuals.md#印花貼片decal) | 印花貼片 | 還沒用到 |
 | [Depenetration](terms-controls.md#穿入修正depenetration) | 穿入修正 | 用過 |
 | [Depth of field](terms-visuals.md#景深depth-of-field) | 景深 | 還沒用到 |
@@ -100,6 +101,7 @@
 
 | 英文 | 中文 | 狀態 |
 | --- | --- | --- |
+| [Fake clock](terms-production.md#測試用的時鐘fake-clock) | 測試用的時鐘 | 用過 |
 | [Feedback / response time](terms-gameplay.md#回饋與延遲門檻feedback--response-time) | 回饋與延遲門檻 | 研究 |
 | [Field of view (FOV)](terms-visuals.md#視野角度field-of-view-fov) | 視野角度 | 用過 |
 | [Fitts's law](terms-gameplay.md#費茨定律fittss-law) | 費茨定律 | 研究 |
@@ -181,6 +183,7 @@
 | [Mode](terms-controls.md#模式mode) | 模式 | 用過 |
 | [Morph target / shape key](terms-visuals.md#變形目標morph-target--shape-key) | 變形目標 | 用過 |
 | [Motif](terms-gameplay.md#母題motif) | 母題 | 還沒用到 |
+| [Mutation testing](terms-production.md#變異測試mutation-testing) | 變異測試 | 用過 |
 
 ## N
 
@@ -272,6 +275,7 @@
 | [Tap / drag threshold](terms-controls.md#點按與拖曳門檻tap--drag-threshold) | 點按與拖曳門檻 | 用過 |
 | [Third-party notices](terms-production.md#第三方授權清單third-party-notices) | 第三方授權清單 | 用過 |
 | [Three.js](terms-production.md#3d-畫面函式庫threejs) | 3D 畫面函式庫 | 用過 |
+| [Throttling](terms-production.md#節流throttling) | 節流 | 用過 |
 | [Thumb zone](terms-controls.md#手機拇指區thumb-zone) | 手機拇指區 | 經驗法則 |
 | [Time slicing](terms-production.md#時間切片time-slicing) | 時間切片 | 用過 |
 | [Tone mapping](terms-visuals.md#色調映射tone-mapping) | 色調映射 | 用過 |

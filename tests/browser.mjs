@@ -1,5 +1,6 @@
 // 測試共用：開瀏覽器、等待、抓錯誤。沒有顯示卡的機器（CI，或自己設 SOFT=1）改用軟體算圖，畫面很慢，所以等待看「房間裡的時間」，不只看時鐘。
 import { chromium } from 'playwright-core';
+export const NOON = '&at=2026-06-21T12:00';   // 檢查都當作這一天的中午，幾點跑結果都一樣；要別的時間再用 room.clock.set() 換
 export const URL0 = process.env.URL || 'http://localhost:4173/', soft = !!(process.env.SOFT || process.env.CI), slow = +process.env.SLOW || (soft ? 15 : 1);
 // 分頁當掉時 Playwright 只說 Target crashed；把 Chrome 給的原因和代碼也印出來
 export const launch = async () => { const b = await chromium.launch({ channel: 'chrome', args: soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : ['--enable-gpu'] }); const s = await b.newBrowserCDPSession(); s.on('Target.targetCrashed', e => console.log(`! 分頁當掉：${e.status}，代碼 ${e.errorCode}`)); await s.send('Target.setDiscoverTargets', { discover: true }); return b; };

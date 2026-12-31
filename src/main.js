@@ -23,6 +23,8 @@ import { create as boxes } from './interact/boxes.js';
 import { create as parts } from './interact/parts.js';
 import { create as seats } from './interact/seats.js';
 import { create as lights } from './interact/lights.js';
+import { create as sky } from './interact/sky.js';
+import { create as calendar } from './interact/calendar.js';
 import { create as pickupT } from './interact/pickup.js';
 import { create as screens } from './interact/screens.js';
 import { create as books } from './interact/books.js';
@@ -43,7 +45,7 @@ const regs = new Map(), toast = m => { const t = $('#toast'); if (!m) return t.c
 // What the player would think at the moment: what is missing, or why it cannot be done. Thinking the same again only keeps it there longer
 const think = m => { const t = $('#think'); if (!t.matches('.on') || t.textContent !== m) t.textContent = m; t.classList.add('on'); clearTimeout(think.t); think.t = setTimeout(() => t.classList.remove('on'), 2600); }; let amb = null;
 const player = createPlayer(world, () => audio?.play('footstep', { volume: .35 }));
-const ctx = { world, config, coarse: touch, game: { mode: null, target: null, started: false, fresh: false } /* 現在的情況：在哪個畫面、指著什麼、進房間了沒、還沒走過 */, modules, audio, player, names, ui: { toast, think }, register(o, api) { if (o) { regs.set(o, api); o.userData.pick = true; } }, unregister: o => regs.delete(o), sound: (n, o, volume = .8) => audio?.play(n, { volume, position: o?.getWorldPosition?.(new T.Vector3()) }), ambience() { amb?.stop(); amb = audio?.loop(world.L.night ? 'room_night' : 'room_day', { volume: .35 }); },
+const ctx = { world, config, coarse: touch, game: { mode: null, target: null, started: false, fresh: false } /* 現在的情況：在哪個畫面、指著什麼、進房間了沒、還沒走過 */, modules, audio, player, names, ui: { toast, think }, register(o, api) { if (o) { regs.set(o, api); o.userData.pick = true; } }, unregister: o => regs.delete(o), sound: (n, o, volume = .8) => audio?.play(n, { volume, position: o?.getWorldPosition?.(new T.Vector3()) }), ambience() { amb?.stop(); amb = audio?.loop(world.L.night >= .5 ? 'room_night' : 'room_day', { volume: .35 }); },
   viewFrom(pos, to, up) { const o = new T.PerspectiveCamera(); if (up) o.up.copy(up); o.position.copy(pos); o.lookAt(to); return { pos: pos.clone(), quat: o.quaternion.clone() }; } }, { game } = ctx;
 Object.assign(SPEC, WEIGHT);
 Object.assign(names, NAMES);
@@ -55,6 +57,8 @@ I.hold = hold(ctx, regs);
 I.parts = parts(ctx);
 I.seats = seats(ctx);
 I.lights = lights(ctx);
+I.sky = sky(ctx);
+I.calendar = calendar(ctx);
 I.physics = ctx.physics;
 I.pickup = ctx.pickup = pickupT(ctx);
 world.scene.updateMatrixWorld(true);
@@ -144,4 +148,4 @@ const veil = createVeil(world, $('#help')), step = now => {
 ctx.ui.icons(); await boot.step('draw'); veil.redo(); step(performance.now()); await boot.paint(); renderer.setAnimationLoop(step);   // 第一格真的畫出來了，才算可以進房間
  document.body.classList.toggle('touch', touch);
  boot.ready();
- if (Q.has('debug')) window.room = { settled: !!settled, ctx, world, player, I, stats, act, pick: eyes.pick, front: eyes.front, regs, reset, flush: saves.flush, hud, T, get mode() { return game.mode; }, get target() { return game.target; } };
+ if (Q.has('debug')) window.room = { clock: window.roomClock, settled: !!settled, ctx, world, player, I, stats, act, pick: eyes.pick, front: eyes.front, regs, reset, flush: saves.flush, hud, T, get mode() { return game.mode; }, get target() { return game.target; } };

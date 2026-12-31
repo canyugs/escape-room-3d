@@ -1,0 +1,11 @@
+// 拍天色：同一個角度的白天、黃昏、清晨、晚上，黃昏開燈，和月曆近照。先 npm run build、npm run preview，再 URL=http://localhost:4173/ node tests/sky-shots.mjs 資料夾
+import { mkdirSync } from 'fs'; import { launch, NOON, URL0 } from './browser.mjs';
+const out = process.argv[2] || 'tests/shots'; mkdirSync(out, { recursive: true }); const br = await launch();
+await Promise.all([['desktop', { viewport: { width: 1280, height: 800 } }], ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]].map(async ([dev, o]) => {
+  const p = await (await br.newContext(o)).newPage(); p.on('pageerror', e => console.log(String(e.stack).slice(0, 500))); p.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text()) && console.log(m.text().slice(0, 300)));
+  await p.goto(URL0 + '?debug&nolock' + NOON); await p.waitForFunction(() => window.room, null, { timeout: 60000 }); await p.click('#enter'); await p.addStyleTag({ content: '#prompt,#keys,#dot,#cross{visibility:hidden!important}' });
+  const snap = async (n, at, on = {}, view) => { await p.evaluate(async ([at, on, view]) => { const { world, player, ctx, T, clock, I } = room, V = a => new T.Vector3(...a); player.view = view ? ctx.viewFrom(V(view[0]), V(view[1])) : null; if (view) { world.camera.position.copy(player.view.pos); world.camera.quaternion.copy(player.view.quat); } clock.set(at); I.calendar.update(9); world.light({ ...clock.sky(), lamp: false, ceiling: false, ...on }); for (let i = 0; i < 400; i++) I.sky.update(.05); world.instant(); for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); world.instant(); }, [at, on, view]); await p.waitForTimeout(400); await p.screenshot({ path: `${out}/${dev}-${n}.jpg`, type: 'jpeg', quality: 90 }); };
+  const VIEW = [[.35, 1.55, 1.75], [-.25, 1.2, -2]], D = '2026-12-31T';
+  for (const [n, t] of [['day', '12:00'], ['dusk', '17:10'], ['dawn', '06:50'], ['night', '22:00']]) await snap(n, D + t, {}, VIEW);
+  await snap('dusk-lights', D + '17:10', { lamp: true, ceiling: true }, VIEW); await snap('calendar', D + '12:00', {}, dev === 'phone' ? [[-1.15, 1.45, .52], [-1.79, 1.45, .52]] : [[-1.35, 1.42, .52], [-1.79, 1.42, .52]]);
+})); await br.close();

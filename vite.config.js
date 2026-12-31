@@ -10,7 +10,7 @@ const rapierWasm = () => ({ name: 'rapier-wasm', apply: 'build', transform(code,
   const ref = this.emitFile({ type: 'asset', name: 'rapier.zst.wasm', source: zip(Buffer.from(m[1], 'base64')) });
   return { code: `import { unzip as roomUnzip } from ${JSON.stringify(fileURLToPath(new URL('src/unpack.js', import.meta.url)))};` + code.replace(m[0], () => `yield window.roomLoad.get(import.meta.ROLLUP_FILE_URL_${ref}).then(roomUnzip)`), map: null };
 } });
-// 把 src/boot.js 連同「要下載哪些檔案、各多大」寫進 index.html 的 <!--boot-->。清單照 room.json 與模型的 manifest.json 算出來，不用手動維護。
+// 把 src/clock.js（時間）和 src/boot.js 連同「要下載哪些檔案、各多大」寫進 index.html 的 <!--boot-->。清單照 room.json 與模型的 manifest.json 算出來，不用手動維護。
 // 模型壓過（pack.js）才放進 dist，檔名不變；網址後面加上內容的代號，網站更新後不會拿到快取裡的舊檔。
 const roomBoot = () => { let dev = false, dist = '', packed = new Map(); return { name: 'room-boot', configResolved(c) { dev = c.command === 'serve'; dist = c.build.outDir; }, buildStart() { if (!dev) packed = packModels(fileURLToPath(new URL('public/models', import.meta.url))); },
   closeBundle() { for (const [n, b] of packed) writeFileSync(new URL(`${dist}/models/${n}`, import.meta.url), b); },  transformIndexHtml: { order: 'post', handler(html, { bundle }) {
@@ -22,7 +22,7 @@ const roomBoot = () => { let dev = false, dist = '', packed = new Map(); return 
   // 樣式只有 1.5 KB，直接放進頁面：讀取條不用等另一個檔案跟模型搶頻寬
   for (const f of out) if (/\.css$/.test(f.fileName)) { const n = html.length; html = html.replace(new RegExp(`\\s*<link rel="stylesheet"[^>]*${f.fileName}">`), () => `<style>${f.source}</style>`); if (html.length === n) throw Error('找不到樣式檔的 <link>'); delete bundle[f.fileName]; }
   if (!html.includes('<!--boot-->')) throw Error('index.html 少了 <!--boot-->');
-  const src = readFileSync(new URL('src/boot.js', import.meta.url), 'utf8').replace('__FILES__', () => JSON.stringify(files)).replace('__CODE__', () => JSON.stringify(code)), js = dev ? src : minifySync('boot.js', src).code;
+  const src = readFileSync(new URL('src/clock.js', import.meta.url), 'utf8') + readFileSync(new URL('src/boot.js', import.meta.url), 'utf8').replace('__FILES__', () => JSON.stringify(files)).replace('__CODE__', () => JSON.stringify(code)), js = dev ? src : minifySync('boot.js', src).code;
   return html.replace('<!--boot-->', () => `<script>${js}</script>${code.map(([u]) => `<link rel="modulepreload" crossorigin href="${u}">`).join('')}`);
 } } }; };
 export default { base: './', plugins: [rapierWasm(), roomBoot()], build: { target: 'es2022', chunkSizeWarningLimit: 1500, modulePreload: { polyfill: false } } };

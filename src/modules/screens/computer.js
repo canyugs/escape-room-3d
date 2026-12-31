@@ -19,6 +19,7 @@ const apps = [
   {id:'game', label:'拾光', short:'遊戲', x:277,y:68,w:760,h:566, color:'#c5bafa'},
   {id:'settings', label:'設定', short:'設定', x:307,y:150,w:700,h:405, color:'#b6d4e7'},
 ];
+const time = () => window.roomClock?.now() ?? new Date();   // 跟房間其他東西看同一個時間；單獨開的示範頁沒有，就用現在
 const clock = new Intl.DateTimeFormat('zh-TW',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const date = new Intl.DateTimeFormat('zh-TW',{month:'long',day:'numeric',weekday:'short'});
 
@@ -68,7 +69,7 @@ export function createComputer(options = {}) {
   let on=true, boot=.75, wallpaper=0, windows=[], drag=null;
   let note=0, notes=notesDefault(), caret=0, selection=0, composing='', noteScroll=0, editing=false;
   let strokes=[], cleared=null, active=null, brush=0, size=1, erasing=false, points=0;
-  let blink=0, lastMinute=-1, displayTime=new Date(), gameFrame=0;
+  let blink=0, lastMinute=-1, displayTime=time(), gameFrame=0;
   let rowSource=null, rowCache=[];
 
   function focused(id) { return windows.at(-1)?.id===id; }
@@ -489,8 +490,8 @@ export function createComputer(options = {}) {
     if(on) {
       if(boot>0){boot=Math.max(0,boot-dt);frame.dirty();}
       else {
-        const minute=Math.floor(Date.now()/60000);
-        if(minute!==lastMinute){lastMinute=minute;displayTime=new Date();frame.dirty();}
+        const minute=Math.floor(time()/60000);
+        if(minute!==lastMinute){lastMinute=minute;displayTime=time();frame.dirty();}
         if(textFocus()){
           const visible=blink<.55;
           blink=(blink+dt)%1.1;

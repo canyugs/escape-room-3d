@@ -101,7 +101,6 @@ export function createInput(ctx, eyes, act) {
     if (e.code === 'KeyF') I.pickup.look();
     if (e.code === 'KeyQ') sheet();
     if (e.code === 'KeyG') I.scraps.turnHeld();
-    if (e.code === 'KeyN') ctx.ui.night();
     if (e.code === 'KeyM') ctx.ui.mute();
   });
   addEventListener('blur', () => I.pickup.tilt(false));

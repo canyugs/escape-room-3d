@@ -1,4 +1,4 @@
-// 畫面：載入房間與傢俱、燈光、日夜、後製。互動寫在 src/interact/。
+// 畫面：載入房間與傢俱、燈光、天色、後製。互動寫在 src/interact/。
 import * as T from 'three';
 import { createContact } from './contact.js';
 import { createCloseup } from './closeup.js';
@@ -10,13 +10,13 @@ export async function createWorld(host, config, quality) {
   const low = quality === 'low', r = new T.WebGLRenderer({ antialias: low, powerPreference: 'high-performance' }), scene = new T.Scene(), camera = new T.PerspectiveCamera(66, 1, .02, 200); scene.add(camera); host.prepend(r.domElement);
   r.toneMapping = T.AgXToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; const shadows = createShadows(r, scene);
   const weights = { value: [0, 0, 0].map(() => new T.Vector3()) }, { props, missing, lmi, pinSrc, outside } = await loadModels(scene, config, low, weights), get = n => scene.getObjectByName(n);
-  const lights = createLight({ scene, camera, r, low, props, lmi, outside, weights, get }), { L, light, tv, desk, lampAway, instant, follow } = lights;
+  const lights = createLight({ scene, camera, r, low, props, lmi, outside, weights, get }), { L, light, sky, made, tv, desk, lampAway, instant, follow } = lights;
   const contact = low ? null : createContact(r, scene, camera), closeup = createCloseup(r, () => resize());
   const resize = () => { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = w < h ? 78 : 64; camera.updateProjectionMatrix(); const p = Math.min(devicePixelRatio, closeup.on ? 2 : low ? 1.25 : 1.5); r.setPixelRatio(p); r.setSize(w, h); if (!closeup.on) contact?.setSize(Math.round(w * p), Math.round(h * p)); closeup.setSize(r.domElement.width, r.domElement.height); };
   addEventListener('resize', resize);
   resize();
   const draw = () => { r.toneMappingExposure = lights.exposure; contact ? contact.render() : r.render(scene, camera); };
   const { spares, warmLights, prime } = createPrecompile({ scene, camera, r, contact, ceil: lights.ceil, desk, pm: lights.pm });
-  const api = { dim: 1, closeup, prime, spares, warmLights, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, L, tv, desk, lampAway, missing, shadows: shadows.changed, redoShadows: shadows.redo, instant, render(dt) { follow(dt, api.dim); r.info.autoReset = false; r.info.reset(); closeup.render(dt, draw); } };
+  const api = { dim: 1, closeup, prime, spares, warmLights, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, sky, made, L, tv, desk, lampAway, missing, shadows: shadows.changed, redoShadows: shadows.redo, instant, render(dt) { follow(dt, api.dim); r.info.autoReset = false; r.info.reset(); closeup.render(dt, draw); } };
   return api;
 }

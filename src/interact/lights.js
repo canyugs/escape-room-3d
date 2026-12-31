@@ -1,4 +1,4 @@
-// 檯燈、牆上開關、窗簾、日夜。
+// 檯燈、牆上開關、窗簾。天色不在這裡，跟著時間走（sky.js）。
 import * as T from 'three';
 function linen(m) {   // 薄亞麻：太陽從背面透進來、窗前微亮、褶谷較暗、下襬雙層
   m.side = T.DoubleSide; m.onBeforeCompile = s => {
@@ -23,7 +23,7 @@ export function create(ctx) {
   const shape = () => { const e = open * open * (3 - 2 * open), f = (1 - e) * 4, k = Math.min(3, Math.floor(f)), t = f - k; for (const { g, keys } of cloth) { if (!keys[k + 1]) continue; const a = keys[k], b = keys[k + 1], p = g.attributes.position; for (let i = 0; i < a.length; i++) p.array[i] = a[i] + (b[i] - a[i]) * t; p.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox(); } };
   shape(); const rocker = world.get('wall_switch__rocker'), tilt = () => { if (rocker) rocker.rotation.x = L.ceiling ? -.12 : .12; };
   const api = { prompt: o => (o.name.startsWith('curtain') ? (goal ? '拉上窗簾' : '拉開窗簾') : o === world.props.desk_lamp ? (L.lamp ? '關檯燈' : '開檯燈') : L.ceiling ? '關吸頂燈' : '開吸頂燈'),
-    use(o) { if (o.name.startsWith('curtain')) { goal = +!goal; ctx.sound('curtain', o); } else { ctx.sound('switch', o); world.light(o === world.props.desk_lamp ? { lamp: !L.lamp } : { ceiling: !L.ceiling }); tilt(); } ctx.save(); }, night(on) { world.light({ night: on }); ctx.ambience(); ctx.save(); },
-    update(dt) { if (Math.abs(goal - open) < .001) return; open += Math.sign(goal - open) * Math.min(dt * .8, Math.abs(goal - open)); shape(); world.shadows(); if (Math.abs(goal - open) < .001) world.light({ curtain: open }); }, getState: () => ({ night: L.night, ceiling: L.ceiling, lamp: L.lamp, goal }), setState(s) { s ||= { night: false, ceiling: false, lamp: false, goal: 1 }; open = goal = s.goal; shape(); world.light({ night: s.night, ceiling: s.ceiling, lamp: s.lamp, curtain: open }); world.instant(); tilt(); } };
+    use(o) { if (o.name.startsWith('curtain')) { goal = +!goal; ctx.sound('curtain', o); } else { ctx.sound('switch', o); world.light(o === world.props.desk_lamp ? { lamp: !L.lamp } : { ceiling: !L.ceiling }); tilt(); } ctx.save(); },
+    update(dt) { if (Math.abs(goal - open) < .001) return; open += Math.sign(goal - open) * Math.min(dt * .8, Math.abs(goal - open)); shape(); world.shadows(); if (Math.abs(goal - open) < .001) world.light({ curtain: open }); }, getState: () => ({ ceiling: L.ceiling, lamp: L.lamp, goal }), setState(s) { /* 以前的存檔還記著 night，現在不看它 */ s ||= { ceiling: false, lamp: false, goal: 1 }; open = goal = s.goal; shape(); world.light({ ceiling: s.ceiling, lamp: s.lamp, curtain: open }); world.instant(); tilt(); } };
   [...panels, world.props.desk_lamp, world.props.wall_switch, world.props.ceiling_light].forEach(o => ctx.register(o, api)); return api;
 }
