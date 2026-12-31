@@ -66,13 +66,14 @@ export function createSpots(ctx, now, look) {
     if (!wall && !o.kind && !(item && within(item, tray()))) s.edge = rimOf(at);
     return s; };
   // 這個面往每個方向延伸多遠：桌邊的水會滴下去
-  const STEP = [.015, .035, .06, .09, .13, .18, .25], rimOf = at => Array.from({ length: 16 }, (_, i) => {
+  const STEP = [.015, .035, .06, .09, .13, .18, .25], OFF = .012, rimOf = at => Array.from({ length: 16 }, (_, i) => {
     const a = i / 16 * 6.2832;
     let last = 0;
     const open = d => !W.castRay(new RAP.Ray({ x: at.x + Math.cos(a) * d, y: at.y + .02, z: at.z + Math.sin(a) * d }, { x: 0, y: -1, z: 0 }), .02 + CLIMB + .002, true, undefined, ANY);
-    for (let d of STEP) { if (open(d)) { while (d - last > .008) { const m = (last + d) / 2; if (open(m)) d = m; else last = m; } return (last + d) / 2; } last = d; }
+    for (const far of STEP) { let d = far; if (open(d)) { while (d - last > .008) { const m = (last + d) / 2; if (open(m)) d = m; else last = m; } const e = (last + d) / 2; if (open(e + OFF)) return e; } last = far; }
     return 9;
-  });   // The steps are up to 7 cm apart: close in on the edge, or water let go just past the middle of a step lands back on top
+  });   // The steps are up to 7 cm apart: close in on the edge, or water let go just past the middle of a step lands back on top.
+  // Water is let go OFF past the edge, so that place must be open too: the parts a thing is made of can leave a slit a millimetre wide between them, and water let go there would be inside the thing
   // Where water leaves the tilted thing it lies on: straight down the slope to the end of what can be seen, and never inside whatever is underneath
   const runoff = (s, at, N) => {
     const down = N.clone().multiplyScalar(N.y).sub(UP), back = N.clone().negate(), e = at.clone();
@@ -107,17 +108,20 @@ export function createSpots(ctx, now, look) {
     const wall = N.y < .5;
     let best = null, near = 9;
     for (const s of spots) { if (s.wall !== wall || (!wall && on !== undefined && leans(s) && live.get(s.item)?.body.handle !== on)) continue; p.setFromMatrixPosition(s.mesh.matrixWorld); const l = p.distanceTo(at); if (l < Math.max(.028, s.r * 1.05) && l < near) { const h = v.subVectors(at, p).dot(N); if (h > .02 || h < (wall ? -.02 : -CLIMB)) continue; near = l; best = s; } }
-    if (!best) { const h = surface(at, N, d?.from?.o) || surface(at, UP, d?.from?.o, 2.5); if (!h) return;   // 碰撞用的形狀比看得到的胖：往下找真正看得到的面
+    if (!best) { const near_ = surface(at, N, d?.from?.o), h = near_ || surface(at, UP, d?.from?.o, 2.5); if (!h) return;   // 碰撞用的形狀比看得到的胖：往下找真正看得到的面
       const mat = [].concat(h.object.material)[0];
       let own = '';
       for (let x = h.object; x; x = x.parent) own ||= x.userData.prop || '';
       const face = h.face.normal.clone().transformDirection(h.object.matrixWorld);
-      if (face.dot(N) < 0) face.negate();
+      if (face.dot(near_ ? N : UP) < 0) face.negate();   // the side that was looked at, or water that hit from below is stuck on inside out
       if (!wall && face.y > .97) face.copy(UP);
       const kind = kindOf(mat.name + ' ' + h.object.name) || (/^(magazine|notebook|book)/.test(own) ? 2 : 0), at_ = h.point.clone();
       best = (spots.length >= MOST && beside(at_, wall, kind)) || lay(h.object, frame(at_, face), { kind, seed: Math.random() * 50 }); }
     best.vol += vol; best.most = Math.max(best.most, best.vol); };
+  let stirred = false;
   const size = s => Math.min(s.wall ? .05 : WIDE[s.kind], Math.sqrt(s.most / Math.PI / (s.wall ? .0006 : THICK[s.kind]))), dry = dt => {
+    // What lies next to a puddle may still be sliding when its own thing has already stopped (the mouse, pushed by the monitor): look for the edges once more when the whole room is at rest
+    const moving = phys.awake > 0; if (stirred && !moving) for (const s of spots) if (s.item && s.edge) s.calm = 0; stirred = moving;
     for (const s of [...spots]) {
       if (!s.on.parent) { remove(s); continue; }
       s.vol -= s.most / (s.kind ? 260 : 170) / (.5 + s.most / (60 * ML)) * dt;
@@ -127,7 +131,7 @@ export function createSpots(ctx, now, look) {
       if (s.kind || s.wall) continue;
       if (s.item) { const w = s.mesh.matrixWorld; if (w.elements.some((x, i) => Math.abs(x - s.was.elements[i]) > .001)) { s.was.copy(w); s.edge = null; s.calm = 0; } else if (s.calm < .3 && (s.calm += dt) >= .3 && w.elements[9] > .85 && !within(s.item, tray())) s.edge = rimOf(p.setFromMatrixPosition(w).clone()); } /* 底下的東西搬過、轉過：停好了再重新看哪邊是邊緣。.85 跟下面「歪了站不住」同一條線：螢幕頂端本來就斜一點（.92），也要看 */
       let lose = 0, dir = null, reach = 0, tilted = false; if (s.item && !(now.near && within(s.item, now.near))) { n.setFromMatrixColumn(s.mesh.matrixWorld, 2); if (n.y < .85 && s.vol > .3 * ML) { lose = Math.min(s.vol - .3 * ML, s.vol * dt * 5); dir = Math.atan2(n.z, n.x); tilted = true; } }   // 端起來歪了：站不住的水流掉
-      if (!tilted && s.edge && s.vol > ML) { let gone = 0, pick = []; s.edge.forEach((e, i) => { if (e < s.r) { gone += 1 - (e / s.r) ** 2; pick.push(i); } }); if (pick.length) { const i = pick[(s.seed * 7 + (s.drip >> 3)) % pick.length | 0]; lose = Math.max(0, s.vol * gone / 16 - .4 * ML) * Math.min(1, dt * 1.4); dir = i / 16 * 6.2832; reach = s.edge[i] + .012; } }
+      if (!tilted && s.edge && s.vol > ML) { let gone = 0, pick = []; s.edge.forEach((e, i) => { if (e < s.r) { gone += 1 - (e / s.r) ** 2; pick.push(i); } }); if (pick.length) { const i = pick[(s.seed * 7 + (s.drip >> 3)) % pick.length | 0]; lose = Math.max(0, s.vol * gone / 16 - .4 * ML) * Math.min(1, dt * 1.4); dir = i / 16 * 6.2832; reach = s.edge[i] + OFF; } }
       if (lose > 0) {
         s.vol -= lose;
         s.most = Math.max(s.vol, s.most - lose * .8);

@@ -249,6 +249,7 @@
 | --- | --- | --- |
 | [Safe area](terms-controls.md#安全區域safe-area) | 安全區域 | 用過 |
 | [Save / load](terms-production.md#存檔與讀檔save--load) | 存檔與讀檔 | 用過 |
+| [Seeded random test](terms-production.md#固定種子的隨機測試seeded-random-test) | 固定種子的隨機測試 | 用過 |
 | [Sense of weight](terms-controls.md#重量感sense-of-weight) | 重量感 | 用過 |
 | [Set dressing](terms-gameplay.md#場景陳設set-dressing) | 場景陳設 | 用過 |
 | [Shader](terms-visuals.md#著色器shader) | 著色器 | 用過 |
