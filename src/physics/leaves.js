@@ -3,7 +3,7 @@ import * as T from 'three';
 import R from '@dimforge/rapier3d-compat';
 import { flat } from './shapes.js';
 import { BODY, CHAIR, FLOOR, group, ITEM, SOLID } from '../common.js';
-const V = T.Vector3, Q = T.Quaternion, UP = new T.Vector3(0, 1, 0), G = 9.81;
+const V = T.Vector3, Q = T.Quaternion, UP = new T.Vector3(0, 1, 0), G = 9.81, SWAY = Math.PI * 10, SLOW = .3;
 export function leaves(lab) {
   const { W, live, byCol, there, wall, turn, pushed } = lab;
   return {
@@ -39,11 +39,11 @@ export function leaves(lab) {
     give(i, h) {
       const f = i.lax, b = i.body, hits = this.feel(i, false);
       if (!hits.length) return;
-      const nap = b.isSleeping(), N = f.tips.length, k = f.K / N, u = f.C / N, moves = new Map(), move = o => { let e = moves.get(o.handle); if (!e) moves.set(o.handle, e = body(o)); return e; }, body = o => ({ o, v: new V().copy(o.linvel()), w: new V().copy(o.angvel()), c: new V().copy(o.worldCom()), j: new V(), l: new V(), pv: new V(), pw: new V() /* 彈力另外記 */, r: o.isDynamic() && !o.isSleeping() ? 1 / o.mass() : 0, I: turn(o) }), me = body(b), speed = (e, at) => at.clone().sub(e.c).cross(e.w).negate().add(e.v), light = (e, at, n) => { if (!e.r) return 0; const x = at.clone().sub(e.c).cross(n); return e.r + x.dot(x.clone().applyMatrix3(e.I)); }, lay = (e, at, j) => { const l = at.clone().sub(e.c).cross(j); e.j.add(j); e.l.add(l); return l; }, add = (e, at, j) => { const l = lay(e, at, j); if (e.r) { e.v.addScaledVector(j, e.r); e.w.add(l.applyMatrix3(e.I)); } };
+      const nap = b.isSleeping(), N = f.tips.length, k = f.K / N, u = f.C / N, moves = new Map(), move = o => { let e = moves.get(o.handle); if (!e) moves.set(o.handle, e = body(o)); return e; }, body = o => ({ o, v: new V().copy(o.linvel()), w: new V().copy(o.angvel()), v0: new V().copy(o.linvel()), w0: new V().copy(o.angvel()) /* 這一小步剛開始時 */, c: new V().copy(o.worldCom()), j: new V(), l: new V(), pv: new V(), pw: new V() /* 彈力另外記 */, r: o.isDynamic() && !o.isSleeping() ? 1 / o.mass() : 0, I: turn(o) }), me = body(b), speed = (e, at) => at.clone().sub(e.c).cross(e.w).negate().add(e.v), light = (e, at, n) => { if (!e.r) return 0; const x = at.clone().sub(e.c).cross(n); return e.r + x.dot(x.clone().applyMatrix3(e.I)); }, lay = (e, at, j) => { const l = at.clone().sub(e.c).cross(j); e.j.add(j); e.l.add(l); return l; }, add = (e, at, j) => { const l = lay(e, at, j); if (e.r) { e.v.addScaledVector(j, e.r); e.w.add(l.applyMatrix3(e.I)); } };
       if (nap) { if (!hits.some(x => x.o.isDynamic() && !x.o.isSleeping() && x.far > .001 && speed(move(x.o), x.at).length() > .03)) return; b.wakeUp(); i.still = false; Object.assign(me, body(b)); }
       for (const { o, n, at, far, own } of hits) {
         if (own?.body && n.y > .3 && i.kg > own.kg * 8) own.leafy = { by: i, t: this.time };
-        const e = move(o), v = speed(me, at).sub(speed(e, at)), vn = v.dot(n), r = light(me, at, n) + light(e, at, n), most = k * far * h / (1 + k * h * h * r), w = (u + (vn > 0 ? .8 * k * far / Math.max(vn, .02) : 0)) * h, full = Math.max(0, most - w * vn / (1 + w * r)), j = own?.body && k * h * h * r > .25 ? this.mild(own, e, at, n, vn, full, r) : full, push = Math.max(0, most - full + j), J = n.clone().multiplyScalar(j - push);
+        const e = move(o), v = speed(me, at).sub(speed(e, at)), vn = v.dot(n), r = light(me, at, n) + light(e, at, n), most = k * far * h / (1 + k * h * h * r), w = (u + (vn > 0 ? .8 * k * far / Math.max(vn, .02) : 0)) * h, full = Math.max(0, most - w * vn / (1 + w * r)), j = own?.body && k * h * h * r > .25 ? this.mild(own, e, me, at, n, full, h) : full, push = Math.max(0, most - full + j), J = n.clone().multiplyScalar(j - push);
         if (j) { v.addScaledVector(n, -vn); const s = v.length(); if (s > 1e-5) { v.divideScalar(s); J.addScaledVector(v, -Math.min(.6 * j, s / (light(me, at, v) + light(e, at, v) || 1))); } }
         add(me, at, J);
         add(e, at, J.negate());
@@ -57,7 +57,14 @@ export function leaves(lab) {
       kick(me);
       for (const e of moves.values()) if (e.o.isDynamic()) { if (e.o.isSleeping()) { if (me.v.length() < .03 || e.j.length() < e.o.mass() * G * h * .1) continue; e.o.wakeUp(); const j = byCol.get(e.o.collider(0).handle)?.own; if (j?.body) j.still = false; } kick(e); } },
     // 碎紙片、橡皮筋輕到葉子的彈力在一小步裡就能把它整個推出去，陷了多深，那一步就飛多快：明明已經停在葉子上，下一刻彈到半空中。
-    // 葉子只還五分之一的力氣，所以離開時最多是撞進來的 √.2 倍快；輕輕放上去的，跟著葉子彈回的速度出去。重一點的東西一小步推不動多少，不會走到這裡
-    mild(j, e, at, n, vn, full, r) { const was = j.dent && this.time - j.dent.t < .1 ? j.dent.v : 0; j.dent = { v: Math.max(was, -vn), t: this.time }; const out = vn - at.clone().sub(e.c).cross(e.pw).negate().add(e.pv).dot(n); return T.MathUtils.clamp((Math.max(.3, j.dent.v * Math.sqrt(.2)) - out) / r, 0, full); }
+    // 葉子只還五分之一的力氣，而且要連轉動一起算：橡皮筋撞歪了，會停在原地打轉，力氣都在轉動裡；只看碰到的那一點有多快，下一小步會再還一次。
+    // 所以比的是整樣東西的動能（跟著盆栽一起動的不算）：推完以後，最多剩撞進來時的五分之一。葉子自己也有重量，大約每秒晃五下（SWAY），停住的東西是慢慢被它帶出去的，不會一小步就全還完。
+    // 輕輕放上去的，跟著葉子彈回的速度出去（SLOW）。擋下來的力不限，只限制往外推的。重一點的東西一小步推不動多少，不會走到這裡
+    mild(j, e, me, at, n, full, h) {
+      const x = at.clone().sub(e.c), base = me.c.clone().sub(e.c).cross(me.w).sub(me.v), v = e.v.clone().add(e.pv).add(base), w = e.w.clone().add(e.pw).sub(me.w), a = x.clone().cross(n), r = e.r + a.dot(a.clone().applyMatrix3(e.I)), into = (v, w) => w.clone().cross(x).add(v).dot(n);
+      const now = v.lengthSq() / e.r / 2 + w.dot(w.clone().applyMatrix3(e.I.clone().invert())) / 2, most = Math.max(j.dent && this.time - j.dent.t < .1 ? j.dent.e : 0, now), back = Math.max(SLOW * SLOW / e.r / 2, most / 5);
+      j.dent = { e: most, t: this.time };
+      const s = into(v, w), out = Math.max(0, -into(base.add(e.v0), e.w0.clone().sub(me.w))) + Math.max(SLOW, SWAY * h * Math.sqrt(2 * back * e.r));   // s：碰到的那一點往葉子裡走多快；out：這一小步結束時，最快能往外走多快
+      return T.MathUtils.clamp((s + Math.min(out, Math.sqrt(Math.max(0, s * s + 2 * r * (back - now))))) / r, 0, full); }
   };
 }
