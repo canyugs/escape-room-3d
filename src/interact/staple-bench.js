@@ -140,6 +140,7 @@ export function createBench(ctx, now, looks) {
     const g = { rows: [mesh(r)] };
     now.B.g.push(g);
     clear(g);
+    if (at) r.mesh.scale.setScalar(tools.fit(r));
     mark(r);
     ctx.sound('hit_metal', mat, .4);
     return { row: r, g, at: new V(...r.p) };
@@ -227,6 +228,8 @@ export function createBench(ctx, now, looks) {
     const [x, z] = by ? [0, 2].map(i => by.reduce((s, c) => s + c[i] / by.length, 0)) : [[0, 4], ...[-90, 90, -45, 45, 0].flatMap(x => [4, 50, -45].map(z => [x, z]))].find(([x, z]) => !hits(now.B.guests, x, z, 45, 36)) || [0, 4];
     now.B.at.x = x; now.B.at.z = z; keep(); now.B.dirty = true; stage.visible = true; closeup.start(); for (const m of [shiny, lit]) { m.envMap = closeup.scene.environment; m.needsUpdate = true; } tools.open(); look();
     ctx.mode({ id: 'staples', freeze: true, tabs: true, done: null, bar: () => (tools.refresh(), []), pointer, key, exit: close, resize: () => { tools.resize(); look(); } }); };
-  const update = dt => { if (!now.B) return; if (now.B.goal !== null) { const d = now.B.goal - now.B.el; const k = Math.min(1, dt * 9), end = Math.abs(d) < .004; now.B.el += d * k; if (now.B.to) { now.B.at.lerp(now.B.to, end ? 1 : k); keep(); } if (end) { now.B.el = now.B.goal; now.B.goal = null; } const top = steep(); if (top !== now.B.top) { now.B.top = top; ctx.rebar(); } look(); } roam(dt); work(); if (now.B.dirty) settle(); tools.update(fingers); };
+  // Only the picture of a loose row changes with its way from or to its box. Its place, its length and what it touches never do
+  const grown = dt => { const H = now.B.hand, f = H && !H.way && H.g.rows.length === 1 && fingers.get(H.id), r = f && f.far && H.g.rows[0]; for (const { rows } of now.B.g) for (const x of rows) { const s = x.mesh.scale, to = x === r ? tools.fit(x, f.x, f.y) : 1; if (s.x === to) continue; const k = s.x * (to / s.x) ** (1 - Math.exp(-dt * 14)); s.setScalar(Math.abs(k / to - 1) < .004 ? to : k); } };
+  const update = dt => { if (!now.B) return; if (now.B.goal !== null) { const d = now.B.goal - now.B.el; const k = Math.min(1, dt * 9), end = Math.abs(d) < .004; now.B.el += d * k; if (now.B.to) { now.B.at.lerp(now.B.to, end ? 1 : k); keep(); } if (end) { now.B.el = now.B.goal; now.B.goal = null; } const top = steep(); if (top !== now.B.top) { now.B.top = top; ctx.rebar(); } look(); } roam(dt); work(); if (now.B.dirty) settle(); tools.update(fingers); grown(dt); };
   return { open, update };
 }

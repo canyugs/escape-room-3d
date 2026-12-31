@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { $ } from '../common.js';
 import * as G from './staple-geometry.js';
-const V = T.Vector3, S = .01, RAD = Math.PI / 180, LID = 112 * RAD, EDGE = 12, GAP = 14, RING = 18.5;
+const V = T.Vector3, S = .01, RAD = Math.PI / 180, LID = 112 * RAD, EDGE = 12, GAP = 14, RING = 18.5, AWAY = 120;
 const el = (tag, name, to, text) => { const e = document.createElement(tag); if (name) e.className = name; if (text) e.textContent = text; to?.append(e); return e; }, line = (name, to) => { const e = document.createElementNS('http://www.w3.org/2000/svg', name); to.append(e); return e; };
 const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])), within = (a, x, y, m = 0) => x >= a[0] - m && x <= a[2] + m && y >= a[1] - m && y <= a[3] + m, bound = l => l.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]), grow = (a, m) => [a[0] - m, a[1] - m, a[2] + m, a[3] + m], far = (a, x, y) => Math.hypot(Math.max(a[0] - x, 0, x - a[2]), Math.max(a[1] - y, 0, y - a[3]));
 // A row on the screen, with its true slant: how far it reaches to each of these sides
@@ -162,6 +162,11 @@ export function createTools(ctx, now, bench) {
       const r = root.getBoundingClientRect(); fixed = [out, back, ...$('#top').children].map(b => b.getBoundingClientRect()).filter(b => b.width).map(b => [b.left - r.left, b.top - r.top, b.right - r.left, b.bottom - r.top]).concat(cartons.filter(b => b.on).map(b => b.r)); { const y = $('#think').getBoundingClientRect().top - r.top; fixed.push([size[0] / 2 - 110, y, size[0] / 2 + 110, y + 30]); } /* where a thought comes up */ if (l.length && B.cut) { sig = s; const p = px(v.set(...brink()).multiplyScalar(S)); spot(snap, grow([...p, ...p], 22)); return; } place(); sig = s;
     },
     // What a finger that comes down here takes hold of, before the rows and the view. `sure`: right on it, so that it comes before a row next to it
+    // The boxes keep their size on the screen, so what lies in them is mostly drawn smaller than what lies on the mat. This is how large to draw a row so that it leaves its box as large as it lay in there, and has its own size AWAY from it
+    fit(r, x, y) {
+      const b = cartons?.find(b => b.on && b.c === (r.k === G.SWAB ? swabs : box)); if (!b) return 1; cam.getWorldDirection(fwd);
+      const deep = p => v.copy(p).sub(cam.position).dot(fwd), there = b.o.scale.x * .001 / deep(b.o.position) / (S / deep(new V(...r.p).multiplyScalar(S))), k = x === undefined ? 0 : Math.min(1, far(b.r, x, y) / AWAY); return there ** (1 - k * k * (3 - 2 * k));
+    },
     box: (x, y) => picks.find(p => p.r && within(p.r, x, y)), over: (x, y) => !!cartons?.some(b => b.on && within(b.r, x, y)),
     arc(x, y, sure) { if (!ring || !now.B.sel || now.B.cut || root.matches('.busy,.none')) return false; const m = sure ? 8 : reach; return ring.pts.some((p, i) => { const q = ring.pts[i + 1]; if (!q) return false; const d = [q[0] - p[0], q[1] - p[1]], k = T.MathUtils.clamp(((x - p[0]) * d[0] + (y - p[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2 || 1), 0, 1); return Math.hypot(x - p[0] - d[0] * k, y - p[1] - d[1] * k) <= m; }); },
     way(x, y, sure) { if (now.B.cut || root.matches('.busy,.none')) return null; const near = axis.map(a => [off(a, x, y), a.way]).sort((a, b) => a[0] - b[0])[0]; return near && near[0] <= (sure ? 6 : reach) ? near[1] : null; },

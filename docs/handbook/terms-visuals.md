@@ -95,6 +95,15 @@
 - **這個房間**：後製畫布使用 4 倍取樣。
 - **來源**：[threejs.org](https://threejs.org/docs/pages/WebGLRenderer.html)
 
+### 摩爾紋（Moiré pattern）
+
+`用過` 花紋比螢幕的點還密時，有的線畫到、有的漏掉，憑空冒出粗細不一的條紋。
+
+- **何時用**：遠看時，條紋、格子、細反光忽粗忽細或一直閃。
+- **常見的坑**：多取幾個點只會變淡，不一定消失；全部抹平又會失去材質感。
+- **這個房間**：釘書針的反光先算好平均值，每個點直接查，見[這次上線的紀錄](release-log.md#先算好平均再畫摩爾紋moiré-pattern和預先過濾prefiltering)。
+- **來源**：[en.wikipedia.org](https://en.wikipedia.org/wiki/Moir%C3%A9_pattern)
+
 ### 視野角度（Field of view (FOV)）
 
 `用過` 鏡頭一次看到多寬。越大越廣，邊緣也越變形。

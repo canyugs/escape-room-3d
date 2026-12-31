@@ -183,6 +183,7 @@
 | [Mesh / triangles](terms-visuals.md#網格與三角面mesh--triangles) | 網格與三角面 | 用過 |
 | [MIT License](terms-production.md#mit-授權mit-license) | MIT 授權 | 用過 |
 | [Mode](terms-controls.md#模式mode) | 模式 | 用過 |
+| [Moiré pattern](terms-visuals.md#摩爾紋moiré-pattern) | 摩爾紋 | 用過 |
 | [Morph target / shape key](terms-visuals.md#變形目標morph-target--shape-key) | 變形目標 | 用過 |
 | [Motif](terms-gameplay.md#母題motif) | 母題 | 還沒用到 |
 | [Mutation testing](terms-production.md#變異測試mutation-testing) | 變異測試 | 用過 |
