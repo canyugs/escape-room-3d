@@ -23,7 +23,7 @@ export function create(ctx) {
     return ray => { o.parent.updateWorldMatrix(true, false); if (seen(p.t, ray, a).length() > far) return null; let best = want, d = off(best, ray); for (let s = .24; s > .0004; s /= 2) for (const t of [best - s, best + s]) { const c = clamp(t, 0, 1), x = off(c, ray); if (x < d - 1e-7) { d = x; best = c; } }
       if (d < .012 && Math.abs(best - want) > .002) way = Math.sign(best - want); want = best; const out = best <= 0 ? -1 : best >= 1 ? 1 : d < .012 ? 0 : way; if (!out) return best;   // 門轉到正對著人時，再轉下去看起來不會更偏；手繼續往外帶，門就繼續轉。到底了也一樣：手過了頭就是還在用力，會撞上止擋
       const back = seen(best - out * .12, ray, b).normalize(), on = seen(best, ray, a).normalize(), over = ray.direction.clone().sub(on).dot(on.sub(back).normalize()); return clamp(best + out * Math.max(0, over) * 1.5, -.3, 1.3); }; };
-  const api = { parts, prompt: o => { const p = find(o); return (p.goal ? '關上' : '打開') + (p.drawer ? '抽屜' : '櫃門'); }, hint: () => '按住拖曳 開多少都行',
+  const api = { parts, prompt: o => { const p = find(o); return (p.goal ? '關上' : '打開') + (p.drawer ? '抽屜' : '櫃門'); }, hint: o => '按住拖曳 ' + (find(o).drawer ? '拉抽屜' : '拉櫃門'),
     use(o) { const p = find(o); if (p.hand) return; free(p); p.free = false; p.wall = null; p.from = p.t; p.goal = p.goal ? 0 : 1; sound(p, (p.drawer ? 'drawer' : 'door') + (p.goal ? '_open' : '_close')); ctx.save(); },
     grab(o, point) { const p = find(o); if (!p || p.hand) return null; const to = follow(p, point); free(p); p.free = false; p.rest = 0; p.goal = p.last = p.t; p.wall = null; p.hand = { want: p.t };
       return { move(ray) { const t = to(ray); if (t === null) return false; p.hand.want = t; }, end() { p.hand = null; p.free = true; } }; },

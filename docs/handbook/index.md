@@ -61,6 +61,7 @@
 | [Complementary colors](terms-visuals.md#互補色complementary-colors) | 互補色 | 用過 |
 | [Compound collider](terms-controls.md#複合碰撞體compound-collider) | 複合碰撞體 | 用過 |
 | [Confirm destructive actions](terms-controls.md#破壞性動作要確認confirm-destructive-actions) | 破壞性動作要確認 | 經驗法則 |
+| [Consistency](terms-controls.md#一致性consistency) | 一致性 | 用過 |
 | [Context document](terms-production.md#專案說明檔context-document) | 專案說明檔 | 用過 |
 | [Contrast ratio](terms-visuals.md#對比度contrast-ratio) | 對比度 | 用過 |
 | [Convex hull](terms-controls.md#凸包convex-hull) | 凸包 | 用過 |

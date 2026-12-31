@@ -512,6 +512,16 @@
 - **這個房間**：大多數依手上物品改字；「搬動」這一顆曾經不符。[看案例 7](cases.md#案例-7按鈕寫搬動按了卻把東西彈出去)
 - **來源**：[nngroup.com](https://www.nngroup.com/articles/ok-cancel-or-cancel-ok/)
 
+### 一致性（Consistency）
+
+`經驗法則` `用過` 同一類的事，用同一種寫法和做法。
+
+- **何時用**：寫提示、排按鈕、決定手勢時。
+- **不照做的代價與常見的坑**：每個地方都要重新學；一句特別的話，會被當成特別的意思。
+- **什麼時候可以打破**：兩件事真的不同時，就該看起來不同。
+- **這個房間**：能拖的東西都寫「按住拖曳」加上動作，例如「拉椅子」「拉抽屜」。見[一致性](release-log.md#一致性consistency)。
+- **來源**：[nngroup.com](https://www.nngroup.com/articles/consistency-and-standards/)
+
 ### 破壞性動作要確認（Confirm destructive actions）
 
 `經驗法則` `用過` 會清掉進度的事，先再問一次。能復原更好。
