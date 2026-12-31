@@ -4,7 +4,7 @@ const C = (r, g, b) => new T.Vector3(r, g, b);
 export function createLight({ scene, camera, r, low, props, lmi, outside, weights, get }) {
   const flat = lmi?.intensity ? null : new T.HemisphereLight('#fff6ea', '#b89f86', 1); if (flat) scene.add(flat);   // 還沒烘光照圖（export:fast）時的替代環境光
   const at = n => { scene.updateMatrixWorld(true); const b = get(n); return b ? new T.Box3().setFromObject(b).getCenter(new T.Vector3()) : new T.Vector3(0, 2, 0); };
-  for (const [w, h, d, x, y, z] of [[5, .1, 4.7, 0, 2.6, .1], [.1, 3.2, 4.7, -2.1, 1.1, .1], [.1, 3.2, 4.7, 2.1, 1.1, .1], [1.14, 2.9, .05, -1.63, 1.2, -2.32], [1.74, 2.9, .05, 1.33, 1.2, -2.32], [1.52, .99, .05, -.3, .395, -2.32], [1.52, .44, .05, -.3, 2.43, -2.32]]) {
+  for (const [w, h, d, x, y, z] of [[5, .1, 4.7, 0, 2.6, .1], [.1, 3.2, 4.7, -2.1, 1.1, .1], [.1, 3.2, 4.7, 2.1, 1.1, .1], [1.14, 2.9, .05, -1.63, 1.2, -2.32], [1.74, 2.9, .05, 1.33, 1.2, -2.32], [1.52, .3, .05, -.3, -.18, -2.32], [1.52, .44, .05, -.3, 2.43, -2.32]]) {
     const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: '#000' }));
     m.position.set(x, y, z);
     m.castShadow = true;

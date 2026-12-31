@@ -1,7 +1,7 @@
 // 真的在瀏覽器裡把每個互動做一遍：桌機與手機尺寸同時跑。先開 npm run dev（或 npm run preview），再 npm test。
 // node tests/run.mjs [桌機|手機] [組名…]　每一組都從全新的瀏覽器分頁、重新載入、還原過的房間開始，彼此不相依；哪一項在哪一組寫在 checks.mjs。
 import { launch, slow, watch, within } from './browser.mjs'; import { DEVICES, EVERY, GROUPS, LONG, verify } from './checks.mjs'; import { loading } from './loading.mjs'; import { staples } from './staples.mjs'; import { bowling } from './bowling.mjs'; import { smooth } from './smooth.mjs'; import { boxes } from './boxes.mjs'; import { mkdirSync } from 'fs';
-import { tools } from './tools.mjs'; import { basics } from './basics.mjs'; import { things } from './things.mjs'; import { start } from './start.mjs'; import { sky } from './sky.mjs'; import { tissues } from './tissues.mjs'; import { throws } from './throws.mjs'; import { body } from './body.mjs'; import { stack } from './stack.mjs'; import { water } from './water.mjs'; import { haul } from './haul.mjs'; import { sheets } from './sheets.mjs'; import { shoot } from './shoot.mjs'; import { buttons } from './buttons.mjs';
+import { tools } from './tools.mjs'; import { basics } from './basics.mjs'; import { things } from './things.mjs'; import { start } from './start.mjs'; import { sky } from './sky.mjs'; import { balcony } from './balcony.mjs'; import { tissues } from './tissues.mjs'; import { throws } from './throws.mjs'; import { body } from './body.mjs'; import { stack } from './stack.mjs'; import { water } from './water.mjs'; import { haul } from './haul.mjs'; import { sheets } from './sheets.mjs'; import { shoot } from './shoot.mjs'; import { buttons } from './buttons.mjs';
 mkdirSync('tests/shots', { recursive: true });
 const [only, ...part] = process.argv.slice(2), odd = part.find(g => !GROUPS[g]); if (only && !DEVICES.includes(only)) throw Error('只能選 ' + DEVICES.join('、')); if (odd) throw Error('沒有「' + odd + '」這一組，可選 ' + Object.keys(GROUPS).join('、')); verify(); const br = await launch();
 // 每一組寫在哪個檔案，星號代表同樣開頭的每一組。「讀取」要自己開分頁，寫在 loading.mjs
@@ -11,6 +11,7 @@ const later = f => async t => { await t.measured(); await f(t); }, has = (l, g) 
   [start, '存檔 開場 離開'],
   [sky, '天色 月曆'],
   [tissues, '面紙 墊紙 布邊 抽丟 抽完 坐著丟 丟紙 連進'],
+  [balcony, '陽臺'],
   [throws, '丟撞 翻動 亂丟 揮手存 揮手 收紙 推紙箱 推紙籃 疊紙'],
   [body, '拖曳 姿勢 坐地上 蹲下 椅子 半開 夾住 收拾'],
   [stack, '容器 倒出來 裝著 丟容器 容器存 疊著拿 疊著轉 疊著抽 疊著盒子 滑下來 撞散 疊著存 疊著還原 疊著放'],

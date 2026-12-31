@@ -55,7 +55,7 @@
 
 - **何時用**：不會動的牆、天花板需要柔和光線時。
 - **常見的坑**：東西搬走後，烘進去的影子還在。
-- **這個房間**：用 Blender 算好，日光、頂燈、檯燈分開混合。[看案例 6](cases.md#案例-6影子又柔又會動)
+- **這個房間**：用 Blender 算好，日光、頂燈、檯燈分開混合；門外的陽臺也是。[看案例 6](cases.md#案例-6影子又柔又會動)
 - **來源**：[docs.blender.org](https://docs.blender.org/manual/en/latest/render/cycles/baking.html)
 
 ### 環境反射（Environment map / PMREM）
@@ -159,6 +159,15 @@
 - **常見的坑**：接縫放在顯眼處。
 - **這個房間**：螢幕的 UV 鋪滿整張，才能換畫面。
 - **來源**：[docs.blender.org](https://docs.blender.org/manual/en/latest/modeling/meshes/uv/index.html)
+
+### 貼圖通道打包（Channel packing）
+
+`用過` 圖的紅、綠、藍各存一種資料，一張當三張用。
+
+- **何時用**：同一個表面需要好幾張黑白資料時，例如不同燈的亮度。
+- **常見的坑**：存的是資料，不是顏色；讀的時候當成顏色轉換，明暗會不對。
+- **這個房間**：陽臺的紅、綠、藍存白天、吸頂燈、天光，由 [`balcony.js`](../../src/balcony.js) 混合。見[說明](release-log.md#一張圖存三種光貼圖通道打包channel-packing)。
+- **來源**：[wiki.polycount.com](https://wiki.polycount.com/wiki/ChannelPacking)
 
 ### 畫布貼圖（Canvas texture）
 
@@ -370,7 +379,7 @@
 
 - **何時用**：玩家進門第一眼、線索位置。
 - **常見的坑**：只在一個角度好看，走兩步就失效。
-- **這個房間**：窗簾與窗框圍住窗外街景。
+- **這個房間**：窗簾與門框圍住陽臺和街景。
 - **來源**：[en.wikipedia.org](https://en.wikipedia.org/wiki/Framing_%28visual_arts%29)
 
 ### 夜晚的顏色（Night colour / Purkinje effect）

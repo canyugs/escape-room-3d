@@ -18,6 +18,18 @@
    "bytes": 113208
   },
   {
+   "name": "balcony",
+   "file": "balcony.glb",
+   "size": [
+    2.1,
+    1.4436,
+    0.7
+   ],
+   "parts": [],
+   "triangles": 5508,
+   "bytes": 318852
+  },
+  {
    "name": "bed",
    "file": "bed.glb",
    "size": [
@@ -455,7 +467,7 @@
    "size": [
     3.593,
     1.7626,
-    4.4118
+    4.9318
    ],
    "parts": [],
    "triangles": 11318,

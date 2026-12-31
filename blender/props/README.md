@@ -61,3 +61,12 @@ blender -b --factory-startup --python blender/props/export.py -- outside
 python3 blender/props/quantize.py public/models/props/outside.glb
 ```
 光已烘在它自己的貼圖裡，與房間的光照圖無關。材質欄位的用途寫在 `src/outside.js` 開頭。
+
+## 陽臺（由程式產生）
+`balcony.py` 產生 `balcony.blend`（地板、欄杆、矮花架、一大兩小三盆植物），光一起烘好，再匯出並壓縮：
+```
+blender -b --factory-startup --python-exit-code 1 -P blender/props/balcony.py            # 最後加 -- --low 改用 CPU，少用記憶體
+blender -b --factory-startup --python blender/props/export.py -- balcony
+python3 blender/props/quantize.py public/models/props/balcony.glb
+```
+植物從 `plant.blend` 改來，材質名 `leaf`、`terracotta` 沒有改。`Light` 圖的三個顏色是三種光：R 白天、G 房裡的吸頂燈、B 只有天光，由 `src/balcony.js` 照天色和開著的燈混合。同一種材質合成一份。

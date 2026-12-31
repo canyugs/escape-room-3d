@@ -197,7 +197,7 @@ export async function createPhysics(ctx) {
             Object.assign(t, { x: pos.x, y: pos.y, z: pos.z });
           }
         }
-        if (!i.chair && (!Number.isFinite(t.x + t.y + t.z) || Math.abs(t.x) > 1.85 || t.z > 2.25 || t.z < -2.3 || t.y < -.08 || t.y > 2.55)) { this.rescued++; pos.set(T.MathUtils.clamp(t.x || 0, -.9, .9), 1, T.MathUtils.clamp(t.z || 0, -.4, .9)); b.setTranslation(pos, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); }
+        if (!i.chair && (!Number.isFinite(t.x + t.y + t.z) || Math.abs(t.x) > 1.85 || t.z > 2.25 || t.z < -2.3 && (t.z < -2.98 || t.x < -1.32 || t.x > .72) || t.y < -.08 || t.y > 2.55)) { this.rescued++; pos.set(T.MathUtils.clamp(t.x || 0, -.9, .9), 1, T.MathUtils.clamp(t.z || 0, -.4, .9)); b.setTranslation(pos, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); }
         const speed = Math.hypot(v.x, v.y, v.z), max = i.max || 9;
         if (speed > max) b.setLinvel({ x: v.x / speed * max, y: v.y / speed * max, z: v.z / speed * max }, true);
         const par = i.o.parent;

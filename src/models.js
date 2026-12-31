@@ -26,6 +26,6 @@ export async function loadModels(scene, config, low, weights) {
   const props = {}; await Promise.all(config.objects.map(async c => { const o = props[c.name] = await load(c.name, c.size); o.position.set(...c.pos); o.rotation.y = c.rot * Math.PI / 180; })); place(config);
   const pinSrc = have.has('push_pin') ? (await glb('props/push_pin.glb')).scene : new T.Mesh(new T.SphereGeometry(.006), new T.MeshStandardMaterial({ color: '#c33' })); prep(pinSrc);
   const pad = i => String(i + 1).padStart(2, '0'), names = (p, c) => [...Array(c.count)].map((_, i) => p + pad(i)); await Promise.all([...names('book_', config.books).map(async n => props[n] = await load(n, config.books.size)), ...names('wood_block_', config.blocks).map(async n => props[n] = await load(n, config.blocks.size))]);
-  const outside = createOutside(scene, have.has('outside') && (await glb('props/outside.glb')).scene);
+  const [city, terrace] = await Promise.all(['outside', 'balcony'].map(async n => have.has(n) && (await glb(`props/${n}.glb`)).scene)), outside = createOutside(scene, city, terrace);
   return { props, missing, lmi, pinSrc, outside };
 }

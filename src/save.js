@@ -1,4 +1,5 @@
 // 存檔：房間的樣子寫進瀏覽器、讀回來。每個互動模組自己交出要記的東西（getState），也自己擺回去（setState）
+import * as T from 'three';
 export const KEY = 'room3d-v1';
 export const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
 export function createSave(ctx) {
@@ -22,7 +23,13 @@ export function createSave(ctx) {
   function open(saved, initial) {
     if (saved) {
       try { I.staples.upgrade(saved.s, initial); } catch (e) { console.warn('舊存檔換不成新的墊子', e); }
+      // 以前放在窗臺上的兩樣：窗臺沒了，改放現在的原位
+      const sill = e => /^(thermos|succulent)$/.test(e?.[0]) && !e[1] && Math.abs(e[3] - .9) < .02 && e[4] < -2.04 && e[4] > -2.25, home = n => initial?.pickup?.find(e => e[0] === n);
+      if (Array.isArray(saved.s.pickup)) saved.s.pickup = saved.s.pickup.map(e => sill(e) && home(e[0]) || e);
       restore(saved.s);
+      // 玩家自己放上窗臺的：睡著的東西不會往下掉，叫醒它，進房間前就落到地上
+      const phys = ctx.physics, b = new T.Box3(), c = new T.Vector3();
+      for (const i of [...phys.live.values()]) { if (i.chair || !i.body.isEnabled()) continue; b.setFromObject(i.o).getCenter(c); if (b.min.y > .85 && c.z < -1.95 && c.z > -2.34 && c.x > -1.1 && c.x < .5) phys.adopt(i.o, false); }
       if (saved.at?.every?.(Number.isFinite)) { player.pos.x = saved.at[0]; player.pos.z = saved.at[1]; player.yaw = saved.at[2]; player.low = saved.pose?.k === 'low'; }
     } else restore(initial);
     ctx.physics.update(.001);

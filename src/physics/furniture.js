@@ -31,16 +31,19 @@ export function furniture(lab) {
       const at = new Map(), vs = [], ix = p.t.map(v => { let i = at.get(v); if (i === undefined) { at.set(v, i = vs.length); vs.push(v); } return i; }); add(R.ColliderDesc.trimesh(flat(vs), Uint32Array.from(ix), mat === 'cloth' ? R.TriMeshFlags.FIX_INTERNAL_EDGES : R.TriMeshFlags.FIX_INTERNAL_EDGES_TWO_SIDED)); } };   // 布只有正面算數：背面也算的話，薄的東西（膠帶的圈）一跨過布面，引擎就會改從背面把它往床裡拉，來回抖個不停
   const slab = (x0, y0, z0, x1, y1, z1, mat = 'wood', is = SOLID) => slabs.add(put(cuboid(new T.Box3(new V(x0, y0, z0), new V(x1, y1, z1))), fixed, mat, is, is === FLOOR ? ITEM : ITEM | CHAIR).handle);
   const shell = () => {
-    slab(-4, -1, -4, 4, 0, 4, 'wood', FLOOR);
+    slab(-4, -1, -2.34, 4, 0, 4, 'wood', FLOOR);
     slab(-4, 2.5, -4, 4, 3.5, 4);
     slab(-3, 0, -4, -1.8, 2.5, 4);
     slab(1.8, 0, -4, 3, 2.5, 4);
     slab(-1.8, 0, 2.2, 1.8, 2.5, 3.2);
-    slab(-1.8, 0, -3.2, 1.8, .87, -2.2);
     slab(-1.8, 2.2, -3.2, 1.8, 2.5, -2.2);
-    slab(-1.8, .87, -3.2, -1.05, 2.2, -2.2);
-    slab(.45, .87, -3.2, 1.8, 2.2, -2.2);
-    slab(-1.05, .87, -3.2, .45, 2.2, -2.236, 'glass');
+    slab(-1.8, 0, -2.34, -1.05, 2.2, -2.2);
+    slab(.45, 0, -2.34, 1.8, 2.2, -2.2);
+    slab(-1.005, .02, -2.31, -.217, 2.155, -2.22, 'glass');   // 左半是關著的門；右半開著，外面是陽臺
+    slab(-1.4, -1, -4, .8, -.03, -2.34, 'wood', FLOOR);   // 陽臺的地板、矮花架、三個盆
+    slab(-.72, .15, -2.88, -.08, .228, -2.52);
+    for (const [x, y, r, h] of [[.20, -.03, .19, .34], [-.59, .228, .075, .14], [-.34, .228, .065, .12]]) slab(x - r, y, -2.7 - r, x + r, y + h, -2.7 + r);
+    slab(-1.4, 0, -4, -1.29, 1.07, -2.34); slab(.69, 0, -4, .8, 1.07, -2.34); slab(-1.4, 0, -4, .8, 1.07, -2.96);   // 欄杆：東西滾不出去，丟得夠高才會飛過去
   };   // 牆與地板用很厚的實心塊，再快也穿不過去
   return {
     // 外形等每樣東西都換上最後的模型才算（紙團要先揉皺、書要先裝上封面）

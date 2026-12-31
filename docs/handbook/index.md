@@ -50,6 +50,7 @@
 | [CC BY](terms-production.md#署名授權cc-by) | 署名授權 | 還沒用到 |
 | [CC0](terms-production.md#公眾領域貢獻cc0) | 公眾領域貢獻 | 還沒用到 |
 | [CCD](terms-controls.md#連續碰撞偵測ccd) | 連續碰撞偵測 | 用過 |
+| [Channel packing](terms-visuals.md#貼圖通道打包channel-packing) | 貼圖通道打包 | 用過 |
 | [Charge / hold to throw](terms-controls.md#蓄力charge--hold-to-throw) | 蓄力 | 用過 |
 | [Chekhov's gun](terms-gameplay.md#契訶夫之槍chekhovs-gun) | 契訶夫之槍 | 還沒用到 |
 | [CI](terms-production.md#持續整合ci) | 持續整合 | 用過 |

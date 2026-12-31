@@ -1,13 +1,14 @@
 // 窗外：真的有遠近的街景（outside.glb）與天空。光已經烘在貼圖裡，不吃房間的燈，也不參與點選。
 // 材質借位：map=外牆圖集（alpha：0 鏤空、.75 玻璃、1 牆）、emissiveMap=白天的光、roughnessMap.g=夜晚的光、uv2.x=每扇窗的亂數。
 import * as T from 'three';
+import { createBalcony } from './balcony.js';
 const tail = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 const skyColor = `uniform float night,dusk,dawn;float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+1.),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*ns(p);p=p*2.03+7.;a*=.5;}return s;}
 vec3 tri(vec3 a,vec3 b,vec3 c,vec3 d){return a*(1.-night-dusk)+mix(b,c,dawn)*dusk+d*night;}   // 白天、黃昏、清晨、晚上
 vec3 haze(){return tri(vec3(.66,.74,.80),vec3(.60,.37,.27),vec3(.56,.51,.50),vec3(.030,.030,.045));}`;
-export function createOutside(scene, model) {
+export function createOutside(scene, model, terrace) {
   const u = { night: { value: 0 }, dusk: { value: 0 }, dawn: { value: 0 }, gain: { value: 1 } }, group = new T.Group(); group.name = 'outside_view';
   const sky = new T.Mesh(new T.SphereGeometry(185, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: skyColor + `uniform float gain;varying vec3 d;void main(){vec3 n=normalize(d);float y=max(n.y,0.),az=atan(n.x,-n.z);
@@ -36,6 +37,6 @@ k=mix(vec3(dot(k,vec3(.3,.6,.1))),k,1.+.5*(1.-night));c=max(k,0.)*lit;
 c+=glass*tri(vec3(.10,.13,.16),vec3(.10,.075,.075),vec3(.10,.10,.11),vec3(0.))*(.4+s);                                 // 玻璃映著天光
 float w=fract(s*7.31),on=step(.66,s)*glass*(night+dusk*mix(.55,.2,dawn));c+=on*k*mix(vec3(1.,.62,.28),vec3(.75,.88,1.),step(.72,w))*(.35+1.1*fract(s*31.7));
 c=mix(haze(),c,exp(-max(dist-6.,0.)*mix(.0024,.005,night)));gl_FragColor=vec4(c*gain,cut);${tail}}` }); });
-  if (model) group.add(model); group.traverse(o => { o.castShadow = o.receiveShadow = false; o.raycast = () => {}; }); scene.add(group);
-  return { set(L, gain) { u.night.value = +L.night; u.dusk.value = L.dusk; u.dawn.value = L.dawn; u.gain.value = gain; } };
+  if (model) group.add(model); const balcony = createBalcony(group, terrace, u, tail); group.traverse(o => { o.castShadow = o.receiveShadow = false; o.raycast = () => {}; }); scene.add(group);
+  return { set(L, gain) { u.night.value = +L.night; u.dusk.value = L.dusk; u.dawn.value = L.dawn; u.gain.value = gain; balcony.set(L, gain); } };
 }
