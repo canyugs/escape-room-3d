@@ -1,5 +1,6 @@
 // Things stuck in each other: how deep, what is inside which container, and backing out without going through a wall.
 import * as T from 'three';
+import R from '@dimforge/rapier3d-compat';
 const V = T.Vector3, Q = T.Quaternion;
 const wide = (c, l) => (c.box ? Math.max(Math.abs(l.x) / c.box[0], Math.abs(l.z) / c.box[1]) * c.r : Math.hypot(l.x, l.z));   // 離容器中間多遠；方的盒子照長寬換算成一樣的單位
 export const bowl = j => !!j.cup?.base;   // 有底的才裝得住東西。膠帶是個沒有底的圈：遙控器插進洞裡時要讓它們分開，不能當成「裝在裡面」就誰都不動
@@ -28,7 +29,7 @@ export function overlap(lab) {
       i.jams = 0;
       i.nudged = (i.nudged || 0) + 1;
       this.part(i);
-      const t = i.body.translation(), r = i.body.rotation(), p = new V(t.x, t.y, t.z), may = this.side(i), up = (hard || i.nudged > 1) && this.gap(i, this.mid(i, p.clone().setY(p.y + .03), i.nudged > 3), new Q(r.x, r.y, r.z, r.w), may), to = up || this.back(i, p, out, far);
+      const t = i.body.translation(), r = i.body.rotation(), p = new V(t.x, t.y, t.z), may = this.side(i), up = (hard || i.nudged > 1) && !this.laden(i) && this.gap(i, this.mid(i, p.clone().setY(p.y + .03), i.nudged > 3), new Q(r.x, r.y, r.z, r.w), may), to = up || this.back(i, p, out, far);
       if (may(to)) i.body.setTranslation(to, true);
     },
     // 東西的重心（或 at）是不是在容器 j 裡面：1 裡面，0 外面，.5 杯口正上方
@@ -73,6 +74,8 @@ export function overlap(lab) {
     over(i) { const c = i.body.worldCom(), b = new T.Box3(); return [...live.values()].filter(j => j !== i && !j.chair && free(j) && j.body.worldCom().y > c.y && !this.packed(j, i) && (b.setFromObject(j.o), c.x > b.min.x && c.x < b.max.x && c.z > b.min.z && c.z < b.max.z && b.min.y < c.y + i.size.length())); },
     // 在容器裡貼著壁卡住的，原地上方常常沒有空位：退了幾次都不行，就改從容器的正中間往上找
     mid(i, p, on) { const j = on && this.within(i); if (j) { const c = i.body.worldCom(), t = i.body.translation(), m = j.body.translation(); p.x = m.x + t.x - c.x; p.z = m.z + t.z - c.z; } return p; },
+    // 紙箱這種敞開的箱子沒有 cup，裡面照樣裝得了東西：重心在它的外框裡，正下方又是它（不是陷在它的厚度裡）
+    laden(i) { if (i.cup) return false; /* 有 cup 的照 packed() 算 */ const h = i.size.y, a = new V(); i.o.updateWorldMatrix(true, false); return [...live.values()].some(j => { if (j === i || j.chair || !free(j) || !i.local.containsPoint(i.o.worldToLocal(a.copy(j.body.worldCom())))) return false; const hit = W.castRay(new R.Ray(j.body.worldCom(), { x: 0, y: -1, z: 0 }), h, true, undefined, undefined, undefined, j.body, c => byCol.get(c.handle)?.own === i); return hit?.timeOfImpact > .001; }); },
     within(i) { return [...live.values()].find(j => bowl(j) && j !== i && free(j) && this.holds(j, i) === 1); },
     // 退開的方向朝下時，容器裡的東西不能往下退：底很薄，一推就穿過去了
     back(i, p, out, far) { const to = p.clone().addScaledVector(out, far); if (to.y < p.y && this.within(i)) to.y = p.y; return to; },
@@ -85,7 +88,7 @@ export function overlap(lab) {
       if (i.bent && hit.far < .0033 + hit.soft) hit = this.deep(i, d => hard(d) && !own(d)?.o?.userData.band) /* 橡皮筋靠著紙捲凹一點是對的，紙捲不必為它一直讓 */;
       const { far, out, soft } = hit;
       if (far < (i.bent ? .0015 /* 撞彎的紙捲又輕又細，一頭壓進書本兩三公釐就看得出來，引擎也不會自己退 */ : .0033) + soft || (i.tries || 0) > (far > .005 ? 11 : (i.nudged || 0) > 7 ? 1 : 5) /* 還看得出陷進去就再多試幾次、抬高一點找空位：東西還在滾的時候退掉的次數不算，那時退開了又會被重的壓回來。只剩一點點的，停下來之前已經退過八次就不必再重來一輪 */ || i.eased === this.time || (i.cup && [...live.values()].some(j => j !== i && free(j) && this.packed(i, j))) /* 裝著東西的容器不退：它一移開，裡面的東西就到外面去了。讓裡面的退 */) return false;
-      const k = i.tries || 0, t = i.body.translation(), r = i.body.rotation(), p = new V(t.x, t.y, t.z), may = this.side(i, k > 2 && far > .005) /* 在原地讓了三次還陷很深，才准越過壓著它的東西 */, up = (k > 0 || (soft && out.y < -.5)) && this.gap(i, this.mid(i, p.clone().setY(p.y + .03 * Math.max(1, k - 1)), k > 2), new Q(r.x, r.y, r.z, r.w), may), to = up || this.back(i, p, out, far);
+      const k = i.tries || 0, t = i.body.translation(), r = i.body.rotation(), p = new V(t.x, t.y, t.z), may = this.side(i, k > 2 && far > .005) /* 在原地讓了三次還陷很深，才准越過壓著它的東西 */, up = (k > 0 || (soft && out.y < -.5)) && !this.laden(i) /* 裡面的東西擋著，附近找不到空位，會一路找到它上面去：箱子自己跳起來，再掉在桶子上 */ && this.gap(i, this.mid(i, p.clone().setY(p.y + .03 * Math.max(1, k - 1)), k > 2), new Q(r.x, r.y, r.z, r.w), may), to = up || this.back(i, p, out, far);
       this.part(i);
       i.tries = k + 1;
       if (may(to)) i.body.setTranslation(to, true);
