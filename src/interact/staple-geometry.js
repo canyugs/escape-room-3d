@@ -138,6 +138,28 @@ export function pushAll(rows, v, others, floor = -Infinity, { hard = false, soft
   }
   return { rows: at, left, stuck, guided, soft };
 }
+// The straight ways out of an assembly for one of its rows, looked at along the whole way, not only where it starts: `d` the direction, `M` the rows that come along because they are in the way, `soft` when a short piece has to bend a leg to get out. Nothing is pulled down into the mat
+export function ways(rows, row) {
+  const B = new Map(rows.map(r => [r, boxes(r)])), out = [];
+  for (const e of [[0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0]]) {
+    const d = rot(row.q, e); if (d[1] < -.3) continue;
+    const M = [row], end = (r, k) => Math.max(...B.get(r).map(b => k * dot(b.c, d) + b.h.reduce((s, h, i) => s + h * Math.abs(dot(b.u[i], d)), 0))), at = (r, s) => B.get(r).map(b => ({ ...b, c: add(b.c, d, s) }));
+    const meet = (m, b) => { const far = end(b, 1) + end(m, -1), base = Math.max(SLOP, clash(B.get(m), B.get(b))) + .03; for (let s = .5; s < far; s += .5) if (clash(at(m, s), B.get(b), base) > base) return true; return false; };
+    for (const m of M) { for (const b of rows) if (!M.includes(b) && meet(m, b)) M.push(b); if (M.length === rows.length) break; }
+    if (M.length < rows.length) out.push({ d, M });
+    if (M.length > 1 && row.n <= SHORT) { const rest = rows.filter(r => r !== row), far = Math.max(...rest.map(r => end(r, 1))) + end(row, -1); let ok = true; for (let s = .5; ok && s < far; s += .5) ok = bends({ ...row, p: add(row.p, d, s) }, rest); if (ok) out.push({ d, M: [row], soft: true }); }
+  }
+  return out.sort((a, b) => a.M.length - b.M.length);
+}
+// The open slot a loose row is about to enter: pushed straight on along its own length by no more than SIGHT mm, or let down from any height, just as a hand would, it ends up joined. Seen from the side, that is what tells whether a lifted row is right above a slot or in front of it. Null when it is too crooked, meets the back of a row or has nothing ahead
+const SIGHT = 14, span = r => boxes(r).reduce((m, b) => m.map(([lo, hi], k) => { const e = b.h.reduce((s, h, i) => s + h * Math.abs(b.u[i][k]), 0); return [Math.min(lo, b.c[k] - e), Math.max(hi, b.c[k] + e)]; }), [0, 1, 2].map(() => [Infinity, -Infinity]));
+export function ahead(row, others) {
+  const all = others.filter(b => !isStick(b)); if (isStick(row) || near(row, all).some(b => joint(row, b))) return null;
+  const me = span(row), under = all.map(b => [b, span(b)]).filter(([b, o]) => b.p[1] < row.p[1] - 1 && [0, 2].every(k => o[k][0] < me[k][1] + GUIDE && me[k][0] < o[k][1] + GUIDE)), ways = [1, -1].map(k => rot(row.q, [0, 0, k])).filter(d => Math.abs(d[1]) < .9).map(d => ({ d, from: 0, N: all.filter(b => !far({ ...row, n: row.n + 2 * SIGHT / PITCH }, b)) }));
+  if (under.length) ways.unshift({ d: [0, -1, 0], from: Math.max(0, me[1][0] - Math.max(...under.map(([, o]) => o[1][1])) - 1), N: under.map(([b]) => b) }); // nothing to meet before the highest of them
+  for (const { d, from, N } of ways) { if (!N.length) continue; const down = d[1] < -.9; let at = [{ ...row, p: add(row.p, d, from) }]; for (let s = 0; s < SIGHT; s += 1) { const o = pushAll(at, d, others, 0), r = o.rows[0]; for (const b of near(r, N)) { const j = joint(r, b); if (j?.type === 'plug' && j.into === 1 || down && j?.type === 'lock') return { row: b, d }; if (down && j?.type === 'plug') return { row, d }; } if (o.stuck) break; at = o.rows; } }
+  return null;
+}
 // Whether a push may bring a row here
 export const clear = (row, others, floor) => fits(row, others, floor) && !jams(row, others);
 // Rows sit in their slots with a little play, and small errors add up over an assembly. When a part being pushed along d is stopped by less than that play, the rows in its way, and the ones behind them, shift aside, as they would by hand, up to PLAY mm each from where home(row) says they belong, so repeated calls during one push do not add up. The part itself is not moved along d. Returns the part's new rows and the shifted others, or null when something really is in the way

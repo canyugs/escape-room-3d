@@ -22,7 +22,7 @@ export function createHud(ctx, regs, eyes, say) {
     for (const [b, t] of [['#prompt', txt], ['#act', label]]) if ($(b).textContent !== t) $(b).textContent = t;
     const go = I.pickup.power !== null;
     const rise = player.seat ? '　空白鍵 起身' : player.low ? '　C 站起來' : '' /* 桌機手上有東西時也要寫，不然不知道怎麼起來 */, keys = game.mode ? '' : go ? (H ? I.toss.busy ? '' : '放開 ' + (!B ? '丟出' : I.band.ammo ? '射出' : '彈出去') + (touch ? '' : '　R 取消') : '放開 推出去') : H && !touch ? (I.gun.on ? 'E 放下　F 細看' /* 左鍵是扣扳機 */ : B ? '按住 拉開' + (I.band.ammo ? '' : '　F 細看') : I.toss.o ? I.toss.ready ? '按住 丟' : '按住 揉成團再丟' + (I.toss.next && '　Q ' + I.toss.next) : I.toss.on ? '按住 再丟一張　Q 抽一張　F 細看' : (I.toss.next && 'Q ' + I.toss.next + '　') + (I.scraps.get(H) || I.scraps.turns ? '按住 丟　' + (I.scraps.tears && 'Q 撕開　') + (I.scraps.turns && 'G ' + I.scraps.turns + '　') + 'F 細看　R 旋轉' : '按住 丟　F 細看　R 旋轉' + (I.pickup.pours ? '（按住傾倒）' : ''))) + rise : !H && game.target && !I.hold.on && regs.get(game.target).hint?.(game.target) || hint();
-    $('#keys').textContent = keys;
+    $('#keys').textContent = !touch && keys === txt ? '' : keys;   // 電腦上準心下已經寫了同一句（例如「搬動盆栽」），不再寫一次
     if (touch) onButton(go && keys, H, label);
     { const t = game.mode ? '' : ctx.posture.next(); if ($('#pose').textContent !== t) $('#pose').textContent = t; }
     for (const [b, t] of [['#sheet', I.toss.next || I.scraps.tears], ['#roll', I.scraps.turns]]) { const x = game.mode ? '' : t; if ($(b).textContent !== x) $(b).textContent = x; }

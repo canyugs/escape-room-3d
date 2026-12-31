@@ -195,6 +195,25 @@
 - **這個房間**：拉抽屜是直接拖。釘書針也是：從盒子拖出來，拖旁邊的弧線就能轉。見[直接操作](release-log.md#直接操作direct-manipulation)。
 - **來源**：[nngroup.com](https://www.nngroup.com/articles/direct-manipulation/)
 
+### 操控軸（Gizmo）
+
+`用過` 貼在東西旁邊的箭頭或弧線。拖哪一個，就只往那個方向移動或轉動。
+
+- **何時用**：在平面螢幕上，要準確地只移動一個方向時。3D 軟體很常見。
+- **常見的坑**：線太多會擋住東西；箭頭太細，手指按不到。
+- **這個房間**：釘書針有直線箭頭和轉方向的弧線。見[操控軸和放置預覽](release-log.md#操控軸gizmo和放置預覽placement-preview)。
+- **來源**：[threejs.org](https://threejs.org/docs/pages/TransformControls.html)
+
+### 放置預覽（Placement preview）
+
+`用過` 放手之前，先讓玩家看到會放在哪裡、接不接得上。
+
+- **何時用**：組裝、蓋東西、擺家具。
+- **常見的坑**：預覽說可以，放下去卻不行。兩邊要用同一套計算。
+- **替代品**：自動吸附更省力，但手感比較像遊戲在幫忙。
+- **這個房間**：推得進去的槽口才會亮。見[操控軸和放置預覽](release-log.md#操控軸gizmo和放置預覽placement-preview)。
+- **來源**：未查證：這是白話整理。
+
 ### 模式（Mode）
 
 `經驗法則` `用過` 同一個動作，在不同狀態下會有不同結果。
@@ -519,7 +538,7 @@
 - **何時用**：寫提示、排按鈕、決定手勢時。
 - **不照做的代價與常見的坑**：每個地方都要重新學；一句特別的話，會被當成特別的意思。
 - **什麼時候可以打破**：兩件事真的不同時，就該看起來不同。
-- **這個房間**：能拖的東西都寫「按住拖曳」加上動作，例如「拉椅子」「拉抽屜」。見[一致性](release-log.md#一致性consistency)。
+- **這個房間**：能拖的東西都寫「動作加名字」，例如「拉椅子」「拉抽屜」「搬動檯燈」。見[一致性](release-log.md#一致性consistency)。
 - **來源**：[nngroup.com](https://www.nngroup.com/articles/consistency-and-standards/)
 
 ### 破壞性動作要確認（Confirm destructive actions）

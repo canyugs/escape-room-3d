@@ -4,7 +4,7 @@ export function create(ctx) {
   const { player: p, physics: P, world } = ctx, o = world.props.chair, node = world.get('chair__sit'), base = world.get('chair__seat')?.parent.children.filter(m => m.isMesh) || []; let spin = 0, was = null, quiet = 0; const to = new V(), last = new V();
   const feet = a => { spin = a; for (const m of base) m.rotation.y = a; };
   const api = { prompt: () => (p.seat?.node ? '起身' : '坐下'), use() { if (p.seat?.node) return p.stand(); const no = ctx.posture.chair(node); if (no) return ctx.ui.toast(no); ctx.sound('chair_sit', o); p.sit(node); },
-    hint: () => (p.seat ? '' : '按住拖曳 拉椅子'),
+    hint: () => (p.seat ? '' : '拉椅子'),
     // 手在抓住的那個高度上移動；眼睛跟手差不多高時看不出遠近，就維持原來的距離
     grab(q, point) { if (p.seat) return null; const l = o.worldToLocal(point.clone()), h0 = Math.hypot(point.x - p.pos.x, point.z - p.pos.z); let late = 0; return { end() {}, move({ origin: e, direction: d }, dt) { if (p.seat || p.view) return false; const c = Math.hypot(d.x, d.z) || 1e-3, drop = l.y - e.y, s = d.y * drop > 1e-4 ? drop / d.y * c : 9, k = MathUtils.clamp((Math.abs(drop) - .15) / .25, 0, 1), r = MathUtils.clamp(h0 + (Math.min(s, 3) - h0) * k, .3, Math.max(h0, 1.7)); to.set(e.x + d.x / c * r, 0, e.z + d.z / c * r); late = P.haul(l, to, dt) > .7 ? late + dt : 0; return late < .8; } }; },
     // 椅面轉、底下的五支腳不動；整張滑動時才一起走

@@ -119,6 +119,7 @@
 | [Game feel](terms-controls.md#遊戲手感game-feel) | 遊戲手感 | 用過 |
 | [Gestalt grouping](terms-gameplay.md#格式塔分組gestalt-grouping) | 格式塔分組 | 研究 |
 | [GitHub Actions / Pages](terms-production.md#自動檢查與網站託管github-actions--pages) | 自動檢查與網站託管 | 用過 |
+| [Gizmo](terms-controls.md#操控軸gizmo) | 操控軸 | 用過 |
 | [glTF / GLB](terms-visuals.md#gltfglbgltf--glb) | glTF／GLB | 用過 |
 | [Greybox / blockout](terms-gameplay.md#灰盒greybox--blockout) | 灰盒 | 用過 |
 
@@ -209,6 +210,7 @@
 | [Peak-end rule](terms-gameplay.md#峰終定律peak-end-rule) | 峰終定律 | 研究 |
 | [Pitch / volume variation](terms-controls.md#隨機變化pitch--volume-variation) | 隨機變化 | 用過 |
 | [Pixel ratio](terms-production.md#像素比例pixel-ratio) | 像素比例 | 用過 |
+| [Placement preview](terms-controls.md#放置預覽placement-preview) | 放置預覽 | 用過 |
 | [Playtest](terms-gameplay.md#試玩playtest) | 試玩 | 還沒用到 |
 | [Playwright](terms-production.md#自動操作瀏覽器playwright) | 自動操作瀏覽器 | 用過 |
 | [Pointer Events](terms-production.md#統一的滑鼠與觸控輸入pointer-events) | 統一的滑鼠與觸控輸入 | 用過 |

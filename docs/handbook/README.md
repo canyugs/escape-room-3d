@@ -2,7 +2,7 @@
 
 用這個專案的房間當例子，學會看懂術語、心理、色彩與慣例，再對 AI 下清楚的指令。
 
-> 177 個詞：129 個用過，48 個還沒用到。19 類。8 個真實案例，9 則製作問題，20 個玩法設計。新內容核對到 2026-12-31。
+> 182 個詞：134 個用過，48 個還沒用到。19 類。8 個真實案例，9 則製作問題，20 個玩法設計。新內容核對到 2026-12-31。
 
 ![2026-12-29 的房間。手冊裡的例子都來自它。](images/room-overview.jpg)
 
@@ -12,7 +12,7 @@
 
 | 章節 | 內容 |
 | --- | --- |
-| 術語 | 177 個詞，分成[畫面](terms-visuals.md)、[操作](terms-controls.md)、[玩法與玩家](terms-gameplay.md)、[製作](terms-production.md)四份，[看分類](#術語) |
+| 術語 | 182 個詞，分成[畫面](terms-visuals.md)、[操作](terms-controls.md)、[玩法與玩家](terms-gameplay.md)、[製作](terms-production.md)四份，[看分類](#術語) |
 | [房間的顏色](colors.md) | 同一個角度，三種燈光的色碼 |
 | [真實案例](cases.md) | 8 個案例：試過什麼、為什麼不行、最後怎麼做 |
 | [製作過程的問題](troubleshooting.md) | 9 則：看到什麼、真正原因、怎麼避免 |
@@ -55,12 +55,12 @@
 | 畫面 | [模型與動畫](terms-visuals.md#模型與動畫) | 6 | 2 |
 | 畫面 | [色彩與構圖](terms-visuals.md#色彩與構圖) | 9 | 2 |
 | 操作 | [物理](terms-controls.md#物理) | 13 | 1 |
-| 操作 | [互動與鏡頭](terms-controls.md#互動與鏡頭) | 7 | 0 |
+| 操作 | [互動與鏡頭](terms-controls.md#互動與鏡頭) | 10 | 0 |
 | 操作 | [手感](terms-controls.md#手感) | 5 | 6 |
 | 操作 | [聲音設計](terms-controls.md#聲音設計) | 6 | 3 |
 | 操作 | [介面](terms-controls.md#介面) | 5 | 0 |
-| 操作 | [操作慣例](terms-controls.md#操作慣例) | 10 | 0 |
-| 玩法與玩家 | [關卡與謎題設計](terms-gameplay.md#關卡與謎題設計) | 2 | 10 |
+| 操作 | [操作慣例](terms-controls.md#操作慣例) | 11 | 0 |
+| 玩法與玩家 | [關卡與謎題設計](terms-gameplay.md#關卡與謎題設計) | 3 | 10 |
 | 玩法與玩家 | [環境敘事](terms-gameplay.md#環境敘事) | 2 | 4 |
 | 玩法與玩家 | [心理學與認知](terms-gameplay.md#心理學與認知) | 8 | 3 |
 | 玩法與玩家 | [無障礙](terms-gameplay.md#無障礙) | 4 | 4 |

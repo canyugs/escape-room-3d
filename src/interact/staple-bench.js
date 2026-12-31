@@ -42,8 +42,8 @@ export function createBench(ctx, now, looks) {
   const steep = () => now.B.el > 40 * RAD, plane = at => { const s = Math.sin(now.B.az), c = Math.cos(now.B.az); return new T.Plane().setFromNormalAndCoplanarPoint(steep() ? new V(0, 1, 0) : Math.abs(s) > Math.abs(c) ? new V(Math.sign(s), 0, 0) : new V(0, 0, Math.sign(c)), at.clone().multiplyScalar(S)); }, point = (h, x, y) => cast(x, y).ray.intersectPlane(h.plane, new V())?.divideScalar(S);
   const mark = r => { if (now.B.sel) now.B.sel.mesh.material = skin(now.B.sel); now.B.sel = r; if (r) r.mesh.material = skin(r, true); ctx.rebar(); };
   // ---- The way back ----
-  // One step is one thing done, by a word, a key or one drag from touch to release, however much came of it. It holds the rows, what is pressed down and what the boxes held, but not the view
-  const state = () => ({ g: now.B.g.map(g => ({ pin: g.pin, rows: g.rows.map(r => ({ n: r.n, k: r.k, p: [...r.p], q: [...r.q], up: r.up, sel: r === now.B.sel })) })), left: [box, swabs].map(c => c.state.slice(1)) }), fill = left => [box, swabs].forEach((c, i) => { if (`${c.state.slice(1)}` !== `${left[i]}`) c.state = [+c.open, ...left[i]]; });
+  // One step is one thing done, by a word, a key or one drag from touch to release, however much came of it. It holds the rows, and what the boxes held, but not the view
+  const state = () => ({ g: now.B.g.map(g => ({ rows: g.rows.map(r => ({ n: r.n, k: r.k, p: [...r.p], q: [...r.q], up: r.up, sel: r === now.B.sel })) })), left: [box, swabs].map(c => c.state.slice(1)) }), fill = left => [box, swabs].forEach((c, i) => { if (`${c.state.slice(1)}` !== `${left[i]}`) c.state = [+c.open, ...left[i]]; });
   // `begin` remembers how things were, `note` makes a step of it once something happened that is worth going back for
   const begin = () => { now.B.step = { was: state(), noted: false }; }, note = () => { const s = now.B.step; if (!s || s.noted) return; s.noted = true; now.B.past.push(s.was); if (now.B.past.length > 200) now.B.past.shift(); ctx.rebar(); }, step = () => { if (!now.B.hand) begin(); note(); };
   const undo = () => {
@@ -53,7 +53,7 @@ export function createBench(ctx, now, looks) {
     if (!s) return;
     for (const r of others()) stage.remove(r.mesh);
     now.B.sel = now.B.tap = now.B.step = null;
-    now.B.g = s.g.map(g => ({ pin: g.pin, rows: g.rows.map(({ sel, ...r }) => { mesh(r); if (sel) now.B.sel = r; return r; }) }));
+    now.B.g = s.g.map(g => ({ rows: g.rows.map(({ sel, ...r }) => { mesh(r); if (sel) now.B.sel = r; return r; }) }));
     for (const f of fingers.values()) f.on = f.h = null;
     fill(s.left);
     world.shadows();
@@ -73,7 +73,7 @@ export function createBench(ctx, now, looks) {
     const d = [c[0] - T.MathUtils.clamp(c[0], A[0], A[1]), 0, c[2] - T.MathUtils.clamp(c[2], A[2], A[3])], l = Math.hypot(...d), was = g.rows.map(r => ({ p: r.p, q: r.q }));
     for (let s = .5; s < 40; s += .5) { const to = moved({ rows: was }, d.map(v => v / l * s)); if (!free(to, o) || !onBoard(to)) break; if (free(to.map(r => ({ ...r, p: G.add(r.p, Y, -.5) })), o)) { set(g, to); return true; } }
     return false; };
-  const weld = g => { const near = now.B.g.filter(x => x !== g && x !== now.B.hand?.g), part = G.parts([...g.rows, ...near.flatMap(x => x.rows)])[0], met = near.filter(x => x.rows.some(r => part.includes(r))); for (const m of met) { g.rows.push(...m.rows); g.pin ||= m.pin; for (const f of fingers.values()) if (f.on === m) f.on = g; now.B.g.splice(now.B.g.indexOf(m), 1); } if (met.length) note(); return met.length; };
+  const weld = g => { const near = now.B.g.filter(x => x !== g && x !== now.B.hand?.g), part = G.parts([...g.rows, ...near.flatMap(x => x.rows)])[0], met = near.filter(x => x.rows.some(r => part.includes(r))); for (const m of met) { g.rows.push(...m.rows); for (const f of fingers.values()) if (f.on === m) f.on = g; now.B.g.splice(now.B.g.indexOf(m), 1); } if (met.length) note(); return met.length; };
   const settle = () => {
     now.B.dirty = false;
     const drops = new Set();
@@ -147,7 +147,6 @@ export function createBench(ctx, now, looks) {
   const discard = () => { const r = now.B.sel, g = r && home(r); if (!r) return ctx.ui.think('要動哪一排？'); if (g.rows.length > 1) return ctx.ui.think('還接在一起呢。'); if (now.B.cut) return; step(); stage.remove(r.mesh); now.B.g.splice(now.B.g.indexOf(g), 1); now.B.dirty = true; mark(null); const c = r.k === G.SWAB ? swabs : box; if (r.n === (c === box ? G.FULL : G.SWAB_LENGTH) && boxNear(c)) c.back(r.k || 0); ctx.sound('hit_metal', mat, .3); };
   // Pulled out of the box and put back in the same drag: nothing happened
   const never = () => { const s = now.B.past.pop(); discard(); fill(s.left); now.B.step = null; ctx.rebar(); };
-  const hold = () => { const r = now.B.sel, g = r && home(r); if (!r) return ctx.ui.think('要動哪一排？'); g.pin = !g.pin; ctx.rebar(); };
   // Breaking: pick how many staples come off, counted from the end that was touched, then snap
   const halves = (r, n, end, gap = 0) => { const z = G.rot(r.q, [0, 0, end]), l = G.length(r.n) / 2; return [[n, l - G.length(n) / 2 + gap], [r.n - n, -(l - G.length(r.n - n) / 2) - gap]].map(([n, s]) => ({ n, k: r.k, q: [...r.q], up: r.up, p: G.add(r.p, z, s) })); };
   const cut = n => {
@@ -187,8 +186,8 @@ export function createBench(ctx, now, looks) {
   const above = (r, f) => { aim(ABOVE * RAD, toward(r, true)); const o = f(); aim(now.B.el, now.B.at); return o; };
   // The next row in turn, for those who cannot point at one
   const next = () => { const l = others(); if (!l.length || now.B.cut) return; const r = l[(l.indexOf(now.B.sel) + 1) % l.length]; mark(r); show(r.p); };
-  const tools = createTools(ctx, now, { cast, steep, above, next, take: k => take(k), flip, stand, upright, snap, hold, crack, cut, discard, undo, view, spin });
-  const { fingers, drop, pointer, nudge, roam, work } = createHands(ctx, now, { others, moved, free, set, draw, onBoard, pan, look, zoom, pick, plane, point, steep, mark, weld, spin, take, cut, discard, never, begin, note, tools });
+  const tools = createTools(ctx, now, { cast, steep, above, next, take: k => take(k), flip, stand, upright, snap, crack, cut, discard, undo, view, spin, skin, others, drive: w => drive(w) });
+  const { fingers, drive, inch, drop, pointer, nudge, roam, work } = createHands(ctx, now, { others, moved, free, set, draw, onBoard, pan, look, zoom, pick, plane, point, steep, mark, weld, spin, take, cut, discard, never, begin, note, tools });
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const key = e => {
     const a = ARROWS[e.code];
@@ -196,9 +195,10 @@ export function createBench(ctx, now, looks) {
     if (e.type !== 'keydown') return;
     if (e.ctrlKey || e.metaKey) { if (e.code === 'KeyZ' && !e.shiftKey && !e.altKey) { e.preventDefault(); undo(); } return; }
     if (now.B.cut) { const n = a ? (a[0] || -a[1]) * (e.shiftKey ? 5 : 1) : { PageUp: 5, PageDown: -5 }[e.code]; if (n) cut(now.B.cut.n + n); else if (e.code === 'Enter') crack(); return; }
+    const way = a && tools.focus(); if (way) { e.preventDefault(); return inch(way, (a[0] || -a[1]) * (e.shiftKey ? 5 : 1)); }
     if (a) { if (!/slider/.test(e.target.role)) nudge(a, e.shiftKey ? 5 : 1); else { if (!e.repeat) begin(); spin(-(a[0] || -a[1]) * (e.shiftKey ? 15 : 3) * RAD); } return; }
     if (/^Key[QE]$/.test(e.code) && !e.repeat && !now.B.hand) begin();
-    ({ KeyQ: () => spin(3 * RAD), KeyE: () => spin(-3 * RAD), KeyR: flip, KeyT: stand, KeyV: view, KeyN: () => take(), KeyB: snap, KeyH: hold, Delete: discard, Backspace: discard })[e.code]?.();
+    ({ KeyQ: () => spin(3 * RAD), KeyE: () => spin(-3 * RAD), KeyR: flip, KeyT: stand, KeyV: view, KeyN: () => take(), KeyB: snap, Delete: discard, Backspace: discard })[e.code]?.();
   };
   // A part that was put where something of the room stands goes to the nearest free place beside it. One that already lay there stays: it may be inside the bow of the headphones
   const lies = r => [r.p[0], r.p[2]].map(v => v.toFixed(1)).join(), aside = g => { if (g.rows.every(r => now.B.had.has(lies(r)))) return; const o = [1e3, -1e3, 1e3, -1e3]; for (const b of g.rows.flatMap(r => G.boxes(r))) [0, 2].forEach(k => { const h = b.h.reduce((s, v, i) => s + v * Math.abs(b.u[i][k]), 0); o[k] = Math.min(o[k], b.c[k] - h); o[k + 1] = Math.max(o[k + 1], b.c[k] + h); });
