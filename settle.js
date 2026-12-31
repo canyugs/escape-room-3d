@@ -14,7 +14,7 @@ const visit = async f => { const cx = await b.newContext({ viewport: { width: 16
 try {
   b = await chromium.launch({ channel: 'chrome', args: ['--disable-gpu'] });
   // 通常算完就都停了；新加的東西要是還在滑，等它停好再記
-  const list = await visit(() => { const { I, physics: P, list } = settling, moving = l => l.some(e => e.length > 9); let l = list; for (let i = 0; i < 1500 && moving(l); i++) { P.update(.02); if (i % 25 === 24) l = I.pickup.getState(); } return l; }); if (list.some(e => e.length !== 9)) throw Error('一直停不下來：' + list.filter(e => e.length !== 9).map(e => e[0]).join('、'));
+  const list = await visit(() => { const { I, physics: P, list } = settling, moving = l => l.some(e => e.length > 9); let l = list; P.early = false; for (let i = 0; i < 1500 && moving(l); i++) { P.update(.02); if (i % 25 === 24) l = I.pickup.getState(); } return l; }); if (list.some(e => e.length !== 9)) throw Error('一直停不下來：' + list.filter(e => e.length !== 9).map(e => e[0]).join('、'));
   now = html.replace(MARK, () => `<script type="application/json" id="settled">${JSON.stringify(list).replace(/</g, '\\u003c')}</script>`);
   // 真的擺上去看三秒份的物理：不能有東西滑動或彈起
   const r = await visit(() => { const { I, T, physics: P, used, enter } = settling; enter(); const l = I.pickup.items.filter(o => o.visible), at = () => l.map(o => o.getWorldPosition(new T.Vector3())), a = at(); for (let i = 0; i < 150; i++) P.update(.02); const z = at(); return { used, moved: l.map((o, i) => [o.userData.prop, a[i].distanceTo(z[i])]).filter(x => x[1] > 2e-4) }; });

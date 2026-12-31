@@ -64,6 +64,7 @@ export async function createPhysics(ctx) {
       i.wait = 0;
       i.still = !!rest;
       i.last.set(9, 9, 9);
+      i.idle = 0;
       this.fresh = true;
       o.userData.fall = rest ? null : { v: 0 };
       i.body.wakeUp();
@@ -78,7 +79,7 @@ export async function createPhysics(ctx) {
       this.shots?.rouse(b);
       const c = new T.Box3(), s = b.getSize(new V()).multiplyScalar(.5), m = b.getCenter(new V()), near = new R.Cuboid(s.x, s.y, s.z), no = { x: 0, y: 0, z: 0, w: 1 };
       for (const i of live.values()) if (i.o !== o && free(i) && i.body.isSleeping() && c.setFromObject(i.o).intersectsBox(b) && skin(i).some(k => k.intersectsShape(near, m, no))) this.wake(i); /* 看真的外形：螢幕底下空空的地方放著杯子，拿走杯子不關螢幕的事 */
-    }, wake(i) { i.body.wakeUp(); i.wait = 0; this.stir(i); i.still = false; if (!i.chair) i.o.userData.fall ||= { v: 0 }; },
+    }, wake(i) { i.body.wakeUp(); i.wait = i.idle = 0; this.stir(i); i.still = false; if (!i.chair) i.o.userData.fall ||= { v: 0 }; },
     // 手抓著：用有限的力氣跟著手走，所以會撞倒輕的東西、推不動牆
     grip(o, to) { const i = live.get(o); if (!i.grip) { this.adopt(o, false); i.body.setGravityScale(0, true); o.userData.fall = null; i.grip = { p: new V(), q: o.getWorldQuaternion(new Q()) }; } i.grip.p.copy(to); }, release(o, v, w) {
       const i = live.get(o);
@@ -174,15 +175,18 @@ export async function createPhysics(ctx) {
         this.shots?.before(h);
         if (act.some(i => i.laid)) for (const i of act) i.y = i.body.worldCom().y;
         for (const i of act) if (i.lax) this.give(i, h);
-        step();
+        const dozed = s === 1 ? this.doze() : [];
+        step(); this.tuck(dozed);
         for (const b of pushed.splice(0)) b.resetForces(false), b.resetTorques(false);
         this.time += h;
-        for (const i of act) if (i.air?.leaf) this.press(i); else if (!i.chair) this.brace(i);
+        const most = this.most();
+        for (const i of act) if (i.air?.leaf) this.press(i); else if (!i.chair) this.brace(i, most);
         this.upright();
         this.knock(act, h);
         this.shots?.after(h);
         for (const [k] of shift) this.keep(k, act); }
       if (shift.length || (on && far > .002)) this.since = this.time;
+      this.hunts();
       let any = false;
       for (const i of live.values()) { if (!i.body.isEnabled()) continue; const b = i.body, sleeping = b.isSleeping(); i.nod = sleeping ? (i.nod || 0) + dt : 0; if (i.nod > .5) i.since = i.here = this.time; if (sleeping && i.still) continue; const t = b.translation(), r = b.rotation(), v = b.linvel(), w = b.angvel(), q = new Q(r.x, r.y, r.z, r.w), pos = new V(t.x, t.y, t.z);
         // 飛得很快又尖的東西，引擎偶爾會讓它衝進牆或地板幾公分：當場退回表面，不讓它再往裡面去
@@ -210,11 +214,12 @@ export async function createPhysics(ctx) {
         this.calm(i, pos, q, dt);
         if (!sleeping) { this.floor(i); this.jam(i, speed); }
         i.lull = speed < .02 && Math.hypot(w.x, w.y, w.z) < .3 ? (i.lull || 0) + dt : 0;
+        i.idle = !i.lull ? 0 : sleeping ? Math.min(i.idle || 0, .4) /* 被碰醒之後，要再靜一下才又提早睡 */ : (i.idle || 0) + dt;   // 醒著而且停了多久。跟 lull 不同，重新擺過、被叫醒就從頭算，不然剛放下、還陷在地毯裡的也算停很久了
         const busy = speed > .025 || Math.hypot(w.x, w.y, w.z) > .25;
         i.wait = busy ? 0 : i.wait + dt;
-        if (sleeping && !i.still) ctx.save();
-        i.still = sleeping;
-        if (sleeping || i.wait > .2) { if (i.o.userData.fall) { i.o.userData.fall = null; this.house(i); ctx.save(); } } else i.o.userData.fall ||= { v: 0 }; }
+        if (sleeping && !i.still && !i.hunt) ctx.save();
+        i.still = sleeping && !i.hunt;
+        if ((sleeping || i.wait > .2) && !i.hunt /* 還在找空位的不算停好，不存 */) { if (i.o.userData.fall) { i.o.userData.fall = null; this.house(i); ctx.save(); } } else i.o.userData.fall ||= { v: 0 }; }
       for (const [k] of shift) { k.jam = this.pinch(k); } if (!shift.length && (!on || far <= .002)) this.nap(); if (any) ctx.world.shadows(); return any; },
     // 醒著的東西，碰著它的也要一起醒。整個房間睡著後只推醒底下那一樣時，引擎要到算的那一步才叫醒躺在上面的，會算出極大的力，把兩樣都彈飛
     rouse() {
@@ -232,7 +237,7 @@ export async function createPhysics(ctx) {
       i.calm = on;
       this.drag(i, on || i.under?.size /* 被壓著的紙動不了 */ ? 1 : Math.round(T.MathUtils.clamp((this.time - (i.since ?? this.time) - 5) / 3, 0, 1) * 8) / 8);
     },   // 沒人碰它、也沒被撞，卻動了五秒以上（圓的東西慢慢滾、卡著搖）：阻力漸漸加大
-    stir(i, self) { if (!self) { i.since = i.here = this.since = this.time; i.tries = i.nudged = 0; } if (i.spot) i.spot.t = 0; i.calm = false; this.drag(i, 0); }, drag(i, k) { if (i.k === k || !i.damp) return; i.k = k; i.fly = false; i.body.setLinearDamping(i.damp[0] + (12 - i.damp[0]) * k); i.body.setAngularDamping(i.damp[1] + (30 - i.damp[1]) * k); },
+    stir(i, self) { if (!self) { i.since = i.here = this.since = this.time; i.tries = i.nudged = 0; i.hunt = null; } if (i.spot) i.spot.t = 0; i.calm = false; this.drag(i, 0); }, drag(i, k) { if (i.k === k || !i.damp) return; i.k = k; i.fly = false; i.body.setLinearDamping(i.damp[0] + (12 - i.damp[0]) * k); i.body.setAngularDamping(i.damp[1] + (30 - i.damp[1]) * k); },
     // 讀檔後姿勢也擺好了：身體直接放到定位、椅子直接算有人坐著，整個房間再一起睡著。讓 update() 自己補的話，身體會從存檔的位置一路滑過去，把椅子推醒，本來靜止的整桌東西就跟著滑
     land() {
       const seat = live.get(props.chair), rides = !!player.seat?.node;
@@ -242,9 +247,42 @@ export async function createPhysics(ctx) {
       if (all.every(i => i.still)) { for (const i of all) i.body.wakeUp(); this.fresh = true; }   // 舊存檔裡沒有的新東西還沒躺定時，睡不回去，就不要吵醒別人
       this.update(.001);
     },
+    // 剛讓它們睡的，走完這一步馬上核對。那一堆裡要是剛有東西離開，引擎得先把堆拆開，這一步還不收：標成睡著的照樣受重力、卻不算接觸，會直接穿過地板掉出去。沒收的放回原位、叫醒，下次再試，那時通常已經拆好了
+    tuck(list) {
+      for (const [i, p, q] of list) {
+        const b = i.body, v = b.linvel();
+        if (!b.isSleeping() || !(v.x || v.y || v.z)) continue;
+        b.setTranslation(p, false); b.setRotation(q, false); hush(b); b.wakeUp();
+      }
+    },
+    // 一堆東西彼此碰著、每一樣都停了半秒，就讓這一堆先睡：引擎自己要等兩秒，亂丟時三十樣醒著的，真的在動的只有五樣，其餘都白算。之後有東西碰到，引擎照舊整堆叫醒
+    // 要整堆一起睡（引擎以「連在一起的一堆」為單位）；堆裡有一樣還在動、被拿著、在找空位，或碰到人、開著的抽屜，就都不睡
+    early: true,   // 一開始擺放東西時關掉：那時不趕時間，而且房間一開始的樣子不能因此改變
+    doze() {
+      const list = [];
+      if (!this.early || this.time - (this.dozed ?? -1) < .1) return list;
+      this.dozed = this.time;
+      const sound = i => this.deep(i).far < .001;   // 還陷在別的東西或地毯裡的，引擎正在一點一點推出來：照引擎原本的兩秒，不提早睡。睡早了，紙會留在盒底裡，盒子會矮在地毯裡打不開
+      const seen = new Set(), still = i => !i.grip && !i.hunt && (i.chair ? Math.hypot(i.body.linvel().x, i.body.linvel().z, i.body.angvel().y) < .01 : i.last.distanceToSquared(i.body.translation()) < 1e-8 /* 上一格之後被人移到別處的，還沒開始掉，不算停了 */ && (i.idle > 2 || (i.idle > .5 && sound(i))));
+      for (const i of live.values()) {
+        if (seen.has(i) || i.chair || !i.body.isEnabled() || i.body.isSleeping() || !still(i)) continue;
+        const pile = new Set([i]); let ok = true;
+        for (const j of pile) {
+          ok &&= still(j);
+          for (const c of ok ? j.cols : []) W.contactPairsWith(c, d => {
+            const k = byCol.get(d.handle)?.own;
+            if (!ok || pile.has(k) || !d.parent() || d.parent().isFixed()) return;
+            W.contactPair(c, d, m => { if (!m.numContacts()) return; if (k?.body && live.get(k.o) === k && !seen.has(k)) pile.add(k); else ok = false; });
+          });
+          if (!ok) break;
+        }
+        for (const j of pile) { seen.add(j); if (ok) { list.push([j, j.body.translation(), j.body.rotation()]); hush(j.body); j.body.sleep(); } }
+      }
+      return list;
+    },
     // 每一樣都在原地待滿 2.5 秒了，引擎卻還不讓誰睡：全部一起睡。卡在縫裡彈個不停的，十二秒沒有人碰也算
     nap() {
-      if (this.shots?.busy) return;
+      if (this.shots?.busy || [...live.values()].some(i => i.hunt)) return;
       const slow = i => {
         const v = i.body.linvel(), w = i.body.angvel();
         return Math.hypot(v.x, v.y, v.z) < .02 && Math.hypot(w.x, w.y, w.z) < .3;
@@ -254,11 +292,15 @@ export async function createPhysics(ctx) {
       if (all.filter(i => !i.chair).sort((a, b) => (a.tries || 0) - (b.tries || 0) /* 兩樣互卡時輪流退，不要總是同一樣 */ || b.body.translation().y - a.body.translation().y).map(i => this.ease(i)).some(Boolean)) { this.tidy = false; return; }
       this.tidy = true;
       if (down) return;
-      for (const i of all) { hush(i.body); i.body.sleep(); if (!i.still && !i.chair) { i.o.userData.fall = null; this.house(i); } i.still = true; }
+      const held = all.map(i => [i, i.body.translation(), i.body.rotation()]);
+      for (const i of all) { hush(i.body); i.body.sleep(); }
       this.shots?.sleep();
       hush(this.me);
       this.me.sleep();
       step(); /* 跟 settle() 一樣，睡著後再走一步：不然下次只推醒底下那樣，躺在它上面的還睡著，引擎那一步會算出極大的力，把兩樣都彈飛 */
+      this.tuck(held);
+      if (!all.every(off)) { this.me.wakeUp(); this.tidy = false; return; }   // 引擎這一步沒收下（標成睡著卻在往下掉）：已經放回原位叫醒，正常走一步再睡。當場重試沒有用，試十二次照樣不收
+      for (const i of all) { if (!i.still && !i.chair) { i.o.userData.fall = null; this.house(i); } i.still = true; }
       ctx.save();
     },
     // 擺設時不小心疊進彼此或陷進家具的東西，先讓它們自己讓開，房間才從合理的樣子開始
@@ -267,7 +309,9 @@ export async function createPhysics(ctx) {
       const own = new Set();
       for (const i of live.values()) if (!i.chair) for (const c of i.cols) W.contactPairsWith(c, d => { const j = byCol.get(d.handle)?.own, item = j?.body && live.has(j.o); if (!j?.chair) W.contactPair(c, d, m => { if (closer(m, item ? -.002 : -.001)) { own.add(i.o); if (item) own.add(j.o); } }); });
       for (const o of own) this.adopt(o, false);
+      this.early = false;
       for (let n = 0; own.size && n < 150 && this.awake; n++) this.update(.02);
+      this.early = true;
       for (const o of own) this.adopt(o, true);
       this.settle();
       return own.size;
@@ -277,7 +321,7 @@ export async function createPhysics(ctx) {
     settle() {
       this.fresh = false;
       W.timestep = 2e-4;
-      for (let n = 0; n < 2; n++) { step(); for (const i of live.values()) if (!i.body.isEnabled()) continue; else if (i.air?.leaf) this.press(i); else if (!i.chair) this.brace(i); }
+      for (let n = 0; n < 2; n++) { step(); const most = this.most(); for (const i of live.values()) if (!i.body.isEnabled()) continue; else if (i.air?.leaf) this.press(i); else if (!i.chair) this.brace(i, most); }
       const all = [...live.values()].filter(i => i.body.isEnabled());
       for (const i of all) if (i.still) hush(i.body);
       if (all.every(i => i.still && !i.grip)) { for (const i of all) i.body.sleep(); hush(this.me); this.me.sleep(); step(); /* 睡著後再走一步，引擎才會把哪些東西堆在一起定案；少了它，之後被叫醒的書會陷進層板 */ }

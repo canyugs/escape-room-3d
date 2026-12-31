@@ -125,7 +125,7 @@ const idle = () => new Promise(r => (window.requestIdleCallback || setTimeout)(r
   // Things that only appear later: each module hands over one mesh of every kind it can make. They are kept, as a shader goes away with the last material that uses it
   const near = [...I.pickup.items]; for (const m of Object.values(I)) { await idle(); const s = m?.samples?.(); if (s?.room) world.spares.add(...s.room); if (s?.close) near.push(...world.closeup.keep(s.close)); } ctx.sampled = true;
   await world.warmLights(idle).catch(() => {}); ctx.lightsWarmed = true; // first, as a lamp switched on unprepared freezes the picture the longest
-  for (const o of near) { await idle(); await world.closeup.warm([o]).catch(() => {}); } await idle(); world.closeup.warmPasses(); await I.tissues.ready(idle); ctx.warmed = true;
+  for (const o of near) { await idle(); await world.closeup.warm([o]).catch(() => {}); } await idle(); world.closeup.warmPasses(); await world.check(idle); await I.tissues.ready(idle); ctx.warmed = true;
 };
 $('#enter').onclick = () => { game.started = true; $('#help').close(); audio?.unlock(); if (!amb) { setTimeout(warm, 1200); ctx.ambience(); I.screens?.sync(); } $('#enter').ariaLabel = $('#enter').title = '回到房間'; if (!game.mode) hands.lock(); };
 game.fresh = !touch && !store.get(KEY + '-walked') && (!saved?.at || Math.hypot(saved.at[0] - player.start[0], saved.at[1] - player.start[1]) < .01);

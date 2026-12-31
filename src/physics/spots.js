@@ -6,6 +6,7 @@ const V = T.Vector3, Q = T.Quaternion, UP = new T.Vector3(0, 1, 0);
 export function spots(lab) {
   const { W, live, byCol, parts, meshes, skin, there, step } = lab;
   return {
+    asked: 0,
     each(i, p, q, f) { const e = new V(), r = new Q(); for (const c of skin(i)) { if (c.frame) continue; /* 骨架就在整片紙裡面，查空位看整片就夠了 */ const wp = c.translationWrtParent(), wr = c.rotationWrtParent(); if (f(c, e.copy(wp).applyQuaternion(q).add(p), r.copy(q).multiply(new Q(wr.x, wr.y, wr.z, wr.w)))) return true; } return false; },
     clear(o, p, q, alone, skip) {
       const i = live.get(o), ok = skip ? c => there(c) && !skip.has(c.handle) : there;
@@ -20,18 +21,26 @@ export function spots(lab) {
     },   // 給了 skip 時，p 是稍微抬高的位置：一開始就重疊的在旁邊或上面，不是底下撐著它的
     reach(o, from, dir, far) { const h = W.castRay(new R.Ray(from, dir), far, true, undefined, ANY, undefined, live.get(o)?.body); return h ? h.timeOfImpact : far; },
     // 輕放：在瞄準的點附近找一個放得下的位置，只往旁邊挪一點點；真的沒空位就放在上面，讓重心決定會不會倒
-    spot(o, p, q, may = () => true) {
-      const t = new V();
+    // 一個位置要行，得整個外形都沒碰到東西、底下 2.4 到 4.5 公分有東西接著。只要有一塊不行就是不行，而隔壁的位置多半是同一塊不行，所以先問上次不行的那塊，也先看底下的距離對不對，對了才問有沒有碰到；耳機有二十塊，不用每個位置都問完
+    spot(o, p, q, may) { const l = this.look(o, p, q, may); for (;;) { const r = l.next(); if (r.done) return r.value; } },
+    // 跟 spot() 一樣，只是每看一個位置就停一下，讓 hunt() 決定這一格還要不要往下看。asked：總共問了引擎幾次
+    *look(o, p, q, may = () => true) {
+      const t = new V(), at = new V(), { body } = live.get(o), own = skin(live.get(o)).filter(c => !c.frame).map(c => { const a = c.translationWrtParent(), b = c.rotationWrtParent(); return { shape: c.shape, p: new V(a.x, a.y, a.z).applyQuaternion(q), q: q.clone().multiply(new Q(b.x, b.y, b.z, b.w)) }; }), low = [...own], first = (l, k) => { if (k) l.unshift(...l.splice(k, 1)); };
+      const hits = c => ++this.asked && W.intersectionWithShape(at.copy(c.p).add(t), c.q, c.shape, undefined, ANY, undefined, body, there), down = (c, far) => ++this.asked && (W.castShape(at.copy(c.p).add(t), c.q, { x: 0, y: -1, z: 0 }, c.shape, 0, far, true, undefined, ANY, undefined, body, there)?.time_of_impact ?? far);
+      const clear = (k = 0) => { for (; k < own.length; k++) if (hits(own[k])) { first(own, k); return false; } return !this.along?.(o).some(([c, l, r]) => !this.clear(c, l.clone().applyQuaternion(q).add(t), q.clone().multiply(r))); };
+      const fall = (far, least = 0) => { for (let k = 0; k < low.length; k++) { far = Math.min(far, down(low[k], far)); if (far < least) { first(low, k); break; } } return far; };
       let best = null;
       for (let r = 0; r <= .1; r += .0125) for (let k = 0, n = r ? 12 : 1; k < n; k++) {
-        const a = k / n * 6.28319;
+        yield;
+        const a = k / n * 6.28319, near = !best && r < .03;   // 還沒有備用的位置時，要知道離底下到底多遠
         t.set(p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r);
-        if (Math.abs(t.x) > 1.78 || Math.abs(t.z) > 2.18 || !may(t) || !this.clear(o, t, q)) continue;
-        const d = this.fall(o, t, q, .08);
-        if (d >= .024 && d < .045) return t.setY(t.y - Math.max(0, d - .0008)).clone();
-        if (!best && r < .03) best = t.clone().setY(t.y - Math.max(0, d - .0008));
+        if (Math.abs(t.x) > 1.78 || Math.abs(t.z) > 2.18 || !may(t) || hits(own[0])) continue;
+        if (near && !clear(1)) continue;
+        const d = near ? fall(.08) : fall(.045, .024);   // 4.5 公分以上一律不收，再往下看也不會變成收，所以只看到那裡
+        if (d >= .024 && d < .045) { if (near || clear(1)) return t.setY(t.y - Math.max(0, d - .0008)).clone(); }
+        else if (near) best = t.clone().setY(t.y - Math.max(0, d - .0008));
       }
-      if (best) return best; for (let y = .02; y < .6; y += .02) { t.set(p.x, p.y + y, p.z); if (may(t) && this.clear(o, t, q)) return t.setY(t.y - Math.max(0, this.fall(o, t, q, .08) - .0008)).clone(); } return p.clone(); },
+      if (best) return best; for (let y = .02; y < .6; y += .02) { yield; t.set(p.x, p.y + y, p.z); if (may(t) && clear()) return t.setY(t.y - Math.max(0, fall(.08) - .0008)).clone(); } return p.clone(); },
     // 存檔裡沒有的東西：原本的地方空著就放那裡；被別的東西佔了，就在同一片地上由近到遠找一塊空的
     make(o) {
       const p = o.position.clone(), q = o.quaternion, t = new V();

@@ -73,7 +73,7 @@
 
 - **何時用**：東西很多時。
 - **常見的坑**：支撐物移走卻沒叫醒，會浮在空中。
-- **這個房間**：全部安靜後才一起休眠。
+- **這個房間**：碰在一起的一堆都停了半秒，就整堆先睡；還陷在別的東西裡的等兩秒。見[停好的先睡](release-log.md#停好的先睡一次算四個數sleepingsimd)。
 - **來源**：[rapier.rs](https://rapier.rs/docs/user_guides/javascript/rigid_bodies)
 
 ### 關節（Joint）

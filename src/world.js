@@ -16,7 +16,7 @@ export async function createWorld(host, config, quality) {
   addEventListener('resize', resize);
   resize();
   const draw = () => { r.toneMappingExposure = lights.exposure; contact ? contact.render() : r.render(scene, camera); };
-  const { spares, warmLights, prime } = createPrecompile({ scene, camera, r, contact, ceil: lights.ceil, desk, pm: lights.pm });
-  const api = { dim: 1, closeup, prime, spares, warmLights, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, sky, made, L, tv, desk, lampAway, missing, shadows: shadows.changed, redoShadows: shadows.redo, instant, render(dt) { follow(dt, api.dim); r.info.autoReset = false; r.info.reset(); closeup.render(dt, draw); } };
+  const { spares, warmLights, check, prime, ahead } = createPrecompile({ scene, camera, r, contact, ceil: lights.ceil, desk, pm: lights.pm }); lights.prepare(ahead);
+  const api = { dim: 1, closeup, prime, spares, warmLights, check, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, sky, made, L, get busy() { return lights.busy; }, tv, desk, lampAway, missing, shadows: shadows.changed, redoShadows: shadows.redo, instant, render(dt) { follow(dt, api.dim); r.info.autoReset = false; r.info.reset(); lights.step(); closeup.render(dt, draw); } };
   return api;
 }

@@ -265,6 +265,7 @@
 | [Shadow bias](terms-visuals.md#陰影偏移shadow-bias) | 陰影偏移 | 用過 |
 | [Show, don't tell](terms-gameplay.md#演出來別說出來show-dont-tell) | 演出來，別說出來 | 還沒用到 |
 | [SIL Open Font License](terms-production.md#開放字型授權sil-open-font-license) | 開放字型授權 | 用過 |
+| [SIMD](terms-production.md#一次算四個數simd) | 一次算四個數 | 用過 |
 | [Single source of truth](terms-production.md#單一資料來源single-source-of-truth) | 單一資料來源 | 用過 |
 | [Skeletal animation / rigging](terms-visuals.md#骨架動畫skeletal-animation--rigging) | 骨架動畫 | 還沒用到 |
 | [Sleeping](terms-controls.md#休眠sleeping) | 休眠 | 用過 |

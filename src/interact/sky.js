@@ -15,7 +15,7 @@ export function create(ctx) {
       if (moved) { world.sky(cur); mark(); }
       // 變完了（白天、黃昏、晚上的正中間）就補到剛剛好，不留零頭
       const off = Math.max(...keys.slice(0, 2).map(k => Math.abs(cur[k] - world.made[k])), Math.abs(cur.dawn - world.made.dawn) * cur.dusk), done = cur.night % 1 === 0 && cur.dusk % 1 === 0;
-      if ((off > STEP || off && done) && rest > REST) { rest = 0; made++; world.light(cur, true); }
+      if ((off > STEP || off && done) && rest > REST) { rest = 0; made++; world.light(cur, true, true); }
     },
   };
 }

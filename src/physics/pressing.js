@@ -28,19 +28,21 @@ export function pressing(lab) {
       if (i.laid) for (const j of top) if (!bears(j, i)) (i.under ||= new Set()).add(j);
     },
     // 紙捲、紙團、襪子、筆、剪刀都有厚度，要真的撐住壓上來的東西。兩邊重量差上百倍時，引擎會把輕的擠進地板、桌板，再從上面那樣東西裡穿出去；所以被壓著的時候，讓它有對方四分之一重，離開就恢復
-    brace(i) {
+    // 引擎的碰觸很多，一樣一樣問很花時間，所以只問重得夠多的；真的有壓著的，才回頭問底下有沒有托著，問到一個就停
+    brace(i, most) {
       let top = 0, on = false;
-      const by = new Set();
+      const by = new Set(), heavy = i.kg * 8;
       if (i.body.isSleeping()) return;
-      if (!i.grip) for (const c of i.cols) W.contactPairsWith(c, d => {
-        const j = byCol.get(d.handle)?.own;
-        W.contactPair(c, d, (m, flip) => { if (!m.numContacts()) return; const up = m.normal().y * (flip ? 1 : -1); on ||= up > .7; if (up < -.3 && j?.body && !j.chair && !j.grip /* 手還端著、推著的，重量在手上：紙被撥開就好，不然箱子會騎到紙團上 */ && j.kg > i.kg * 8 && (i.by?.has(j) || nears(m))) { by.add(j); top = Math.max(top, j.kg / 4); } });
-      });
+      const see = (c, d, j) => W.contactPair(c, d, (m, flip) => { if (!m.numContacts()) return; const up = m.normal().y * (flip ? 1 : -1); on ||= up > .7; if (j && up < -.3 && (i.by?.has(j) || nears(m))) { by.add(j); top = Math.max(top, j.kg / 4); } });
+      if (!i.grip && most > heavy) for (const c of i.cols) W.contactPairsWith(c, d => { const j = byCol.get(d.handle)?.own; if (j?.kg > heavy && j.body && !j.chair && !j.grip /* 手還端著、推著的，重量在手上：紙被撥開就好，不然箱子會騎到紙團上 */) see(c, d, j); });
       i.by = by; /* 盆栽的葉子推著它，也是壓著：葉子不走碰撞，give() 會記下來 */
       if (i.leafy && !i.grip) { if (this.time - i.leafy.t < .1 && live.get(i.leafy.by.o) === i.leafy.by && !i.leafy.by.grip) top = Math.max(top, Math.min(i.leafy.by.kg / 4, i.kg * 50 /* 不到一克的橡皮筋加上一公斤，被擠出來時會滾得很遠 */)); else i.leafy = null; }
+      if (top) for (const c of i.cols) { if (on) break; W.contactPairsWith(c, d => { if (!on) see(c, d); }); }
       if (!on) top = 0;
       if (top !== (i.brace || 0)) { i.brace = top; this.bulk(i); }
     },
+    // 最重的一樣有多重：比它的八分之一還重的，不會被誰壓著，brace() 連問都不用問
+    most() { let kg = 0; for (const j of live.values()) if (!j.chair && !j.grip) kg = Math.max(kg, j.kg); return kg; },
     // 折彎的紙捲像拱橋一樣趴著時，繞長軸的轉動慣量不到橫向的百分之一，又輕到只有兩公克：引擎算不準，兩頭陷進地板五六公釐，力剛好撐住重量就不再往上推，拍不平也停不下來。
     // 補到橫向的十分之一就算得對了。彎的本來就滾不起來；直的不能補，會變得很難滾動
     firm(i, k) { const top = i.brace; i.stiff = i.brace = 0; this.bulk(i); const { x, y, z } = i.body.principalInertia(); i.stiff = Math.max(x, y, z) * k; i.brace = top; this.bulk(i); },

@@ -20,7 +20,7 @@ window.roomLoad = ((FILES, CODE) => {
   async function pull(f) {
     const ctl = f.ctl = new AbortController(); f.got = 0; f.err = '';
     try {
-      const r = await fetch(f.url + (f.v && '?v=' + f.v), { signal: ctl.signal, cache: f.tries ? 'reload' : 'default', priority: f.kind === 'engine' ? 'auto' : 'low' }); if (!r.ok) throw Object.assign(Error(), { why: 'HTTP ' + r.status });
+      const r = await fetch(f.url + (f.v && '?v=' + f.v), { signal: ctl.signal, cache: f.tries ? 'reload' : 'default', priority: f.kind === 'model' ? 'low' : 'auto' }); if (!r.ok) throw Object.assign(Error(), { why: 'HTTP ' + r.status });
       let b; if (r.body?.getReader) { const rd = r.body.getReader(), bits = []; for (let x; !(x = await rd.read()).done;) { if (f.ctl !== ctl) return; bits.push(x.value); f.got += x.value.length; quiet = 0; show(); } const o = new Uint8Array(f.got); let i = 0; for (const x of bits) { o.set(x, i); i += x.length; } b = o.buffer; } else b = await r.arrayBuffer();
       if (f.ctl !== ctl) return; if (!whole(b, f)) throw Object.assign(Error(), { why: 'broken' });
       f.done = true; quiet = 0; f.give(b); f.give = null;
@@ -63,9 +63,11 @@ window.roomLoad = ((FILES, CODE) => {
   // 20 秒完全沒有東西進來就提醒；下載照樣繼續，有動靜提醒就收起來。主程式忙的時候這個鐘也跟著停，不會誤報
   const watch = setInterval(() => { if (ready) return clearInterval(watch); if (at || codeDone && all().every(f => f.done)) return; const s = ++quiet > 20; if (s !== stalled) { stalled = s; show(); } }, 1000);
 
-  for (const f of FILES) add(...f);
+  // 物理引擎有兩份，只下載這個瀏覽器能用的：這一小段用到 simd 的程式它認得，就拿快的那份
+  const simd = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
+  for (const f of FILES) if (f[3] !== (simd ? 'engine' : 'engine-simd')) add(...f);
   return {
-    get, paint, breathe: () => performance.now() - painted > 50 ? paint() : null,
+    get, engine: (plain, fast) => get(simd ? fast : plain), paint, breathe: () => performance.now() - painted > 50 ? paint() : null,
     code() { codeDone = true; quiet = 0; show(); }, parsed() { parsed++; show(); },
     step(k) { at = ORDER.indexOf(k); show(); return paint(); },
     ready() { ready = true; show(); document.body.classList.remove('loading'); for (const s of ['#enter', '#gear', '#sound', '#sway', '#quality', '#reset']) $(s).disabled = false; if (!document.activeElement?.closest('#help button')) $('#enter').focus({ preventScroll: true }); },

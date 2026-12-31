@@ -53,7 +53,7 @@ export function createLook(ctx, now) {
     const shoot = i => { const r = world.renderer, was = [r.getRenderTarget(), glass.o.visible, world.camera.visible]; glass.o.visible = world.camera.visible = false; r.setRenderTarget(rt, i); r.render(scene, eyes.children[i]); r.setRenderTarget(was[0]); [, glass.o.visible, world.camera.visible] = was; };
     const view = () => { if (!glass || now.near || !glass.V || !scene.environment) return; count++; const sig = [L.hue, L.ceiling, L.lamp, L.tv > .02, Math.round(L.curtain * 10)].join(), b = p.copy(glass.at).addScaledVector(v.set(0, 1, 0).applyQuaternion(glass.turn || q.identity()), glass.floor + .03); if (count % 30 === 0) { const a = phys.awake > 0; if (stirred && !a) lit = ''; stirred = a; }
       if (face > 5) { const far = b.distanceTo(eyes.position); if (far < .02 && sig === lit) return; if (far < .3 && far > .02 && glass.vel.lengthSq() > 1e-4) return; lit = sig; face = 0; eyes.position.copy(b); eyes.updateMatrixWorld(true); }
-      if (!done) { own.uEye.value.copy(eyes.position);for (; face < 6; face++) shoot(face); done = true; return; } if (count % PACE) return; shoot(face++); if (face > 5) own.uEye.value.copy(eyes.position); };
+      if (!done) { own.uEye.value.copy(eyes.position);for (; face < 6; face++) shoot(face); done = true; return; } if (count % PACE || world.busy) return; /* the room's own reflections are being taken: after them, as each side draws the whole room and this one shows them too */ shoot(face++); if (face > 5) own.uEye.value.copy(eyes.position); };
     return view;
   };
   return { all, own, shader, over, quiet, through };

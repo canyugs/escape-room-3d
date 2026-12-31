@@ -41,18 +41,28 @@ export function createLight({ scene, camera, r, low, props, lmi, outside, weight
     { const b = get('ceiling_light__bulb'); if (b?.material && !L.ceiling) { b.material.emissive.set('#fff3df'); b.material.emissiveIntensity = three(.16 * L.curtain + .02, .05 * L.curtain + .008, .004); } }
     target = three(2.8 - 1.2 * L.ceiling - .2 * L.lamp + .9 * (1 - L.curtain), L.ceiling ? 1.7 : (L.lamp ? 2.9 : 3.6) + .9 * (1 - L.curtain), L.ceiling ? 1.45 : L.lamp ? 2.7 : 5); outside.set(L, gain(false));
   }
-  // 貴的部分：重拍一次環境反射。still：只有天色變，太陽的方向和燈都沒動，影子不用重畫
-  function light(ch = {}, still = false) {
+  // The costly part: the reflections, a picture of the whole room in all six directions. Done in one go it holds up the frame, so while someone is looking (soon) it takes a frame for each side and one to soften them, with the old reflections until then.
+  // still: only the sky changed, neither the sun's direction nor a lamp, so the shadows stay as they are
+  const box = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: false, depthBuffer: true }), eye = new T.CubeCamera(.05, 200, box), shot = new T.Scene(); shot.background = box.texture; let turn = 0, ahead = null;
+  eye.position.set(0, 1.3, .2); eye.coordinateSystem = r.coordinateSystem; eye.updateCoordinateSystem(); eye.updateMatrixWorld(true);
+  const side = i => { const was = [r.getRenderTarget(), r.getActiveCubeFace(), r.getActiveMipmapLevel(), scene.environment, camera.visible, r.autoClear]; camera.visible = false; scene.environment = null; r.autoClear = true; outside.set(L, gain(true)); r.setRenderTarget(box, i); r.render(scene, eye.children[i]); outside.set(L, gain(false)); [, , , scene.environment, camera.visible, r.autoClear] = was; r.setRenderTarget(was[0], was[1], was[2]); };
+  const soften = () => {
+    const old = env; env = pm.fromScene(shot, .02, .05, 200); scene.environment = env.texture; old?.dispose();
+    scene.traverse(o => { if (o.isMesh && /^window_glass/.test(o.name)) o.material.color.setScalar(three(.3, .15, .04)); if (o.isMesh && o.material.isMeshStandardMaterial) o.material.envMapIntensity = /glass/.test(o.name) ? three(.5, .35, .12) : o.userData.lit ? .25 : 1; });
+  };
+  const step = () => { if (!turn) return; if (turn < 2) turn = 2; /* the frame that draws the lamps' shadows again has enough to do */ else if (turn < 8) side(turn++ - 2); else { turn = 0; soften(); } };
+  function light(ch = {}, still = false, soon = false) {
     sky(ch); Object.assign(made, { night: L.night, dusk: L.dusk, dawn: L.dawn }); L.hue = [L.night, L.dusk, L.dawn * L.dusk].map(x => Math.round(x * 32)).join();
-    ceil.visible = L.ceiling;
-    desk.visible = L.lamp;
+    // A lamp whose shaders are not ready would freeze the picture until they are. While someone is looking, its bulb and the light it throws around the room (baked) come on at once, and its own beam and shadows, with the reflections of them, as soon as they can be drawn
+    const { ceiling: c, lamp: d } = L, on = () => { if (env) ahead?.shown(ceil.visible, desk.visible); /* on screen until now, so going back needs no waiting */ ceil.visible = c; desk.visible = d; };
+    const late = soon && env && ahead && (c !== ceil.visible || d !== desk.visible) && !ahead.ready(c, d); if (!late) on();
+    else ahead.hurry(c, d).then(() => { if (L.ceiling !== c || L.lamp !== d || c === ceil.visible && d === desk.visible) return; on(); r.shadowMap.needsUpdate = true; turn = 1; });
     ceil.intensity = 6;
     if (L.ceiling) glow('ceiling_light__bulb', true, '#ffe6c4');
     glow('ceiling_light__diffuser', L.ceiling, '#ffe6c4');
     glow('desk_lamp__bulb', L.lamp, '#ffd7a0', 12);
     if (!still) r.shadowMap.needsUpdate = true;
-    camera.visible = false; const old = env; scene.environment = null; outside.set(L, gain(true)); env = pm.fromScene(scene, .02, .05, 200, { position: C(0, 1.3, .2) }); outside.set(L, gain(false)); scene.environment = env.texture; old?.dispose(); camera.visible = true;
-    scene.traverse(o => { if (o.isMesh && /^window_glass/.test(o.name)) o.material.color.setScalar(three(.3, .15, .04)); if (o.isMesh && o.material.isMeshStandardMaterial) o.material.envMapIntensity = /glass/.test(o.name) ? three(.5, .35, .12) : o.userData.lit ? .25 : 1; });
+    if (late) return; turn = 1; if (!soon || !env) while (turn) step();
   }
-  return { ceil, desk, tv, pm, L, light, sky, made, lampAway(k) { if (Math.abs(k - away) > .004 || k !== away && !(k % 1)) { away = k; bounce(lmi?.intensity || [0, 0, 0]); }  }, instant() { exposure = target; }, get exposure() { return exposure; }, follow(dt, dim) { exposure += (target * dim - exposure) * Math.min(1, dt * 2.5); } };
+  return { ceil, desk, tv, pm, L, light, step, prepare(p) { ahead = p; }, get busy() { return turn > 0; }, sky, made, lampAway(k) { if (Math.abs(k - away) > .004 || k !== away && !(k % 1)) { away = k; bounce(lmi?.intensity || [0, 0, 0]); }  }, instant() { exposure = target; }, get exposure() { return exposure; }, follow(dt, dim) { exposure += (target * dim - exposure) * Math.min(1, dt * 2.5); } };
 }

@@ -95,8 +95,17 @@
 
 - **何時用**：第一次開燈或拿東西才卡時。
 - **常見的坑**：全部塞進載入，開場變太久。
-- **這個房間**：進房間後趁空檔準備：先四種開關燈組合，再來是近看的畫面。見[著色器預熱](release-log.md#著色器預熱shader-warm-upshader-prewarming)。
+- **這個房間**：進房間後趁空檔準備：先四種開關燈組合，再來是近看的畫面。還沒準備好就開燈，燈先亮，細節晚點補。見[著色器預熱](release-log.md#著色器預熱shader-warm-upshader-prewarming)、[先畫能畫的](release-log.md#先畫能畫的其他準備好再補asynchronous-shader-compilation)。
 - **來源**：[developer.mozilla.org](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices)
+
+### 一次算四個數（SIMD）
+
+`用過` 處理器用一道指令同時算好幾個數。
+
+- **何時用**：同樣的算式要對很多數字重複做，例如物理。
+- **常見的坑**：舊瀏覽器不支援，要準備另一個版本。
+- **這個房間**：物理引擎有兩個版本，先問瀏覽器會不會，只下載一個。見[一次算四個數](release-log.md#停好的先睡一次算四個數sleepingsimd)。
+- **來源**：[v8.dev](https://v8.dev/features/simd)
 
 ### 畫質分級（Quality settings）
 
