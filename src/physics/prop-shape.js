@@ -30,7 +30,7 @@ export function propShape(lab) {
       }, brick = e => { const s = e.getSize(new V()), m = e.getCenter(new V()), r = round(s); add(R.ColliderDesc.roundCuboid(s.x / 2 - r, s.y / 2 - r, s.z / 2 - r, r).setTranslation(m.x, m.y, m.z)); };   // 邊角都帶一點圓：真的東西沒有刀刃般的角，引擎也才分得清正反面
       // 多邊形的平底引擎只給一個接觸點，會慢慢陷到地板、或一直輕輕搖；疊四塊方板才有四個角可以踩。它們跟底重疊，不另外計重
       const stand = (r, h, y) => { for (let j = 0; j < 4; j++) { add(R.ColliderDesc.cuboid(r * .94, h, r * .39).setTranslation(0, y, 0).setRotation({ x: 0, y: Math.sin(j * .3927), z: 0, w: Math.cos(j * .3927) })); i.cols.at(-1).bare = true; } };
-      // 鑰匙圈也一樣：十二個角的薄片，引擎只拿其中四個相鄰的角來算，積木放上去只有一兩個接觸點，會慢慢歪過去、整塊沉進鑰匙圈裡，推開幾次都再沉回去。上下兩面各貼著四塊轉了角度的方板，都不超出輪廓
+      // 鑰匙圈也一樣：十二個角的薄片，引擎只拿其中四個相鄰的角來算，積木放上去只有一兩個接觸點，會慢慢歪過去、整塊沉進鑰匙圈裡，推開幾次都再沉回去。上下兩面各貼著四塊轉了角度的方板，都不超出輪廓。橡皮筋也是十二個角的薄片：只有一邊被撐住，另一邊就陷進盒底、盒壁七八公釐，再被別的東西壓到，引擎一口氣推開，會用每秒六公尺彈出去
       const deck = p => {
         const s = b.getSize(new V()), m = b.getCenter(new V()), r = round(s), far = Array.from({ length: 48 }, (_, k) => { const d = new V(Math.cos(k * Math.PI / 24), 0, Math.sin(k * Math.PI / 24)); return [d, top(p, d).dot(d)]; });
         for (let j = 0; j < 4; j++) {
@@ -93,6 +93,7 @@ export function propShape(lab) {
           hull(p.lax ? this.fringe(i, p, k.soft, kg) : p.t);
         }
       }
+      if (sheet0?.deck) deck(all);
       if (k.foot) stand(k.foot, .004, b.min.y + .0036);   // 圓平底的東西；方板的角在 1.02 倍半徑，foot 要取得比看得到的底小一點
       if (!i.cols.length) brick(b);
       const vol = i.cols.reduce((a, c) => a + (c.bare ? 0 : c.volume()), 0) || 1e-6;

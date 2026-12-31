@@ -334,7 +334,7 @@
 
 - **何時用**：暗房間、找線索。
 - **常見的坑**：最亮的地方什麼都沒有，會誤導人。
-- **這個房間**：檯燈讓書桌成為夜裡的焦點；還沒有用它帶出線索。
+- **這個房間**：第一次在晚上來，檯燈先亮著，書桌成為夜裡的焦點；還沒有用它帶出線索。
 - **來源**：[book.leveldesignbook.com](https://book.leveldesignbook.com/process/lighting)
 
 ### 對比度（Contrast ratio）

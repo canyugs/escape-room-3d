@@ -106,7 +106,9 @@ I.movable.weigh();
 I.darts.weigh();
 ctx.posture = createPosture(ctx);
 const saved = saves.read();
-const only = new URLSearchParams(location.search).has('settle'); if (!only) world.prime(saved?.s.lights); await boot.step('settle');   // 顯示卡的程式在背景編，同時讓東西放穩
+// 第一次來又是晚上：檯燈先亮著，才看得到書桌。index.html 選墊底的圖時已經決定好，這裡照著做，圖和房間才會一樣。壞掉的存檔不算第一次
+const welcome = store.get(KEY) === null && $('#help').dataset.lit === 'lamp', fresh = lamp => ({ ...initial, lights: { ...initial.lights, lamp } });
+const only = new URLSearchParams(location.search).has('settle'); if (!only) world.prime(saved ? saved.s.lights : { lamp: welcome }); await boot.step('settle');   // 顯示卡的程式在背景編，同時讓東西放穩
 // 剛擺好的東西要放穩，得算三秒份的物理。打包時已經用同一套程式算過（settle.js），直接擺上去；沒有這份結果，或跟現在的東西對不起來，就照樣現場算
 const settled = (() => { try { const l = JSON.parse(document.getElementById('settled').textContent), has = new Set(l.map(e => e[0])), now = I.pickup.getState(); return l.length === now.length && has.size === l.length && now.every(e => has.has(e[0])) ? l : null; } catch { return null; } })();
 if (settled) I.pickup.setState(settled); else { I.pickup.settleAll(true); ctx.physics.relax(); }
@@ -115,8 +117,8 @@ I.movable.mark();
 const initial = saves.snap();
 if (settled) initial.pickup = settled;
 if (only) { window.settling = { I, T, physics: ctx.physics, used: !!settled, list: initial.pickup, enter() { saves.restore(initial); ctx.physics.update(.001); } }; await new Promise(() => {}); }   // settle.js 只要到這裡，還沒用到顯示卡
-await boot.step('restore'); saves.open(saved, initial); saves.begin();
-const reset = () => { ctx.leave(); player.reset(); saves.restore(initial); player.jump(); ctx.physics.update(.001); saves.now(); if (game.started) ctx.ambience(); else veil.redo(); toast('房間已回到原來的樣子。'); };
+await boot.step('restore'); saves.open(saved, fresh(welcome)); saves.begin();
+const reset = () => { ctx.leave(); player.reset(); saves.restore(fresh(window.roomClock.name() === 'night')); /* 還原就是重新來過，跟第一次來一樣看現在的天色 */ player.jump(); ctx.physics.update(.001); saves.now(); if (game.started) ctx.ambience(); else veil.redo(); toast('房間已回到原來的樣子。'); };
 const hands = createInput(ctx, eyes, act); createButtons(ctx, act, hands, { quality, flush: saves.flush, reset });
 // 進房間之後，趁空檔一樣一樣先編譯近看用的著色器，第一次拿起東西才不會停頓
 const idle = () => new Promise(r => (window.requestIdleCallback || setTimeout)(r, window.requestIdleCallback ? { timeout: 800 } : 60)), warm = async () => {

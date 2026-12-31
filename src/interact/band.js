@@ -11,7 +11,7 @@ export function create(ctx) {
   const { world, pickup } = ctx, phys = ctx.physics, cam = world.camera;
   const { g, ring, spread, paint: tube } = loop(), n0 = new V(), b0 = new V();
   const o = new T.Mesh(g, rubber()); o.name = o.userData.prop = 'rubber_band'; o.userData.band = true; o.castShadow = o.receiveShadow = true; o.position.set(...HOME); o.rotation.y = .5;
-  o.userData.paper = { mat: 'rubber', kg: OWN, ang: 3, lin: 1.2, pts: ring.filter((_, i) => i % 6 === 0).flatMap(p => [new V(p.x, 0, p.z), new V(p.x, R * 2, p.z)]) /* 十二個角就好：薄薄一片又有七十二條邊，引擎會把接觸點算到另一面去，在桌上抖個不停 */, air: DRAG };
+  o.userData.paper = { mat: 'rubber', kg: OWN, ang: 3, lin: 1.2, deck: true, pts: ring.filter((_, i) => i % 6 === 0).flatMap(p => [new V(p.x, 0, p.z), new V(p.x, R * 2, p.z)]) /* 十二個角就好：薄薄一片又有七十二條邊，引擎會把接觸點算到另一面去，在桌上抖個不停 */, air: DRAG };
   let ammo = null, was = null, rel = new Q(), from = null, age = 0, size = null, open = 0, depth = 0, thin = 0, back = null, seek = false, drawn = '', flat = true;   // ammo：搭著的東西；was：它原本在哪裡（存檔用）；open：從躺著的一圈變成撐開，0 到 1；depth：往後拉了多少；thin：沒搭東西就拉，改成套在一根手指上；back：放手之後來回彈；flat：正要放到平面上
   // 撐開的樣子：左手指、後面捏著的地方（或東西的背面）、右手指，上下各一股。d：往後多深；r：包著的東西多粗；w：兩根手指多開
   const path = (d, r, w) => { const s = d < 0 ? -1 : 1, z = Math.max(.002, Math.abs(d)), l = Math.hypot(w, z); r = Math.min(r, l * .92); const a = Math.atan2(-z, -w) + Math.PI * 2 - Math.acos(r / l), half = [[-w - GAP * .8, 0, 0], [-w, GAP * .9, 0]]; for (let i = 0; i <= 12; i++) { const t = a + (Math.PI - 2 * a) * i / 12; half.push([Math.cos(t) * r, GAP * .45, s * (z + Math.sin(t) * r)]); } half.push([w, GAP * .9, 0], [w + GAP * .8, 0, 0]); return half; };
