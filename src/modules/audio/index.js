@@ -23,6 +23,37 @@ export function createAudio(options = {}) {
   const buffers = new Map(), last = new Map(), loops = new Set();
   let listener = { pos: [0, 1.6, 0], dir: [0, 0, -1] };
 
+  // Sounds are made in a worker, one at a time: first what is being waited for, then the rest of those that must start at once when they are played
+  const queue = []; let worker = null, busy = null, made = 0;
+  const id = (name, seed) => `${name}:${seed}`;
+  function keep(key, data) {
+    const b = ctx.createBuffer(1, data.length, ctx.sampleRate);
+    b.getChannelData(0).set(data);
+    buffers.set(key, b);
+    return b;
+  }
+  function next() {
+    if (busy) return;
+    while (queue.length && buffers.has(id(...queue[0].job))) queue.shift().then?.();
+    if (!(busy = queue.shift() || null)) return;
+    const [name, seed, loop] = busy.job;
+    worker.postMessage([name, ctx.sampleRate, seed, loop]);
+  }
+  // Fetched with the rest of the page, long before anyone may hear a sound
+  function hire() {
+    if (options.context || worker || !globalThis.Worker) return;
+    try { worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); } catch { return; }
+    worker.onmessage = ({ data }) => { const { job, then } = busy, key = id(...job); busy = null; if (!buffers.has(key)) { made++; keep(key, data); } then?.(); next(); };
+    // No worker after all: whoever waits gets the sound made here, as before
+    worker.onerror = () => { const l = [busy, ...queue]; worker = busy = null; queue.length = 0; for (const q of l) q?.then?.(); };
+  }
+  function prepare() {
+    hire(); if (!worker) return;
+    for (let seed = 1; seed <= VARIANTS; seed++) for (const name of SOUND_NAMES) queue.push({ job: [name, seed, false] });
+    for (const name of ['drawer_slide', 'door_swing']) queue.unshift({ job: [name, 1, true] });
+    next();
+  }
+
   function setup() {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!options.context && !AC) return false;
@@ -33,6 +64,7 @@ export function createAudio(options = {}) {
     lim.curve = limiterCurve();
     master.connect(lim).connect(ctx.destination);
     applyListener();
+    prepare();
     return true;
   }
   function applyListener() {
@@ -53,13 +85,8 @@ export function createAudio(options = {}) {
     return p;
   }
   function buffer(name, seed, make) {
-    const key = `${name}:${seed}`;
-    if (!buffers.has(key)) {
-      const data = make(name, ctx.sampleRate, seed), b = ctx.createBuffer(1, data.length, ctx.sampleRate);
-      b.getChannelData(0).set(data);
-      buffers.set(key, b);
-    }
-    return buffers.get(key);
+    const key = id(name, seed);
+    return buffers.get(key) || keep(key, make(name, ctx.sampleRate, seed));
   }
   function source(buf, gainValue, position) {
     const src = ctx.createBufferSource(), gain = ctx.createGain(), out = output(position);
@@ -70,6 +97,7 @@ export function createAudio(options = {}) {
   }
   function startLoop(h) {
     if (!ctx || h.node || h.stopped) return;
+    if (worker && !buffers.has(id(h.name, 1))) { queue.unshift({ job: [h.name, 1, true], then: () => startLoop(h) }); next(); return; }
     h.node = source(buffer(h.name, 1, renderLoop), 0, h.position);
     h.node.src.loop = true;
     const g = h.node.gain.gain, t = ctx.currentTime;
@@ -77,6 +105,7 @@ export function createAudio(options = {}) {
     h.node.src.start();
   }
 
+  hire();
   return {
     // 在使用者手勢的事件處理函式裡呼叫；重複呼叫沒關係
     unlock() {
@@ -90,6 +119,7 @@ export function createAudio(options = {}) {
       if (!ctx || muted || !SOUND_NAMES.includes(name)) return false;
       let i = Math.floor(Math.random() * VARIANTS);
       if (i === last.get(name)) i = (i + 1) % VARIANTS;
+      if (!buffers.has(id(name, i + 1))) for (let k = 1; k < VARIANTS; k++) { const j = (i + k) % VARIANTS; if (j !== last.get(name) && buffers.has(id(name, j + 1))) { i = j; break; } }   // rather one that is ready
       last.set(name, i);
       const { src } = source(buffer(name, i + 1, renderSound), clamp01(v) * (0.85 + Math.random() * 0.15), position);
       src.playbackRate.value = rate || 0.96 + Math.random() * 0.08;
@@ -125,9 +155,10 @@ export function createAudio(options = {}) {
     isMuted: () => muted,
     setVolume(v) { volume = clamp01(v); if (master && !muted) master.gain.value = volume; },
     getVolume: () => volume,
+    get made() { return { ready: buffers.size, here: buffers.size - made, left: queue.length + (busy ? 1 : 0) }; },
     dispose() {
       loops.forEach(h => { h.stopped = true; h.node?.src.stop(); });
-      loops.clear(); buffers.clear();
+      loops.clear(); buffers.clear(); queue.length = 0; busy = null; worker?.terminate(); worker = null;
       if (ctx && !options.context) ctx.close();
       ctx = master = null;
     },

@@ -23,11 +23,17 @@ const round = (r, l, z = 0) => [[1, .4], [.75, .75], [.4, 1]].map(([a, b]) => [[
 export const plates = r => { if (isStick(r)) { const l = length(r.n) / 2, c = COTTON / 2; return [...round(1.2, l), ...(r.k === SWAB ? [...round(2.5, c, l - c), ...round(2.5, c, c - l)] : [])]; } const { width, leg } = kind(r), l = length(r.n) / 2, t = WIRE / 2; return [[[0, leg / 2 - t, 0], [width / 2, t, l]], [[-(width / 2 - t), -t, 0], [t, leg / 2 - t, l]], [[width / 2 - t, -t, 0], [t, leg / 2 - t, l]]]; };
 // A row placed at p with rotation q, as three oriented boxes. Poses are never changed in place, so the boxes are remembered per position
 const memo = new WeakMap();
-export function boxes(r) { const { n, k, p, q } = r, m = memo.get(p); if (m && m.q === q && m.n === n && m.k === k) return m.b; const b = solid(r); memo.set(p, { n, k, q, b }); return b; }
-function solid(r) { const { p, q } = r; const u = [rot(q, [1, 0, 0]), rot(q, [0, 1, 0]), rot(q, [0, 0, 1])]; return plates(r).map(([c, h]) => ({ c: add(p, rot(q, c)), h, u, r: Math.hypot(...h) })); }
+export function boxes(r) { const { n, k, p, q } = r, m = memo.get(p); if (m && m.q === q && m.n === n && m.k === k) return m.b; const b = shift(form(r), p); memo.set(p, { n, k, q, b }); return b; }
+// The same before it is moved to p: `o` is where each box is from there. A push only moves a row, so this is remembered per rotation
+const turned = new WeakMap(), shift = (f, p) => f.map(x => ({ c: add(p, x.o), h: x.h, u: x.u, r: x.r }));
+function form(r) { const { n, k, q } = r, m = turned.get(q); if (m && m.n === n && m.k === k) return m.f; const f = solid(r); turned.set(q, { n, k, f }); return f; }
+function solid(r) { tally.shapes++; const { q } = r, u = [rot(q, [1, 0, 0]), rot(q, [0, 1, 0]), rot(q, [0, 0, 1])]; return plates(r).map(([c, h]) => ({ o: rot(q, c), h, u, r: Math.hypot(...h) })); }
 // How far two oriented boxes overlap (negative: a gap at least this wide). Separating axis test; near-parallel edge pairs are skipped
 const R = new Float64Array(9), TA = new Float64Array(3);
+// How much work has been done, for the checks: a count does not depend on how fast the computer is
+export const tally = { shapes: 0, overlaps: 0, points: 0 };
 export function overlap(A, B) {
+  tally.overlaps++;
   const x = B.c[0] - A.c[0], y = B.c[1] - A.c[1], z = B.c[2] - A.c[2], g = A.h, h = B.h; let least = Infinity, square = true;
   for (let i = 0; i < 3; i++) { const a = A.u[i]; TA[i] = x * a[0] + y * a[1] + z * a[2]; for (let j = 0; j < 3; j++) { const b = B.u[j], v = R[i * 3 + j] = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], w = Math.abs(v); if (w > 1e-9 && w < 1 - 1e-9) square = false; } }
   for (let i = 0; i < 3; i++) {
@@ -78,7 +84,8 @@ const WAYS = [-1, 0, 1].flatMap(x => [-1, 0, 1].flatMap(y => [-1, 0, 1].map(z =>
 const meets = (p, d, b) => { const v = add(p, b.c, -1); let from = .05, to = Infinity; for (let i = 0; i < 3; i++) { const o = dot(v, b.u[i]), w = dot(d, b.u[i]); if (Math.abs(w) < 1e-9) { if (Math.abs(o) > b.h[i]) return false; continue; } const a = (-b.h[i] - o) / w, z = (b.h[i] - o) / w; from = Math.max(from, Math.min(a, z)); to = Math.min(to, Math.max(a, z)); if (from > to) return false; } return true; };
 export const buried = (p, q, rest) => [p, q, add(p, add(q, p, -1), .5)].every(m => WAYS.every(d => rest.some(b => meets(m, d, b))));
 // A row end that is more than SKEW off jams in the mouth of a slot. The plates alone would not stop it, because a slot is open along its length
-const MOUTH = .8, jams = (row, rows) => !isStick(row) && near(row, rows).some(b => !isStick(b) && Math.abs(dot(rot(row.q, [0, 0, 1]), rot(b.q, [0, 0, 1]))) < .5 && !squared(row.q, b.q) && Math.max(reach(row, b), reach(b, row)) > MOUTH);
+const askew = new WeakMap(), crooked = (a, b) => { let m = askew.get(a); if (!m) askew.set(a, m = new WeakMap()); let v = m.get(b); if (v === undefined) m.set(b, v = Math.abs(dot(rot(a, [0, 0, 1]), rot(b, [0, 0, 1]))) < .5 && !squared(a, b)); return v; };
+const MOUTH = .8, jams = (row, rows) => !isStick(row) && near(row, rows).some(b => !isStick(b) && crooked(row.q, b.q) && Math.max(reach(row, b), reach(b, row)) > MOUTH);
 // A stick is held where it cannot leave sideways: moved in any direction across its length, it runs into metal within CAGE mm. Returns the rows it runs into, or null when there is a way out. Along its own length only friction holds it
 const CAGE = 8, AROUND16 = Array.from({ length: 16 }, (_, i) => i * 5 % 16 * Math.PI / 8);
 export function caged(stick, rows) {
@@ -104,10 +111,11 @@ function group(rows, l) { const left = new Set(rows.keys()), out = []; for (cons
 function guide(row, d, rows, floor) {
   const B = near(row, rows); if (!B.length) return null; const tip = boxes(row).reduce((m, b) => Math.max(m, dot(b.c, d) + b.h.reduce((s, h, i) => s + h * Math.abs(dot(b.u[i], d)), 0)), -Infinity) - dot(row.p, d);
   const side = Math.abs(d[1]) < .8 ? [d[2], 0, -d[0]] : [1, 0, 0], k = dot(side, d), s0 = add(side, d, -k), l = Math.hypot(...s0), s = s0.map(v => v / l), t = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]];
-  const N = B.flatMap(boxes), open = r => { const b = boxes(r); return !sunk(b, floor) && clash(b, N, SLOP) <= SLOP; }; // asked up to 250 times for every step along a surface
+  const N = B.flatMap(boxes); let stop = null; // asked up to 250 times for every step along a surface: what was in the way of the last place is most likely in the way of this one too, so it is tried first
+  const open = (p, f) => { const b = shift(f, p); if (sunk(b, floor)) return false; if (stop && clash(b, stop, SLOP) > SLOP) return false; for (const x of N) if (clash(b, [x], SLOP) > SLOP) { stop = [x]; return false; } return true; };
   const bar = isStick(row), turns = [{ q: row.q, a: 0 }]; for (const b of B) { const r = squared(row.q, b.q); if (r && r.a > 1e-3 && !turns.some(x => Math.abs(x.a - r.a) < 1e-4)) turns.push(r); }
-  let best = null; for (const { q, a } of turns) { const lever = rot(mul(q, inv(row.q)), d.map(v => v * tip)), p0 = add(add(row.p, d, tip), lever, -1); // turn about the leading end, which is what touches
-    for (let r = 0; r <= GUIDE + 1e-6; r += .1) { const cost = r + a * 3; if (best && cost >= best.cost) break; for (let i = 0, k = r ? bar ? 24 : 12 : 1; i < k; i++) { const w = i * 2 * Math.PI / k, p = add(add(p0, s, r * Math.cos(w)), t, r * Math.sin(w)), at = { ...row, p, q }, on = { ...at, p: add(p, d, .6) }; if (!open(on) || !open(at) || !(bar ? caged(on, B) : B.some(b => reach(on, b) > .3 || reach(b, on) > .3))) continue; best = { p, q, cost, off: r, a }; break; } } }
+  let best = null; for (const { q, a } of turns) { const lever = rot(mul(q, inv(row.q)), d.map(v => v * tip)), p0 = add(add(row.p, d, tip), lever, -1); const f = form({ ...row, q }); // turn about the leading end, which is what touches
+    for (let r = 0; r <= GUIDE + 1e-6; r += .1) { const cost = r + a * 3; if (best && cost >= best.cost) break; for (let i = 0, k = r ? bar ? 24 : 12 : 1; i < k; i++) { const w = i * 2 * Math.PI / k, p = add(add(p0, s, r * Math.cos(w)), t, r * Math.sin(w)), at = { ...row, p, q }, on = { ...at, p: add(p, d, .6) }; if (!open(on.p, f) || !open(p, f) || !(bar ? caged(on, B) : B.some(b => reach(on, b) > .3 || reach(b, on) > .3))) continue; best = { p, q, cost, off: r, a }; break; } } }
   return best;
 }
 // The same the other way round: a part with a hole pushed onto a stick that stays where it is. r is the row that ran into it; the answer is the pose r gets when the whole part moves to put the hole over the stick

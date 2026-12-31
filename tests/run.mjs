@@ -1,6 +1,6 @@
 // 真的在瀏覽器裡把每個互動做一遍：桌機與手機尺寸同時跑。先開 npm run dev（或 npm run preview），再 npm test。
 // node tests/run.mjs [桌機|手機] [組名…]　每一組都從全新的瀏覽器分頁、重新載入、還原過的房間開始，彼此不相依；哪一項在哪一組寫在 checks.mjs。
-import { launch, slow, watch, within } from './browser.mjs'; import { DEVICES, EVERY, GROUPS, LONG, verify } from './checks.mjs'; import { loading } from './loading.mjs'; import { staples } from './staples.mjs'; import { bowling } from './bowling.mjs'; import { boxes } from './boxes.mjs'; import { mkdirSync } from 'fs';
+import { launch, slow, watch, within } from './browser.mjs'; import { DEVICES, EVERY, GROUPS, LONG, verify } from './checks.mjs'; import { loading } from './loading.mjs'; import { staples } from './staples.mjs'; import { bowling } from './bowling.mjs'; import { smooth } from './smooth.mjs'; import { boxes } from './boxes.mjs'; import { mkdirSync } from 'fs';
 import { tools } from './tools.mjs'; import { basics } from './basics.mjs'; import { things } from './things.mjs'; import { start } from './start.mjs'; import { sky } from './sky.mjs'; import { tissues } from './tissues.mjs'; import { throws } from './throws.mjs'; import { body } from './body.mjs'; import { stack } from './stack.mjs'; import { water } from './water.mjs'; import { haul } from './haul.mjs'; import { sheets } from './sheets.mjs'; import { shoot } from './shoot.mjs'; import { buttons } from './buttons.mjs';
 mkdirSync('tests/shots', { recursive: true });
 const [only, ...part] = process.argv.slice(2), odd = part.find(g => !GROUPS[g]); if (only && !DEVICES.includes(only)) throw Error('只能選 ' + DEVICES.join('、')); if (odd) throw Error('沒有「' + odd + '」這一組，可選 ' + Object.keys(GROUPS).join('、')); verify(); const br = await launch();
@@ -20,6 +20,7 @@ const later = f => async t => { await t.measured(); await f(t); }, has = (l, g) 
   [shoot, '準心 橡皮筋 搭著射 彈射 搭面紙團 丟完再搭 坐著射 坐床射 橡皮筋存 筷子槍 飛鏢靶 打靶 飛鏢 飛鏢存 飛鏢分'],
   [buttons, '提示 蓄力提示 右下按鈕 長按家具 長按其他 反覆玩'],
   [later(bowling), '保齡球'],
+  [later(smooth), '順暢'],
   [later(boxes), '盒子*'],
   [later(staples), '釘書針*'],
 ];

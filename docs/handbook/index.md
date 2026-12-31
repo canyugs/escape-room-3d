@@ -36,6 +36,7 @@
 | [Blender](terms-production.md#3d-建模工具blender) | 3D 建模工具 | 用過 |
 | [Bloom](terms-visuals.md#泛光bloom) | 泛光 | 還沒用到 |
 | [Branch](terms-production.md#版本分支branch) | 版本分支 | 用過 |
+| [Branch and bound](terms-production.md#提早放棄branch-and-bound) | 提早放棄 | 用過 |
 | [Button label matches action](terms-controls.md#按鈕文字等於動作button-label-matches-action) | 按鈕文字等於動作 | 經驗法則 |
 
 ## C
@@ -80,6 +81,7 @@
 | [Diegetic interface](terms-gameplay.md#場景內介面diegetic-interface) | 場景內介面 | 用過 |
 | [Difficulty curve](terms-gameplay.md#難度曲線difficulty-curve) | 難度曲線 | 還沒用到 |
 | [Direct manipulation](terms-controls.md#直接操作direct-manipulation) | 直接操作 | 用過 |
+| [Dirty flag](terms-production.md#沒變就不重做dirty-flag) | 沒變就不重做 | 用過 |
 | [Discoverability](terms-gameplay.md#可發現性discoverability) | 可發現性 | 用過 |
 | [Draw call](terms-production.md#繪製呼叫draw-call) | 繪製呼叫 | 用過 |
 | [Ducking](terms-controls.md#閃避ducking) | 閃避 | 還沒用到 |
@@ -307,6 +309,7 @@
 | [WASD movement](terms-controls.md#wasd-走動wasd-movement) | WASD 走動 | 用過 |
 | [Wayfinding / signposting](terms-gameplay.md#引導線索wayfinding--signposting) | 引導線索 | 還沒用到 |
 | [Web Audio API](terms-production.md#網頁聲音web-audio-api) | 網頁聲音 | 用過 |
+| [Web Worker](terms-production.md#背景執行緒web-worker) | 背景執行緒 | 用過 |
 | [WebAssembly](terms-production.md#網頁裡的高速程式webassembly) | 網頁裡的高速程式 | 用過 |
 | [WebGL](terms-production.md#瀏覽器繪圖webgl) | 瀏覽器繪圖 | 用過 |
 | [WebP](terms-production.md#圖片格式webp) | 圖片格式 | 用過 |

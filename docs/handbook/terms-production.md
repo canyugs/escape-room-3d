@@ -32,6 +32,36 @@
 - **這個房間**：天色變了三十二分之一才重算環境反射，最快半秒一次，在 [`sky.js`](../../src/interact/sky.js)。見[說明](release-log.md#窗外跟著真的時間走日夜循環daynight-cycle和節流throttling)。
 - **來源**：[developer.mozilla.org](https://developer.mozilla.org/en-US/docs/Glossary/Throttle)
 
+### 背景執行緒（Web Worker）
+
+`用過` 把要算很久的事交給另一條隊伍，畫面不用等它。
+
+- **何時用**：計算跟畫面無關，而且一次算完會停頓時。
+- **常見的坑**：背景碰不到網頁上的東西，只能傳資料來回；而且答案會晚一點才到。
+- **怎麼跟 AI 說**：「這件事放到背景算，算好再拿回來用。背景開不起來時，照舊在原地算。」
+- **這個房間**：聲音在 [`worker.js`](../../src/modules/audio/worker.js) 先算好。見[說明](release-log.md#少做白工畫面就不停頓背景執行緒web-worker和沒變就不重做dirty-flag)。
+- **來源**：[developer.mozilla.org](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers)
+
+### 沒變就不重做（Dirty flag）
+
+`用過` 先看來源有沒有變，沒變就用上次的結果。
+
+- **何時用**：結果很貴，來源卻很少變時。
+- **常見的坑**：漏看一種變化，畫面就停在舊的樣子。
+- **怎麼跟 AI 說**：「沒變就不要重做。列出哪些變化要算進去，再跟全部重做的結果比對。」
+- **這個房間**：近看時，燈和東西都沒動就不重畫影子，在 [`shadows.js`](../../src/shadows.js)。見[說明](release-log.md#少做白工畫面就不停頓背景執行緒web-worker和沒變就不重做dirty-flag)。
+- **來源**：[gameprogrammingpatterns.com](https://gameprogrammingpatterns.com/dirty-flag.html)
+
+### 提早放棄（Branch and bound）
+
+`用過` 找最好的答案時，算到一半已經輸給目前最好的，就不算完。
+
+- **何時用**：要從很多選擇裡挑一個，每個都要算很久時。
+- **常見的坑**：放棄得太早，會丟掉真正最好的那個。
+- **怎麼跟 AI 說**：「確定贏不了的才提早放棄，選出來的答案要跟以前一樣。」
+- **這個房間**：替釘書針的箭頭找位置，在 [`staple-tools.js`](../../src/interact/staple-tools.js)。見[說明](release-log.md#少做白工畫面就不停頓背景執行緒web-worker和沒變就不重做dirty-flag)。
+- **來源**：[wikipedia.org](https://en.wikipedia.org/wiki/Branch_and_bound)
+
 ### 繪製呼叫（Draw call）
 
 `用過` 叫顯示卡畫一批東西的次數。

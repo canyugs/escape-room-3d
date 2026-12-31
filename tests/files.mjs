@@ -4,13 +4,13 @@
 import { readdirSync } from 'fs'; import { fileURLToPath } from 'url';
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 // 檢查本身寫在這些檔案裡，tools 是大家共用的小工具。changed.mjs 會看改到哪一項、哪個小工具，對不清楚就全部跑
-export const CASES = ['run', 'tools', 'basics', 'things', 'start', 'sky', 'tissues', 'throws', 'body', 'stack', 'water', 'haul', 'sheets', 'shoot', 'buttons', 'bowling', 'boxes', 'letgo', 'staples'].map(n => `tests/${n}.mjs`);
+export const CASES = ['run', 'tools', 'basics', 'things', 'start', 'sky', 'tissues', 'throws', 'body', 'stack', 'water', 'haul', 'sheets', 'shoot', 'buttons', 'bowling', 'boxes', 'letgo', 'staples', 'smooth'].map(n => `tests/${n}.mjs`);
 // 共用的檔案：改了就全部跑。物理、主程式、房間、玩家、拿東西，每一格畫面都在做的事，還有模型和設定
 const SHARED = [
   'index.html', 'package.json', 'package-lock.json', 'vite.config.js', 'pack.js', 'settle.js', 'public/models/**', 'src/config/room.json', 'src/style.css',
   ...['main', 'boot', 'clock', 'physics', 'world', 'player', 'posture', 'closeup', 'contact', 'shadows', 'split', 'unpack', 'veil'].map(n => `src/${n}.js`), 'src/common.js', 'src/physics/*.js',
   ...['act', 'buttons', 'hud', 'input', 'modes', 'pick', 'save', 'taps', 'models', 'precompile', 'room-light', 'stand-in'].map(n => `src/${n}.js`), // 從 main、world 拆出來的
-  ...['pickup', 'items', 'hold', 'inspect', 'surfaces', 'bend'].map(n => `src/interact/${n}.js`), 'src/modules/audio/index.js', 'src/modules/audio/sounds.js',
+  ...['pickup', 'items', 'hold', 'inspect', 'surfaces', 'bend'].map(n => `src/interact/${n}.js`), 'src/modules/audio/index.js', 'src/modules/audio/sounds.js', 'src/modules/audio/worker.js',
   'tests/browser.mjs', 'tests/site.mjs',
 ];
 // 不影響遊戲、也沒有檢查會用到：說明、授權、單獨試模組的頁面、做模型和截圖的工具、挑檢查的工具本身
@@ -51,13 +51,13 @@ const USES = {
   'src/interact/seats.js': '走動 離開 小東西 姿勢 蹲下 椅子 電線 坐著丟 揮手 坐著撕 坐著射 提示 右下按鈕 長按家具 操作',
   'src/interact/sheet.js': '離開 翻動 撕紙 兩手撕 撕完 紙片 紙捲 準心 揮手存 揮手 紙片存 收紙 推紙箱 推紙籃 疊紙 坐著撕 坐床撕 彈射 提示 蓄力提示 反覆玩 釘書針大墊 盒子裝 打靶 飛鏢',
   'src/interact/slate.js': '飛鏢靶 飛鏢分',
-  'src/interact/staple-car.js': '釘書針*',
-  'src/interact/staple-geometry.js': '釘書針*',
+  'src/interact/staple-car.js': '釘書針* 順暢',
+  'src/interact/staple-geometry.js': '釘書針* 順暢',
   'src/interact/staples.js': '離開 釘書針*',
-  'src/interact/staple-bench.js': '離開 釘書針*',
-  'src/interact/staple-hands.js': '離開 釘書針*',
-  'src/interact/staple-tools.js': '離開 釘書針*',
-  'src/interact/staple-look.js': '離開 釘書針*',
+  'src/interact/staple-bench.js': '離開 釘書針* 順暢',
+  'src/interact/staple-hands.js': '離開 釘書針* 順暢',
+  'src/interact/staple-tools.js': '離開 釘書針* 順暢',
+  'src/interact/staple-look.js': '離開 釘書針* 順暢',
   'src/interact/stress.js': '撕紙 兩手撕 撕完 紙捲 紙片存 收紙 推紙箱 推紙籃 疊紙 坐著撕 坐床撕 反覆玩 盒子裝',
   'src/interact/swing.js': '丟撞 保齡球 亂丟 墊紙 丟容器 撞散 灑水 搬動 抽丟 坐著丟 連進 紙捲 準心 揮手存 揮手 坐著撕 坐床撕 橡皮筋 搭著射 彈射 搭面紙團 丟完再搭 坐著射 坐床射 蓄力提示 盒子裝 盒子搬 飛鏢 飛鏢存 飛鏢分',
   'src/interact/tally.js': '飛鏢 飛鏢存 飛鏢分',
@@ -73,7 +73,7 @@ const USES = {
   'src/modules/activities/*.data.js': '離開 書本 畫畫 細節 疊著放',
   'src/modules/activities/illustrations.js': '離開 書本 畫畫 細節 疊著放',
   'src/modules/activities/drawing.js': '離開 畫畫 撕紙 紙捲 紙片存 釘書針大墊',
-  'src/modules/audio/loops.js': '開場 離開 燈光 電腦 小東西 細節 半開 夾住 搬螢幕 長按家具 長按其他 操作',
+  'src/modules/audio/loops.js': '開場 離開 燈光 電腦 小東西 細節 半開 夾住 搬螢幕 長按家具 長按其他 操作 順暢',
   'src/modules/screens/index.js': '離開 電腦 小東西 細節 搬螢幕 長按家具 長按其他',
   'src/modules/screens/computer.js': '離開 電腦 小東西 細節 搬螢幕 長按家具 長按其他',
   'src/modules/screens/game.js': '電腦',
@@ -85,7 +85,7 @@ const USES = {
   'tests/link.mjs': '讀取',
   'tests/lock.mjs': '操作',
   'tests/livedin.mjs': '小物',
-  'tests/staple-*.mjs': '釘書針*',
+  'tests/staple-*.mjs': '釘書針* 順暢',
   'tests/old-rooms.json': '保齡球 盒子*',
   'tests/old-mat.json': '釘書針大墊',
   'tests/sunk.json': '紙片存 釘書針大墊',

@@ -8,6 +8,8 @@ const el = (tag, name, to, text) => { const e = document.createElement(tag); if 
 const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])), within = (a, x, y, m = 0) => x >= a[0] - m && x <= a[2] + m && y >= a[1] - m && y <= a[3] + m, bound = l => l.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]), grow = (a, m) => [a[0] - m, a[1] - m, a[2] + m, a[3] + m], far = (a, x, y) => Math.hypot(Math.max(a[0] - x, 0, x - a[2]), Math.max(a[1] - y, 0, y - a[3]));
 // A row on the screen, with its true slant: how far it reaches to each of these sides
 const SIDES = Array.from({ length: 24 }, (_, i) => [Math.cos(i * Math.PI / 12), Math.sin(i * Math.PI / 12)]), over = (s, x, y, m) => SIDES.every((d, i) => x * d[0] + y * d[1] <= s[i] + m);
+// What a place for an arrow or the arc costs once its points are held against one more thing in the way. Most places are dearer than the best one so far after a point or two, and the rest of their points need no look
+const dearer = (cost, best, points, hit, each) => { if (cost >= best) return Infinity; let n = 0; for (const p of points) if (G.tally.points++, hit(p[0], p[1]) && cost + ++n * each >= best) return Infinity; return cost + n * each; };
 const steer = (e, now, say) => { e.ariaValueNow = String(now); if (say) e.ariaValueText = say; };
 export function createTools(ctx, now, bench) {
   const { closeup } = ctx.world, cam = closeup.camera, touch = matchMedia('(pointer: coarse)').matches, reach = touch ? 22 : 12, { box, swabs, boxNear } = now;
@@ -63,8 +65,11 @@ export function createTools(ctx, now, bench) {
     const at = (a, R) => px(v.set(r.p[0] + R * Math.cos(a), low + .2, r.p[2] + R * Math.sin(a)).multiplyScalar(S)), c = px(v.set(...r.p).multiplyScalar(S)), mm = Math.hypot(...at(-now.B.az, R).map((n, i) => n - c[i])) / R, long = Math.max(RING * Math.PI / 3, 56 / Math.max(.2, mm)), rows = [r, ...others].map(shape);
     let best = null;
     for (let k = 0; k < 8 && !(best?.cost < 40 * k); k++) for (let i = 0; i < 12; i++) {
-      const a = base + i * Math.PI / 6, out = R + k * 9, span = Math.min(Math.PI * .9, long / out), pts = Array.from({ length: 13 }, (_, j) => at(a + span * (j / 12 - .5), out)), b = bound(pts), many = f => pts.filter(p => f(...p)).length;
-      const cost = k * 40 + (i % 6 !== (flat > .3 ? 3 : 0) ? 150 + (i % 3 ? 60 : 0) : 0) + (c[0] - pts[6][0]) * .1 + many((x, y) => !within(safe, x, y)) * 1000 + many((x, y) => axis.some(o => off(o, x, y) < 2 * reach + 2)) * 1000 + many((x, y) => fixed.some(f => far(f, x, y) < reach + 2)) * 1000 + many((x, y) => rows.some(o => over(o, x, y, 5))) * 200 + (Math.max(b[2] - b[0], b[3] - b[1]) < 40 ? 200 : 0);
+      const a = base + i * Math.PI / 6, out = R + k * 9, most = best ? best.cost : Infinity;
+      let cost = k * 40 + (i % 6 !== (flat > .3 ? 3 : 0) ? 150 + (i % 3 ? 60 : 0) : 0) + (c[0] - at(a, out)[0]) * .1; if (cost >= most) continue;
+      const span = Math.min(Math.PI * .9, long / out), pts = Array.from({ length: 13 }, (_, j) => at(a + span * (j / 12 - .5), out)), b = bound(pts);
+      cost = dearer(cost, most, pts, (x, y) => !within(safe, x, y), 1000); cost = dearer(cost, most, pts, (x, y) => axis.some(o => off(o, x, y) < 2 * reach + 2), 1000); cost = dearer(cost, most, pts, (x, y) => fixed.some(f => far(f, x, y) < reach + 2), 1000);
+      cost = dearer(cost, most, pts, (x, y) => rows.some(o => over(o, x, y, 5)), 200) + (Math.max(b[2] - b[0], b[3] - b[1]) < 40 ? 200 : 0);
       if (!best || cost < best.cost) best = { cost, pts, b, c };
     }
     return best;
@@ -92,7 +97,12 @@ export function createTools(ctx, now, bench) {
     if (l < 3 && axis.some(o => o.dot)) return null; // both seen end on: one is enough
     [0, 1].forEach(i => { const lo = Math.min(a[i], e[i]), hi = Math.max(a[i], e[i]), by = lo < safe[i] ? safe[i] - lo : hi > safe[i + 2] ? safe[i + 2] - hi : 0; a[i] += by; e[i] += by; });
     // Where a box, a button or another arrow is in the way it shifts, along itself before sideways
-    let best = null; for (const side of [0, 14, -14, 28, -28, 44, -44, 60, -60, 80, -80]) for (let t = -160; t <= 80; t += 8) { const p = a.map((c, i) => c + u[i] * t + [-u[1], u[0]][i] * side), l = [0, 1, 2, 3, 4, 5, 6].map(i => p.map((c, k) => c + u[k] * LONG * i / 6)), cost = Math.abs(t) + Math.abs(side) * 1.5 + l.filter(q => !within(safe, ...q, .5)).length * 1e3 + l.filter(q => fixed.some(f => far(f, ...q) < reach + 2) || axis.some(o => off(o, ...q) < 2 * reach + 2)).length * 1e3; if (!best || cost < best.cost) best = { cost, p }; }
+    let best = null; for (const side of [0, 14, -14, 28, -28, 44, -44, 60, -60, 80, -80]) for (let t = -160; t <= 80; t += 8) {
+      const most = best ? best.cost : Infinity; let cost = Math.abs(t) + Math.abs(side) * 1.5; if (cost >= most) continue;
+      const p = a.map((c, i) => c + u[i] * t + [-u[1], u[0]][i] * side), l = [0, 1, 2, 3, 4, 5, 6].map(i => p.map((c, k) => c + u[k] * LONG * i / 6));
+      cost = dearer(cost, most, l, (x, y) => !within(safe, x, y, .5), 1e3); cost = dearer(cost, most, l, (x, y) => fixed.some(f => far(f, x, y) < reach + 2) || axis.some(o => off(o, x, y) < 2 * reach + 2), 1e3);
+      if (!best || cost < best.cost) best = { cost, p };
+    }
     a.splice(0, 2, ...best.p); e.splice(0, 2, ...a.map((c, i) => c + u[i] * LONG));
     const wing = k => [e[0] - u[0] * 12 + k * u[1] * 10, e[1] - u[1] * 12 - k * u[0] * 10], say = way.d[1] > .7 ? '上' : '右 右下 下 左下 左 左上 上 右上'.split(' ')[(Math.round(Math.atan2(u[1], u[0]) / (Math.PI / 4)) + 8) % 8], f = p => p.map(c => c.toFixed(1)).join(' ');
     return { way, a, e, dot: l < 3, b: bound([a, e, wing(1), wing(-1)]), say: way.M ? `往${say}拔開` : way.d[1] > .7 ? '抬高' : `往${say}推`, path: `M${f(a)}L${f(e)}M${f(wing(1))}L${f(e)}L${f(wing(-1))}` };

@@ -5,13 +5,14 @@ import * as T from 'three';
 const REST = 30, MANY = 20;   // after this many redraws without a change a thing counts as resting; this many resting things among the moving ones are worth drawing the copy again
 export function createShadows(r, scene) {
   const gl = r.getContext(), map = r.shadowMap, whole = map.render, shape = new Map(), loose = new Set(), stores = new Map(), nudged = new Set(), V = new T.Vector3();
-  let turn = 0, version = 0, seen = [];
+  let turn = 0, version = 0, seen = [], calm = [], stirred = false;
   // Everything about a mesh that its shadow depends on, as numbers
   const look = (m, l) => { const g = m.geometry, p = g.attributes.position; l.length = 0; l.push(g.id, p.id ?? 0, p.version ?? p.data.version, g.index?.version ?? -1, g.drawRange.start, g.drawRange.count, ...(m.isInstancedMesh ? [m.count, m.instanceMatrix.version] : []), ...(m.morphTargetInfluences || [])); for (const x of Array.isArray(m.material) ? m.material : [m.material]) l.push(x.id, x.version, x.visible ? 1 : 0, x.side, x.alphaTest, x.alphaTest && x.map ? x.map.version : 0); return l; };
   const same = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+  const casters = (root, layers) => { const l = [], walk = o => { if (!o.visible) return; if (o.isMesh && o.castShadow && o.layers.test(layers)) l.push(o); for (const c of o.children) walk(c); }; walk(root); return l; };
   // Which meshes cast a shadow now, and which of them changed since the last time. A mesh that is gone or hidden counts too: the copy may still show it
   const survey = layers => {
-    const now = [], first = !shape.size, l = []; let fresh = false, any = false; const walk = o => { if (!o.visible) return; if (o.isMesh && o.castShadow && o.layers.test(layers)) now.push(o); for (const c of o.children) walk(c); }; walk(scene);
+    const now = casters(scene, layers), first = !shape.size, l = []; let fresh = false, any = false;
     const change = m => { any = true; if (!loose.has(m)) { loose.add(m); fresh = true; } };
     for (const m of now) { const s = shape.get(m); look(m, l); if (!s) { shape.set(m, { at: m.matrixWorld.clone(), l: l.slice(), turn, on: turn }); change(m); continue; } if (s.on !== turn - 1 || nudged.has(m) || !s.at.equals(m.matrixWorld) || !same(s.l, l)) { s.at.copy(m.matrixWorld); s.l = l.slice(); s.turn = turn; change(m); } s.on = turn; }
     for (const m of seen) { const s = shape.get(m); if (s.on !== turn) { shape.delete(m); change(m); } }
@@ -22,15 +23,22 @@ export function createShadows(r, scene) {
   };
   // Where the lamp is and how it looks at the room. When that changes, its whole map does
   const view = l => { const c = l.shadow.camera; return [...V.setFromMatrixPosition(l.matrixWorld), ...(l.target ? V.setFromMatrixPosition(l.target.matrixWorld) : []), l.distance ?? 0, c.near, c.far, c.left ?? 0, c.right ?? 0, c.top ?? 0, c.bottom ?? 0, ...l.shadow.mapSize]; };
+  // Anything else that is drawn, such as the close-up view, asks for its shadows every frame. They only need drawing when something in it is not as it was
+  const rests = (root, lights, camera) => {
+    let n = 0, still = !stirred && calm.length > 0; const l = [], put = x => { if (calm[n] !== x) { calm[n] = x; still = false; } n++; };
+    put(root.id); put(camera.layers.mask); for (const x of lights) { put(x.id); put(x.shadow.map?.texture.id ?? -1); for (const y of view(x)) put(y); }
+    for (const m of casters(root, camera.layers)) { put(m.id); look(m, l); const e = m.matrixWorld.elements; for (let i = 0; i < l.length; i++) put(l[i]); for (let i = 0; i < 16; i++) put(e[i]); }
+    if (calm.length !== n) { calm.length = n; still = false; } stirred = false; return still;
+  };
   const side = (l, f) => { const b = r.properties.get(l.shadow.map).__webglFramebuffer; return Array.isArray(b) ? b[f] : b; };
   const copy = (from, to, n) => { r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, from); r.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to); gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.DEPTH_BUFFER_BIT, gl.NEAREST); };
   const make = n => { const b = gl.createRenderbuffer(), f = gl.createFramebuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, b); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, n, n); gl.bindRenderbuffer(gl.RENDERBUFFER, null); r.state.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, b); return f; };
-  r.domElement.addEventListener('webglcontextrestored', () => { stores.clear(); map.needsUpdate = true; });
+  r.domElement.addEventListener('webglcontextrestored', () => { stores.clear(); calm = []; map.needsUpdate = true; });
   // Draw into one lamp's map with three's own code. instead(side): what to do rather than emptying each side first
   const pass = (l, root, camera, instead) => { const clear = r.clear; if (instead) r.clear = () => instead(l.isPointLight ? r.getActiveCubeFace() : 0); map.needsUpdate = true; try { whole.call(map, [l], root, camera); } finally { r.clear = clear; } };
   const flat = { visible: true, layers: { test: () => false }, children: [] };
   map.render = (lights, root, camera) => {
-    if (!map.needsUpdate) return; if (root !== scene || !lights.length) return whole.call(map, lights, root, camera);
+    if (!map.needsUpdate) return; if (root !== scene || !lights.length) { if (lights.length && rests(root, lights, camera)) { map.needsUpdate = false; return; } return whole.call(map, lights, root, camera); }
     turn++; const any = survey(camera.layers);
     for (const l of lights) {
       let s = stores.get(l); const v = view(l), n = l.shadow.mapSize.x;
@@ -49,8 +57,8 @@ export function createShadows(r, scene) {
   };
   return {
     // meshes: those whose shape changed only inside their shader, which cannot be seen from here
-    changed(meshes) { for (const m of meshes || []) nudged.add(m); map.needsUpdate = true; },
+    changed(meshes) { for (const m of meshes || []) { nudged.add(m); stirred = true; } map.needsUpdate = true; },
     // Draw every map from the whole room next time
-    redo() { for (const s of stores.values()) s.view = []; map.needsUpdate = true; },
+    redo() { for (const s of stores.values()) s.view = []; calm = []; map.needsUpdate = true; },
   };
 }
