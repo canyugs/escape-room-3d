@@ -122,7 +122,7 @@
 
 - **何時用**：卡住的是顯示晶片，而且畫面的點愈多愈慢。
 - **常見的坑**：一直放大縮小，畫面忽清楚忽模糊；連文字也一起變糊。
-- **這個房間**：最低 200 萬像素，按鈕和文字不變。見[來不及就畫小一點](release-log.md#來不及就畫小一點dynamic-resolution)。
+- **這個房間**：最低 140 萬像素，按鈕和文字不變。見[來不及就畫小一點](release-log.md#來不及就畫小一點dynamic-resolution)。
 - **來源**：[docs.unity3d.com](https://docs.unity3d.com/Manual/DynamicResolution.html)
 
 ### 先記深度（Depth pre-pass）

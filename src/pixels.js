@@ -1,7 +1,7 @@
 // How many pixels the room is drawn with. A fast computer keeps every pixel; on a slow one with a big screen the 3D picture gets fewer, just enough to move smoothly. The buttons and the text are ordinary page elements and stay sharp.
 // What counts is the time the graphics chip really needs for a frame. Where the browser does not tell that, nothing changes.
 import { KEY, store } from './save.js';
-const GOAL = 12, LATE = 21, LEAST = 2e6; // ms on the graphics chip per frame, leaving room for the rest of a 60 Hz frame; a frame slower than LATE ms was late; never fewer pixels than LEAST
+const GOAL = 12, LATE = 21, LEAST = 1.4e6; // ms on the graphics chip per frame, leaving room for the rest of a 60 Hz frame; a frame slower than LATE ms was late; never fewer pixels than LEAST
 export function createPixels(r, low, apply) {
   const Q = new URLSearchParams(location.search), gl = r.getContext(), X = !low && (!Q.has('debug') || Q.has('adapt')) && gl.getExtension('EXT_disjoint_timer_query_webgl2'); // tests and pictures always get the full size
   const free = [], wait = []; let full = 1, part = 1, last = 0, skip = 0, open = null, first = true, hold = 2500, grew = 0, since = 0, cost = [], gaps = [];
@@ -20,6 +20,7 @@ export function createPixels(r, low, apply) {
   return {
     get ratio() { return Math.sqrt(part); }, get part() { return part; }, get cost() { return cost.length ? mid(cost) : 0; }, on: !!X,
     size(w, h) { full = w * h; if (X) part = Math.max(Math.min(1, LEAST / full), part); }, // the whole size, before taking any away
+    least: LEAST,
     fix(k) { part = k; apply(); },
     draw(go, busy) { // busy: something else than the room is on the screen
       if (!X || busy) { last = 0; return go(); }
