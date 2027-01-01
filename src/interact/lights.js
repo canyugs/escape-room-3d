@@ -9,8 +9,8 @@ function linen(m) {   // 薄亞麻：太陽從背面透進來、窗前微亮、�
       #if NUM_DIR_LIGHTS > 0
         float thru = max(0., -dot(normal, directionalLights[0].direction)); vec2 w = smoothstep(vec2(-1.3, .45), vec2(-.8, 1.25), vCw.xy) * (1. - smoothstep(vec2(.2, 1.9), vec2(.7, 2.4), vCw.xy));
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-          DirectionalLightShadow q = directionalLightShadows[0]; float lit = 0.;   // 布會把光散開：多取幾點平均，光斑邊緣才柔
-          for (int i = 0; i < 12; i++) { float r = sqrt((float(i) + .5) / 12.) * .05, a = float(i) * 2.4; lit += getShadow(directionalShadowMap[0], q.shadowMapSize, q.shadowIntensity, q.shadowBias - .004, q.shadowRadius, vDirectionalShadowCoord[0] + vec4(cos(a) * r, sin(a) * r, 0., 0.)); }
+          vec3 c = vDirectionalShadowCoord[0].xyz + vec3(0., 0., directionalLightShadows[0].shadowBias - .004); float lit = 0.;   // 布會把光散開：多取幾點平均，光斑邊緣才柔。每點只查一次：getShadow 一次要查五個緊鄰的點，在這麼大的範圍裡看不出差別
+          if (thru > 0.) for (int i = 0; i < 12; i++) { float r = sqrt((float(i) + .5) / 12.) * .05, a = float(i) * 2.4; lit += textureLod(directionalShadowMap[0], c + vec3(cos(a) * r, sin(a) * r, 0.), 0.); }
           thru *= lit / 12.;
         #endif
         reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1., .9, .74) * (.075 * thru + .032 * w.x * w.y * (.4 + .6 * abs(inverseTransformDirection(normal, viewMatrix).z))) * (1. - .45 * hem);
@@ -19,7 +19,9 @@ function linen(m) {   // 薄亞麻：太陽從背面透進來、窗前微亮、�
 export function create(ctx) {
   const { world } = ctx, { L } = world, panels = ['curtain_l', 'curtain_r'].map(world.get); let open = 1, goal = 1;
   // 窗簾：room.blend 裡有五個模擬好的形狀（開 1、.75、.5、.25、0）。在 CPU 混合，法線、陰影與點選範圍才會跟著變。
-  const cloth = []; for (const p of panels) p.traverse(o => { if (!o.isMesh) return; const g = o.geometry, b = g.attributes.position.array.slice(), keys = [b, ...(g.morphAttributes.position || []).map(a => b.map((v, i) => v + a.array[i]))]; g.morphAttributes = {}; o.updateMorphTargets(); cloth.push({ g, keys }); if (/linen/.test(o.material.name)) linen(o.material); });
+  const cloth = [], folds = []; for (const p of panels) p.traverse(o => { if (!o.isMesh) return; const g = o.geometry, b = g.attributes.position.array.slice(), keys = [b, ...(g.morphAttributes.position || []).map(a => b.map((v, i) => v + a.array[i]))]; g.morphAttributes = {}; o.updateMorphTargets(); cloth.push({ g, keys }); if (/linen/.test(o.material.name)) { linen(o.material); folds.push(o); } });
+  // The folds lie many deep and the cloth is costly to light, so its depth goes in first and only the fold in front is lit. A hair further back, so that the cloth itself always passes
+  for (const o of folds) { const m = new T.Mesh(o.geometry, new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetUnits: 4 })); m.renderOrder = -.1; m.userData.ghost = true; m.raycast = () => {}; m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); o.parent.add(m); }   // beside the cloth and not under it: precompile.js keeps the shaders in use one mesh at a time
   const shape = () => { const e = open * open * (3 - 2 * open), f = (1 - e) * 4, k = Math.min(3, Math.floor(f)), t = f - k; for (const { g, keys } of cloth) { if (!keys[k + 1]) continue; const a = keys[k], b = keys[k + 1], p = g.attributes.position; for (let i = 0; i < a.length; i++) p.array[i] = a[i] + (b[i] - a[i]) * t; p.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox(); } };
   shape(); const rocker = world.get('wall_switch__rocker'), tilt = () => { if (rocker) rocker.rotation.x = L.ceiling ? -.12 : .12; };
   const api = { prompt: o => (o.name.startsWith('curtain') ? (goal ? '拉上窗簾' : '拉開窗簾') : o === world.props.desk_lamp ? (L.lamp ? '關檯燈' : '開檯燈') : L.ceiling ? '關吸頂燈' : '開吸頂燈'),

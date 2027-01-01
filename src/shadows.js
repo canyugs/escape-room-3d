@@ -31,7 +31,9 @@ export function createShadows(r, scene) {
     if (calm.length !== n) { calm.length = n; still = false; } stirred = false; return still;
   };
   const side = (l, f) => { const b = r.properties.get(l.shadow.map).__webglFramebuffer; return Array.isArray(b) ? b[f] : b; };
-  const copy = (from, to, n) => { r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, from); r.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to); gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.DEPTH_BUFFER_BIT, gl.NEAREST); };
+  const copy = (from, to, n, [a, b, c, d] = [0, 0, n, n]) => { r.state.setScissorTest(false); r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, from); r.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to); gl.blitFramebuffer(a, b, c, d, a, b, c, d, gl.DEPTH_BUFFER_BIT, gl.NEAREST); };
+  // The part of a lamp's map that moving things can change, in pixels: userData.part, or all of it
+  const reach = (l, n) => l.userData.part ? l.userData.part.map((v, i) => Math.min(n, Math.max(0, i < 2 ? Math.floor(v * n) : Math.ceil(v * n)))) : [0, 0, n, n];
   const make = n => { const b = gl.createRenderbuffer(), f = gl.createFramebuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, b); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, n, n); gl.bindRenderbuffer(gl.RENDERBUFFER, null); r.state.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, b); return f; };
   r.domElement.addEventListener('webglcontextrestored', () => { stores.clear(); calm = []; map.needsUpdate = true; });
   // Draw into one lamp's map with three's own code. instead(side): what to do rather than emptying each side first
@@ -50,8 +52,9 @@ export function createShadows(r, scene) {
         if (s.size !== n) { s.size = n; s.keep = Array.from({ length: sides }, () => make(n)); } for (let f = 0; f < sides; f++) copy(side(l, f), s.keep[f], n);
         s.version = version; s.dirty.length = 0;
       }
+      const part = reach(l, n), to = l.shadow.map; if (l.userData.part) { to.scissor.set(part[0], part[1], part[2] - part[0], part[3] - part[1]); to.scissorTest = true; }
       flat.children = seen.filter(m => loose.has(m)); let last = -1, calls = 0; const done = () => { if (last >= 0) s.dirty[last] = info.calls !== calls; };
-      pass(l, flat, camera, f => { done(); if (s.dirty[f]) { const to = side(l, f); copy(s.keep[f], to, n); r.state.bindFramebuffer(gl.FRAMEBUFFER, to); } last = f; calls = info.calls; }); done(); s.turn = turn;
+      pass(l, flat, camera, f => { done(); if (s.dirty[f]) { const b = side(l, f); copy(s.keep[f], b, n, part); r.state.bindFramebuffer(gl.FRAMEBUFFER, b); r.state.setScissorTest(to.scissorTest); } last = f; calls = info.calls; }); done(); to.scissorTest = false; s.turn = turn;
     }
     flat.children = []; map.needsUpdate = false;
   };

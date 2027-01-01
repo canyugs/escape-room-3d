@@ -15,11 +15,6 @@ const DENSE = around(1200);
 export const top = (p, d) => p.reduce((a, b) => (b.dot(d) > a.dot(d) ? b : a));
 // 點太多的只留每個方向最外面的；枕頭、抱枕大而圓，留下的點之間會被削平，差兩公釐以上的地方再補
 export const thin = (p, plump) => { p = unique(p); if (p.length <= 120) return p; const big = new T.Box3().setFromPoints(p).getSize(e0).length() > .2, l = [...new Set((big ? FINE : DIRS).map(d => top(p, d)))]; if (plump) for (const d of DENSE) { const v = top(p, d); if (v.dot(d) - top(l, d).dot(d) > .002) l.push(v); } return l; };
-// 靠枕：一直壓在棉被上，點愈多愈花時間。每次補上差最多的那個方向，直到跟原本的外形差不到 tol；點往外推一點，讓差距裡外各半
-export const few = (p, tol) => {
-  p = unique(p); const l = [], far = DENSE.map(d => top(p, d)), h = far.map((v, i) => v.dot(DENSE[i])), at = h.map(() => -9);
-  for (;;) { let w = 0; for (let i = 1; i < h.length; i++) if (h[i] - at[i] > h[w] - at[w]) w = i; if (h[w] - at[w] < tol || l.length > 99) return l; const v = far[w].clone().addScaledVector(DENSE[w], tol * .5); l.push(v); DENSE.forEach((d, i) => { at[i] = Math.max(at[i], v.dot(d)); }); }
-};
 // 又薄又寬的（鑰匙圈、剪刀）：俯看的輪廓留十二個角（差太多的地方再補），上下兩面拉平。角太多的薄片，引擎會把接觸點算到另一面去，躺在地上抖個不停、愈陷愈深
 export const plate = (p, b) => {
   const s = b.getSize(new V()), [a, u, w] = ['x', 'y', 'z'].sort((i, j) => s[i] - s[j]);

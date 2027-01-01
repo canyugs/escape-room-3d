@@ -67,8 +67,8 @@
 `用過` 減少模型的點和三角形，外形儘量不變。
 
 - **何時用**：模型太細，畫起來或算碰撞太慢。
-- **常見的坑**：減過頭，邊緣變形，東西看起來浮著或陷進去。
-- **這個房間**：棉被和靠枕的碰撞外形。見[看得見的細緻，碰得到的簡單](release-log.md#看得見的細緻碰得到的簡單mesh-simplification)。
+- **常見的坑**：減過頭，邊緣變形，東西看起來浮著或陷進去。三角形太大，東西會在上面搖，很久才停穩。
+- **這個房間**：棉被的碰撞外形。見[看得見的細緻，碰得到的簡單](release-log.md#看得見的細緻碰得到的簡單mesh-simplification)。
 - **來源**：[meshoptimizer.org](https://meshoptimizer.org/)
 
 ### 靜態合批（Static batching）
@@ -115,6 +115,24 @@
 - **常見的坑**：降太多文字和細線會糊。
 - **這個房間**：高畫質上限 1.5，省電 1.25。
 - **來源**：[threejs.org](https://threejs.org/docs/pages/WebGLRenderer.html)
+
+### 動態解析度（Dynamic resolution）
+
+`用過` 來不及時自動把 3D 畫面畫小一點再放大，來得及就維持原尺寸。
+
+- **何時用**：卡住的是顯示晶片，而且畫面的點愈多愈慢。
+- **常見的坑**：一直放大縮小，畫面忽清楚忽模糊；連文字也一起變糊。
+- **這個房間**：最低 200 萬像素，按鈕和文字不變。見[來不及就畫小一點](release-log.md#來不及就畫小一點dynamic-resolution)。
+- **來源**：[docs.unity3d.com](https://docs.unity3d.com/Manual/DynamicResolution.html)
+
+### 先記深度（Depth pre-pass）
+
+`用過` 先只記下每個點最前面的東西有多遠，正式上色時跳過被擋住的。
+
+- **何時用**：東西前後疊很多層，而且上色很花時間。
+- **常見的坑**：東西多、上色便宜時，多畫一遍反而更慢。
+- **這個房間**：只用在窗簾。見[先量遠近，再上色](release-log.md#先量遠近再上色depth-pre-pass)。
+- **來源**：[learnopengl.com](https://learnopengl.com/Advanced-OpenGL/Depth-testing)
 
 ### 著色器預熱（預先編譯）（Shader warm-up）
 

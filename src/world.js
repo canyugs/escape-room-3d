@@ -6,17 +6,18 @@ import { createShadows } from './shadows.js';
 import { loadModels } from './models.js';
 import { createLight } from './room-light.js';
 import { createPrecompile } from './precompile.js';
+import { createPixels } from './pixels.js';
 export async function createWorld(host, config, quality) {
   const low = quality === 'low', r = new T.WebGLRenderer({ antialias: low, powerPreference: 'high-performance' }), scene = new T.Scene(), camera = new T.PerspectiveCamera(66, 1, .02, 200); scene.add(camera); host.prepend(r.domElement);
   r.toneMapping = T.AgXToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; const shadows = createShadows(r, scene);
   const weights = { value: [0, 0, 0].map(() => new T.Vector3()) }, { props, missing, lmi, pinSrc, outside } = await loadModels(scene, config, low, weights), get = n => scene.getObjectByName(n);
   const lights = createLight({ scene, camera, r, low, props, lmi, outside, weights, get }), { L, light, sky, made, tv, desk, lampAway, instant, follow } = lights;
-  const contact = low ? null : createContact(r, scene, camera), closeup = createCloseup(r, () => resize());
-  const resize = () => { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = w < h ? 78 : 64; camera.updateProjectionMatrix(); const p = Math.min(devicePixelRatio, closeup.on ? 2 : low ? 1.25 : 1.5); r.setPixelRatio(p); r.setSize(w, h); if (!closeup.on) contact?.setSize(Math.round(w * p), Math.round(h * p)); closeup.setSize(r.domElement.width, r.domElement.height); };
-  addEventListener('resize', resize);
+  const contact = low ? null : createContact(r, scene, camera), closeup = createCloseup(r, () => resize()), pixels = createPixels(r, low, () => { if (!closeup.on) resize(true); });
+  const resize = part => { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = w < h ? 78 : 64; camera.updateProjectionMatrix(); let p = Math.min(devicePixelRatio, closeup.on ? 2 : low ? 1.25 : 1.5); if (!closeup.on) { pixels.size(w * p, h * p); p *= pixels.ratio; } r.setPixelRatio(p); r.setSize(w, h); if (!closeup.on) contact?.setSize(Math.round(w * p), Math.round(h * p)); if (part !== true && (closeup.on || pixels.ratio === 1)) closeup.setSize(r.domElement.width, r.domElement.height); };
+  addEventListener('resize', () => resize());
   resize();
   const draw = () => { r.toneMappingExposure = lights.exposure; contact ? contact.render() : r.render(scene, camera); };
   const { spares, warmLights, check, prime, ahead } = createPrecompile({ scene, camera, r, contact, ceil: lights.ceil, desk, pm: lights.pm }); lights.prepare(ahead);
-  const api = { dim: 1, closeup, prime, spares, warmLights, check, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, sky, made, L, get busy() { return lights.busy; }, tv, desk, lampAway, missing, get stirred() { return shadows.asked; }, shadows: shadows.changed, redoShadows: shadows.redo, instant, render(dt) { follow(dt, api.dim); r.info.autoReset = false; r.info.reset(); lights.step(); closeup.render(dt, draw); } };
+  const api = { dim: 1, closeup, pixels, prime, spares, warmLights, check, pin: () => pinSrc.clone(), T, scene, camera, renderer: r, props, get, light, sky, made, L, get busy() { return lights.busy; }, tv, desk, lampAway, missing, get stirred() { return shadows.asked; }, shadows: shadows.changed, redoShadows: shadows.redo, instant, render(dt) { follow(dt, api.dim); r.info.autoReset = false; r.info.reset(); lights.step(); pixels.draw(() => closeup.render(dt, draw), closeup.on || closeup.k > 0); } };
   return api;
 }

@@ -1,7 +1,8 @@
 // 打包時用：把一塊固定的布簡化成比較少的三角形，給物理引擎碰撞用（看得見的模型不變）。算一次要一兩秒，所以不在玩家的瀏覽器裡算。
 // 一次拿掉一個頂點，併到相鄰的頂點上；原本每個三角形上的取樣點，離新的面都不超過 tol。布邊的頂點全部留著，邊緣的形狀不變。
+// 三角形的邊最長 long 公尺。放得愈長三角形愈少，但積木堆在上面會在大三角形之間搖來搖去，比較久才停穩：20 公分平均多一兩秒，8 公分多半秒，6 公分跟原本一樣。
 // 這個函式會整個送進頁面執行（settle.js），不能用到外面的東西。v 是 [x, y, z, …]，ix 是三角形的頂點編號；傳回新的三角形，用的還是原本的頂點編號。
-export function fewer(v, ix, tol, long = .2) {
+export function fewer(v, ix, tol, long = .06) {
   const P = i => [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]);
   const vs = Array.from({ length: v.length / 3 }, (_, i) => P(i)), of = vs.map(() => new Set()), clamp = x => Math.min(1, Math.max(0, x));
   const edge = (p, a, ab) => { const ap = sub(p, a), t = clamp(dot(ap, ab) / dot(ab, ab)); return Math.hypot(ap[0] - ab[0] * t, ap[1] - ab[1] * t, ap[2] - ab[2] * t); };

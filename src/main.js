@@ -108,6 +108,7 @@ I.movable.weigh();
 I.darts.weigh();
 ctx.posture = createPosture(ctx);
 mergeStill(world.scene);
+world.scene.traverse(o => { if (/^(floor|ceiling|wall_(door|left|right|window)|still_wall_paint)$/.test(o.name)) o.renderOrder = .5; });   // the shell of the room last: most of it is behind something, and what is hidden costs nothing
 const saved = saves.read();
 // 第一次來又是晚上：檯燈先亮著，才看得到書桌。index.html 選墊底的圖時已經決定好，這裡照著做，圖和房間才會一樣。壞掉的存檔不算第一次
 const welcome = store.get(KEY) === null && $('#help').dataset.lit === 'lamp', fresh = lamp => ({ ...initial, lights: { ...initial.lights, lamp } });

@@ -80,6 +80,7 @@
 | [Decal](terms-visuals.md#印花貼片decal) | 印花貼片 | 還沒用到 |
 | [Depenetration](terms-controls.md#穿入修正depenetration) | 穿入修正 | 用過 |
 | [Depth of field](terms-visuals.md#景深depth-of-field) | 景深 | 還沒用到 |
+| [Depth pre-pass](terms-production.md#先記深度depth-pre-pass) | 先記深度 | 用過 |
 | [Diegetic interface](terms-gameplay.md#場景內介面diegetic-interface) | 場景內介面 | 用過 |
 | [Difficulty curve](terms-gameplay.md#難度曲線difficulty-curve) | 難度曲線 | 還沒用到 |
 | [Direct manipulation](terms-controls.md#直接操作direct-manipulation) | 直接操作 | 用過 |
@@ -87,6 +88,7 @@
 | [Discoverability](terms-gameplay.md#可發現性discoverability) | 可發現性 | 用過 |
 | [Draw call](terms-production.md#繪製呼叫draw-call) | 繪製呼叫 | 用過 |
 | [Ducking](terms-controls.md#閃避ducking) | 閃避 | 還沒用到 |
+| [Dynamic resolution](terms-production.md#動態解析度dynamic-resolution) | 動態解析度 | 用過 |
 
 ## E
 

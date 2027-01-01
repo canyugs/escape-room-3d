@@ -2,7 +2,7 @@
 import * as T from 'three';
 import R from '@dimforge/rapier3d-compat';
 import { MAT, spec } from './materials.js';
-import { few, flat, pieces, pillar, plate, S1, squared, thin, top } from './shapes.js';
+import { flat, pieces, pillar, plate, S1, squared, thin, top } from './shapes.js';
 import { BODY, CHAIR, FLOOR, ITEM, SOLID } from '../common.js';
 const V = T.Vector3, Q = T.Quaternion, UP = new T.Vector3(0, 1, 0);
 export function propShape(lab) {
@@ -24,7 +24,7 @@ export function propShape(lab) {
         const c = put(d, i.body, mat, ITEM, hits, i);
         if (c) { i.cols.push(c); if (sheet0?.air?.leaf && hits & ITEM) c.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS); }
       }, round = s => Math.min(.0016, Math.min(s.x, s.y, s.z) * .22), hull = (p, hits) => {
-        p = k.few ? few(p, .0025) : thin(p, k.hull && mat === 'cloth');
+        p = thin(p, k.hull && mat === 'cloth');
         const e = new T.Box3().setFromPoints(p), s = e.getSize(new V()), m = e.getCenter(new V()), r = round(s);
         add(r < 1e-4 ? R.ColliderDesc.convexHull(flat(p)) : R.ColliderDesc.roundConvexHull(flat(p.map(v => v.clone().sub(m).multiply(new V(1 - 2 * r / s.x, 1 - 2 * r / s.y, 1 - 2 * r / s.z)).add(m))), r), hits);
       }, brick = e => { const s = e.getSize(new V()), m = e.getCenter(new V()), r = round(s); add(R.ColliderDesc.roundCuboid(s.x / 2 - r, s.y / 2 - r, s.z / 2 - r, r).setTranslation(m.x, m.y, m.z)); };   // 邊角都帶一點圓：真的東西沒有刀刃般的角，引擎也才分得清正反面

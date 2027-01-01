@@ -4,10 +4,11 @@ const id = [0, 0, 0, 1], cube = (x, z) => ORDER.map(([n]) => { const c = CUBE[n]
 const saved = r => [r.n, ...r.p.map(v => Math.round(v * 100)), ...r.q.map(v => Math.round(v * 1e4))];
 const SHAPES = 600, OVERLAPS = 1100000; // 304 and 966000 now; 30700 and 1235000 when every push worked out every shape again
 const POINTS = 4000; // looked at to place the arrows and the arc when a row is selected: 1230 at most now, 10000 or more when every place was worked out to the end
+const GRAIN = .004; // how much the soft shadow under the ceiling goes up and down along it: .0007 now, .0136 when each spot looked in directions the blur could not even out
 const ROOM = 320, BENCH = 110; // draw calls in one frame: 244 in the room, 71 with 73 rows on the mat when this was written
 const PAIRS = 60; // contacts measured to find what is stacked on a thing, on average over everything in the room
 const KINDS = 300, TRIED = 1500; // materials in the room after the checks before this one: 263 now, 394 when each model kept its own. Triangles tried for one ray: 169 now, 3414 when it was every one
-export async function smooth({ T, E, W, p, until, move, lamps }) {
+export async function smooth({ T, E, W, p, phone, until, move, lamps }) {
   // What each frame draws: into the shadow maps and altogether
   const count = n => E(async n => { const { renderer: r } = room.world, m = r.shadowMap, old = m.render, own = Object.hasOwn(m, 'render'), auto = r.info.autoReset, next = () => new Promise(requestAnimationFrame), l = []; let sh = 0;
     m.render = (...a) => { const c = r.info.render.calls; old.apply(m, a); sh += r.info.render.calls - c; }; r.info.autoReset = false; await next();
@@ -59,6 +60,21 @@ export async function smooth({ T, E, W, p, until, move, lamps }) {
   await T('順暢：拿起一樣東西時，只量碰得到它的那些，要量的次數有上限', async () => { await move.fresh(); await move.quiet();
     const r = await E(() => { const { W, live } = room.ctx.physics, raw = W.contactPair; let n = 0; W.contactPair = function (...a) { n++; return raw.apply(W, a); }; const l = []; for (const i of live.values()) if (!i.chair && !i.grip && !i.cup) { n = 0; const got = room.I.pickup.cargo.inside(i.o); l.push([i.o.name, n, got.length]); } delete W.contactPair; if (W.contactPair !== raw) W.contactPair = raw; return l; });
     const total = r.reduce((s, x) => s + x[1], 0), mean = total / r.length; if (!total || !r.some(x => x[2])) throw Error('沒有量到東西'); if (mean > PAIRS) throw Error(`每樣平均量 ${mean.toFixed(1)} 對，最多 ${PAIRS}`); return `${r.length} 樣，平均 ${mean.toFixed(1)} 對，最多 ${Math.max(...r.map(x => x[1]))} 對`; });
+  await T('順暢：房間用比較少的像素畫時，按鈕和版面不變，近看仍是最細的，離開後回到原本的設定', async () => {
+    const r = await E(async () => { room.ctx.leave(); const { world: w } = room, c = w.renderer.domElement, b = document.querySelector('button'), see = () => { w.render(0); const q = b.getBoundingClientRect(); return { px: c.width * c.height, page: [c.clientWidth, c.clientHeight, q.x, q.y, q.width, q.height].join(), shape: c.width / c.height }; };
+      while (w.closeup.k > 0) w.render(.1); const own = w.pixels.on, all = see(); w.pixels.fix(.3); const few = see(); dispatchEvent(new Event('resize')); const kept = see(); w.closeup.start(); const near = see(); w.closeup.stop(); const back = see(); w.pixels.fix(1); return { own, all, few, kept, near, back, end: see() }; });
+    if (r.own) throw Error('檢查時不能自己改尺寸'); const k = r.few.px / r.all.px; if (Math.abs(k - .3) > .01) throw Error('像素比例不對 ' + k); if (r.near.px < r.all.px) throw Error('近看變粗了 ' + r.near.px); if (r.kept.px !== r.few.px || r.back.px !== r.few.px || r.end.px !== r.all.px) throw Error('沒有回到原本的設定 ' + JSON.stringify(r));
+    for (const n of ['few', 'kept', 'near', 'back', 'end']) { if (r[n].page !== r.all.page) throw Error(`${n} 版面變了：${r.all.page}、${r[n].page}`); if (Math.abs(r[n].shape / r.all.shape - 1) > .005) throw Error(n + ' 畫面被拉長了'); } return `${r.all.px}、${r.few.px}、近看 ${r.near.px}`; });
+  await T('順暢：房間用比較少的像素畫時，牆角的暗影沒有條紋', async () => {
+    const r = await E(async () => { room.ctx.leave(); const { world: w, T, player: q } = room, R = w.renderer, gl = R.getContext(), old = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio'); while (w.closeup.on || w.closeup.k > 0) w.render(.1);
+      const at = [q.pos.x, q.pos.z, q.yaw, q.pitch]; Object.defineProperty(window, 'devicePixelRatio', { get: () => Math.sqrt(2e6 / innerWidth / innerHeight), configurable: true }); dispatchEvent(new Event('resize')); q.pos.x = .1; q.pos.z = .2; q.yaw = Math.PI / 2; q.pitch = .45; q.jump(); await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+      const list = [], raw = R.setRenderTarget; R.setRenderTarget = function (t, ...a) { if (t?.texture.format === T.RGFormat) list.push(t); return raw.call(this, t, ...a); }; w.render(0); delete R.setRenderTarget; if (R.setRenderTarget !== raw) R.setRenderTarget = raw;
+      const t = list.at(-1), W = t?.width, H = t?.height, a = new Float32Array(W * H * 4); if (t) { R.setRenderTarget(t); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, a); R.setRenderTarget(null); }
+      [q.pos.x, q.pos.z, q.yaw, q.pitch] = at; q.jump(); if (old) Object.defineProperty(window, 'devicePixelRatio', old); else delete window.devicePixelRatio; dispatchEvent(new Event('resize'));
+      // Looking straight at the wall, the shadow is the same all along the ceiling: how far each spot is from the middle of the nine around it on its row
+      let n = 0, sum = 0; for (let y = 0; y < H; y++) for (let x = 8; x < W - 8; x++) { const o = (y * W + x) * 4, c = a[o], z = a[o + 1]; if (c > .93 || Math.abs(a[o + 33] - z) > .002 || Math.abs(a[o - 31] - z) > .002) continue; let m = 0; for (let i = -4; i <= 4; i++) m += a[o + i * 4]; sum += Math.abs(c - m / 9); n++; }
+      return { W, H, dark: n, grain: sum / n }; });
+    if (!r.W) { if (phone) return '手機沒有這層暗影'; throw Error('沒有找到暗影'); } if (r.dark < 500) throw Error('沒有看到牆角 ' + JSON.stringify(r)); if (r.grain > GRAIN) throw Error(`條紋 ${r.grain.toFixed(4)}，最多 ${GRAIN}`); return `條紋 ${r.grain.toFixed(4)}`; });
   await T('順暢：選一排釘書針，找箭頭位置要看的點有上限', async () => {
     const all = [cube(-34, -30), cube(0, -30), [{ n: 50, p: [15, 2.5, 25], q: id }], [{ n: 20, p: [-20, 2.5, 25], q: id }]]; await E(b => { room.ctx.leave(); room.I.staples.setState({ v: 1, b }); room.I.staples.bring(); }, all.map(g => g.map(saved))); await until(() => room.mode?.id === 'staples'); await W(900);
     const l = await E(async () => { const s = room.I.staples, t = s.geometry.tally, next = [...document.querySelectorAll('#bench button')].find(b => b.textContent === '下一排'), wait = () => new Promise(requestAnimationFrame), l = []; for (let i = 0; i < 12; i++) { const n = t.points, was = s.bench.sel; next.click(); await wait(); await wait(); l.push([t.points - n, was !== s.bench.sel, [...document.querySelectorAll('#bench .way')].filter(b => !b.hidden).length]); } return l; });
