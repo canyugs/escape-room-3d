@@ -16,7 +16,7 @@ export function createHud(ctx, regs, eyes, say) {
   const AGAIN = 8, from = new T.Vector3(), toward = new T.Vector3(); let kept = null, seat = null, low = null, times = 0;
   const look = () => {
     const calm = !I.pickup.held && !ctx.physics.awake && !world.closeup.on;
-    if (calm && kept && kept.version === world.stirred && ++times < AGAIN && seat === player.seat && low === player.low && from.distanceToSquared(camera.position) < 1e-10 && toward.distanceToSquared(fwd) < 1e-10) { pick.at = kept.at; pick.o = kept.o; return kept.target; }
+    if (calm && kept && (!kept.target || regs.has(kept.target)) /* it may have just been taken away, such as a drawing off the wall */ && kept.version === world.stirred && ++times < AGAIN && seat === player.seat && low === player.low && from.distanceToSquared(camera.position) < 1e-10 && toward.distanceToSquared(fwd) < 1e-10) { pick.at = kept.at; pick.o = kept.o; return kept.target; }
     pick.at = pick.o = null; const target = pick(fwd) || ctx.posture.aim(camera.position, fwd);
     kept = calm ? { version: world.stirred, at: pick.at, o: pick.o, target } : null; times = 0; seat = player.seat; low = player.low; from.copy(camera.position); toward.copy(fwd); return target;
   };
