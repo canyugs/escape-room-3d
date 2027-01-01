@@ -31,7 +31,7 @@ export async function createPhysics(ctx) {
   const skin = i => (i.lax ? [...i.cols, i.lax.pad] : i.cols);   // 整個外形，連軟的外圈一起
   const there = c => c.parent()?.isEnabled() !== false;   // 剛拿走的東西要等引擎走一步才會從索引消失；房間靜止時不走，所以查空位時自己略過
   Object.assign(lab, { parts, fixed, meshes, put, pose, hush, free, skin, there, step, wall, slabs, skim, turn, pushed });
-  const api = { R, W, live, parts, fixed, put, byCol, MAT, BALL: MAT.ball, rescued: 0, steps: 0, hits: 0, time: 0, fresh: true, get awake() { let n = 0; for (const i of live.values()) if (i.swing || free(i) && !i.body.isSleeping()) n++; return n + (this.shots?.awake || 0); } /* swing：手正揮出去，馬上要飛了 */,
+  const api = { R, W, live, parts, fixed, put, byCol, MAT, BALL: MAT.ball, rescued: 0, retry: 0, steps: 0, hits: 0, time: 0, fresh: true, get awake() { let n = 0; for (const i of live.values()) if (i.swing || free(i) && !i.body.isSleeping()) n++; return n + (this.shots?.awake || 0); } /* swing：手正揮出去，馬上要飛了 */,
     // 坐在椅子上用腳蹬地：給一點推力和轉力，帶著人的重量，撞到東西就停
     ride(turn, x, z, dt) { const i = live.get(props.chair), b = i.body, m = b.mass(); this.wake(i); b.applyImpulse({ x: x * m * 1.9 * dt, y: 0, z: z * m * 1.9 * dt }, true); const w = b.angvel().y; b.setAngvel({ x: 0, y: w + turn * 6.5 * dt, z: 0 }, true); },
     // 站著用手拉椅子的一點（l：椅子自己的座標）往 to 去：力氣有限，所以有重量、會轉、卡住就拉不動。回傳手離那一點多遠
@@ -46,7 +46,7 @@ export async function createPhysics(ctx) {
       b.applyImpulseAtPoint({ x: n.x * j, y: 0, z: n.z * j }, at, true);
       return far;
     },
-    add(o) { const body = W.createRigidBody(R.RigidBodyDesc.dynamic().setCcdEnabled(true).setSleeping(true)); live.set(o, { o, body, n: o.userData.prop, cols: [], wait: 0, hit: -1, v: new V(), last: new V(), lq: new Q() }); if (this.built) this.shape(o); body.setEnabled(false); },
+    add(o) { const body = W.createRigidBody(R.RigidBodyDesc.dynamic().setCcdEnabled(true).setSoftCcdPrediction(.15).setSleeping(true)); live.set(o, { o, body, n: o.userData.prop, cols: [], wait: 0, hit: -1, v: new V(), last: new V(), lq: new Q() }); if (this.built) this.shape(o); body.setEnabled(false); },
     // 把東西交給物理（從它現在畫面上的位置開始）；rest 表示原地靜止，等有人碰到才動
     adopt(o, rest, v, w) {
       if (this.pinned?.(o)) return this.remove(o, true); /* 掛在牆上的不歸物理 */
@@ -177,7 +177,7 @@ export async function createPhysics(ctx) {
         let crowd;
         for (const i of act) if (i.lax) this.give(i, h, crowd ||= this.crowd());
         const dozed = s === 1 ? this.doze() : [];
-        step(); this.tuck(dozed);
+        this.sweep(act, h); step(); this.tuck(dozed);
         for (const b of pushed.splice(0)) b.resetForces(false), b.resetTorques(false);
         this.time += h;
         const most = this.most();
@@ -248,6 +248,8 @@ export async function createPhysics(ctx) {
       if (all.every(i => i.still)) { for (const i of all) i.body.wakeUp(); this.fresh = true; }   // 舊存檔裡沒有的新東西還沒躺定時，睡不回去，就不要吵醒別人
       this.update(.001);
     },
+    // 引擎的連續碰撞檢查（看整段路有沒有撞到）不管有沒有東西在飛，每一步都要把全部外形重新排一次，佔引擎兩成多。所以只在真的有東西一步走超過 3.3 公分（大約每秒 4 公尺）時才開；比這慢的，接觸本來就會提早算好（setSoftCcdPrediction：看得到的距離跟著速度變長），薄薄的書、桶壁也擋得住。飛鏢和鉛筆例外（tipped）：提早算好的接觸會在針尖碰到靶面之前就把它擋下來、插不住，所以不提早；又細又輕，慢慢動也會被別的東西擠進地板，所以有在動就開。橡皮筋子彈又薄又輕，也是每秒 1 公尺以上就開
+    sweep(act, h) { const quick = (b, far = .033) => { const v = b.linvel(); return v.x * v.x + v.y * v.y + v.z * v.z > far * far / h / h; }; W.maxCcdSubsteps = act.some(i => !i.body.isSleeping() && quick(i.body, i.tipped ? .001 : .033)) || this.shots?.list.some(i => i.live && !i.body.isSleeping() && quick(i.body, .008)) ? 1 : 0; },
     // 剛讓它們睡的，走完這一步馬上核對。那一堆裡要是剛有東西離開，引擎得先把堆拆開，這一步還不收：標成睡著的照樣受重力、卻不算接觸，會直接穿過地板掉出去。沒收的放回原位、叫醒，下次再試，那時通常已經拆好了
     tuck(list) {
       for (const [i, p, q] of list) {
@@ -283,7 +285,7 @@ export async function createPhysics(ctx) {
     },
     // 每一樣都在原地待滿 2.5 秒了，引擎卻還不讓誰睡：全部一起睡。卡在縫裡彈個不停的，十二秒沒有人碰也算
     nap() {
-      if (this.shots?.busy || [...live.values()].some(i => i.hunt)) return;
+      if (this.time < this.retry || this.shots?.busy || [...live.values()].some(i => i.hunt)) return;
       const slow = i => {
         const v = i.body.linvel(), w = i.body.angvel();
         return Math.hypot(v.x, v.y, v.z) < .02 && Math.hypot(w.x, w.y, w.z) < .3;
@@ -293,14 +295,14 @@ export async function createPhysics(ctx) {
       if (all.filter(i => !i.chair).sort((a, b) => (a.tries || 0) - (b.tries || 0) /* 兩樣互卡時輪流退，不要總是同一樣 */ || b.body.translation().y - a.body.translation().y).map(i => this.ease(i)).some(Boolean)) { this.tidy = false; return; }
       this.tidy = true;
       if (down) return;
-      const held = all.map(i => [i, i.body.translation(), i.body.rotation()]);
+      const shot = (this.shots?.list || []).filter(i => i.live), held = [...all, ...shot].map(i => [i, i.body.translation(), i.body.rotation()]);   // 射出去的橡皮筋也要核對：漏了它，躺在枕頭上的會一直往下掉又被放回來，整間再也睡不著
       for (const i of all) { hush(i.body); i.body.sleep(); }
       this.shots?.sleep();
       hush(this.me);
       this.me.sleep();
       step(); /* 跟 settle() 一樣，睡著後再走一步：不然下次只推醒底下那樣，躺在它上面的還睡著，引擎那一步會算出極大的力，把兩樣都彈飛 */
       this.tuck(held);
-      if (!all.every(off)) { this.me.wakeUp(); this.tidy = false; return; }   // 引擎這一步沒收下（標成睡著卻在往下掉）：已經放回原位叫醒，正常走一步再睡。當場重試沒有用，試十二次照樣不收
+      if (![...all, ...shot].every(off)) { for (const i of shot) if (!i.body.isSleeping()) { i.body.setEnabled(false); i.body.setEnabled(true); this.retry = this.time + .3; } this.me.wakeUp(); this.tidy = false; return; }   // 橡皮筋很輕，引擎有時就一直不算它的接觸，拿掉再放回去才會重新算。有橡皮筋時每一格都試，引擎永遠沒空拆，所以隔 .3 秒。引擎這一步沒收下（標成睡著卻在往下掉）：已經放回原位叫醒，正常走一步再睡。當場重試沒有用，試十二次照樣不收
       for (const i of all) { if (!i.still && !i.chair) { i.o.userData.fall = null; this.house(i); } i.still = true; }
       ctx.save();
     },

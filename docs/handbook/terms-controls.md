@@ -28,7 +28,7 @@
 
 - **何時用**：一般小物的碰撞外形。
 - **常見的坑**：杯口會被封住，東西放不進去。
-- **這個房間**：適合的小物用凸包，容器另外組合。也用來算[電線拉直後的路](release-log.md#電線拉到底先算出拉直的路再越拉越重convex-hull)。
+- **這個房間**：適合的小物用凸包，容器另外組合。[對外形幾乎沒影響的點會拿掉](release-log.md#外形差不到一根頭髮的點就不要convex-hull-simplification)。也用來算[電線拉直後的路](release-log.md#電線拉到底先算出拉直的路再越拉越重convex-hull)。
 - **來源**：[rapier.rs](https://rapier.rs/docs/user_guides/javascript/colliders)
 
 ### 複合碰撞體（Compound collider）
@@ -64,7 +64,7 @@
 
 - **何時用**：快速或很薄的東西穿牆時。
 - **常見的坑**：要多花計算；也不能解決所有陷入。
-- **這個房間**：可拿起的物品都開啟，保齡球也是。球大、丟得不快，本來就不容易穿牆，這是多一層保險。筷子槍的[橡皮筋又快又小，就真的需要](release-log.md#快又小的東西怎麼不穿過去continuous-collision-detection)。
+- **這個房間**：[有東西動得夠快才開](release-log.md#沒有東西在飛就不用一直盯著conditional-ccd)，平常改用比較便宜的方法，快碰到之前先算好接觸。筷子槍的[橡皮筋又快又小，就真的需要](release-log.md#快又小的東西怎麼不穿過去continuous-collision-detection)。
 - **來源**：[rapier.rs](https://rapier.rs/docs/user_guides/javascript/rigid_bodies)
 
 ### 休眠（Sleeping）

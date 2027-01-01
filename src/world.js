@@ -10,6 +10,9 @@ import { createPixels } from './pixels.js';
 export async function createWorld(host, config, quality) {
   const low = quality === 'low', r = new T.WebGLRenderer({ antialias: low, powerPreference: 'high-performance' }), scene = new T.Scene(), camera = new T.PerspectiveCamera(66, 1, .02, 200); scene.add(camera); host.prepend(r.domElement);
   r.toneMapping = T.AgXToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; const shadows = createShadows(r, scene);
+  // Drawing with another shader than the last thing sends the graphics card every lamp again, so things that share a shader are drawn one after another. What is solid looks the same in any order
+  const kept = Symbol('kept'), shader = m => (m[kept] ||= r.properties.get(m)).currentProgram?.id ?? 0;   // looked up once: this is asked thousands of times a frame
+  r.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.material === b.material ? a.materialVariant - b.materialVariant || a.z - b.z || a.id - b.id : shader(a.material) - shader(b.material) || a.material.id - b.material.id));
   const weights = { value: [0, 0, 0].map(() => new T.Vector3()) }, { props, missing, lmi, pinSrc, outside } = await loadModels(scene, config, low, weights), get = n => scene.getObjectByName(n);
   const lights = createLight({ scene, camera, r, low, props, lmi, outside, weights, get }), { L, light, sky, made, tv, desk, lampAway, instant, follow } = lights;
   const contact = low ? null : createContact(r, scene, camera), closeup = createCloseup(r, () => resize()), pixels = createPixels(r, low, () => { if (!closeup.on) resize(true); });

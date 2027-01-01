@@ -2,9 +2,21 @@
 import * as T from 'three';
 import R from '@dimforge/rapier3d-compat';
 import { MAT, spec } from './materials.js';
-import { flat, pieces, pillar, plate, S1, squared, thin, top } from './shapes.js';
+import { flat, lean, pieces, pillar, plate, S1, squared, thin, top } from './shapes.js';
 import { BODY, CHAIR, FLOOR, ITEM, SOLID } from '../common.js';
 const V = T.Vector3, Q = T.Quaternion, UP = new T.Vector3(0, 1, 0);
+// 一圈圈緊挨著纏上去的橡皮筋：一圈一個凸塊，十八圈就佔掉整把筷子槍的一大半計算。大小差不多、只往一個方向錯開又貼在一起的，當成同一塊
+const snug = P => {
+  for (let n = 0; n < P.length; n++) for (let m = n + 1; m < P.length; m++) {
+    const p = P[n], q = P[m], off = a => Math.abs(q.b.min[a] - p.b.min[a]) > .001 || Math.abs(q.b.max[a] - p.b.max[a]) > .001;
+    if (p.lax || q.lax || Math.max(p.s.length(), q.s.length()) > .03 || ['x', 'y', 'z'].filter(off).length > 1 || !p.b.clone().expandByScalar(.0004).intersectsBox(q.b)) continue;
+    const b = p.b.clone().union(q.b);
+    P.splice(m, 1);
+    P[n] = { ...p, t: [...p.t, ...q.t], b, s: b.getSize(new V()), c: b.getCenter(new V()) };
+    m = n;
+  }
+  return P.sort((a, c) => c.s.length() - a.s.length());
+};
 export function propShape(lab) {
   const { W, live, byCol, meshes, put } = lab;
   return {
@@ -24,7 +36,7 @@ export function propShape(lab) {
         const c = put(d, i.body, mat, ITEM, hits, i);
         if (c) { i.cols.push(c); if (sheet0?.air?.leaf && hits & ITEM) c.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS); }
       }, round = s => Math.min(.0016, Math.min(s.x, s.y, s.z) * .22), hull = (p, hits) => {
-        p = thin(p, k.hull && mat === 'cloth');
+        p = thin(p, k.hull && mat === 'cloth'); if (mat !== 'leaf') p = lean(p, k.hull && mat === 'cloth' ? .0015 : .0003);
         const e = new T.Box3().setFromPoints(p), s = e.getSize(new V()), m = e.getCenter(new V()), r = round(s);
         add(r < 1e-4 ? R.ColliderDesc.convexHull(flat(p)) : R.ColliderDesc.roundConvexHull(flat(p.map(v => v.clone().sub(m).multiply(new V(1 - 2 * r / s.x, 1 - 2 * r / s.y, 1 - 2 * r / s.z)).add(m))), r), hits);
       }, brick = e => { const s = e.getSize(new V()), m = e.getCenter(new V()), r = round(s); add(R.ColliderDesc.roundCuboid(s.x / 2 - r, s.y / 2 - r, s.z / 2 - r, r).setTranslation(m.x, m.y, m.z)); };   // 邊角都帶一點圓：真的東西沒有刀刃般的角，引擎也才分得清正反面
@@ -80,7 +92,7 @@ export function propShape(lab) {
       } else if (k.hull) { const c = pillar(all, b); i.round = c && (b.max.x - b.min.x) / 2; if (c) add(c); else if (squared(all, b)) brick(b); else { hull(plate(all, b)); if (k.deck) deck(all); } }
       else {
         const P = ms.flatMap(m => pieces(m, inv).map(p => ({ ...p, lax: k.soft?.part.test(m.material.name) }))).sort((a, c) => c.s.length() - a.s.length()), kept = [], big = new T.Box3();
-        for (const p of P) {
+        for (const p of snug(P)) {
           if (p.s.length() <= .02 && p.b.min.y >= b.min.y + .003 && big.clone().expandByScalar(.001).containsBox(p.b)) continue;
           big.union(p.b);
           if (kept.some(q => q.b.clone().expandByScalar(.001).containsBox(p.b))) continue;

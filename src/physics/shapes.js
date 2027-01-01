@@ -11,10 +11,20 @@ const CORNER = S1.flatMap(x => S1.flatMap(y => S1.flatMap(z => [[x, y * .05, z *
 const e0 = new V();
 export const flat = p => { const f = new Float32Array(p.length * 3); p.forEach((v, i) => v.toArray(f, i * 3)); return f; };
 const unique = p => [...new Map(p.map(v => [Math.round(v.x * 5e3) * 4e8 + Math.round(v.y * 5e3) * 2e4 + Math.round(v.z * 5e3), v])).values()];
-const DENSE = around(1200);
+const DENSE = around(1200), LOOK = around(300);
 export const top = (p, d) => p.reduce((a, b) => (b.dot(d) > a.dot(d) ? b : a));
 // 點太多的只留每個方向最外面的；枕頭、抱枕大而圓，留下的點之間會被削平，差兩公釐以上的地方再補
 export const thin = (p, plump) => { p = unique(p); if (p.length <= 120) return p; const big = new T.Box3().setFromPoints(p).getSize(e0).length() > .2, l = [...new Set((big ? FINE : DIRS).map(d => top(p, d)))]; if (plump) for (const d of DENSE) { const v = top(p, d); if (v.dot(d) - top(l, d).dot(d) > .002) l.push(v); } return l; };
+// 引擎每算一次凸塊碰三角形，都要把凸塊的點全部看過好幾輪，點的數目就是最大的開銷。只留少了它外形會差超過 far 的點：從八個角開始，每次補上差最多的那一點
+export const lean = (p, far) => {
+  if (p.length <= 16) return p;
+  const s = new T.Box3().setFromPoints(p).getSize(new V()), dirs = LOOK.flatMap(d => [d, new V(d.x / (s.x + .001), d.y / (s.y + .001), d.z / (s.z + .001)).normalize()]), N = dirs.length, best = new Float64Array(N).fill(-9), now = new Float64Array(N).fill(-9), who = new Uint16Array(N), kept = new Set();
+  p.forEach((v, k) => { for (let n = 0; n < N; n++) { const x = v.dot(dirs[n]); if (x > best[n]) { best[n] = x; who[n] = k; } } });
+  const add = k => { kept.add(k); for (let n = 0; n < N; n++) now[n] = Math.max(now[n], p[k].dot(dirs[n])); };
+  for (const x of S1) for (const y of S1) for (const z of S1) { const d = e0.set(x / (s.x + .001), y / (s.y + .001), z / (s.z + .001)); let k = 0; for (let j = 1; j < p.length; j++) if (p[j].dot(d) > p[k].dot(d)) k = j; if (!kept.has(k)) add(k); }
+  for (;;) { let w = 0; for (let n = 1; n < N; n++) if (best[n] - now[n] > best[w] - now[w]) w = n; if (best[w] - now[w] <= far || kept.has(who[w])) break; add(who[w]); }
+  return [...kept].map(k => p[k]);
+};
 // 又薄又寬的（鑰匙圈、剪刀）：俯看的輪廓留十二個角（差太多的地方再補），上下兩面拉平。角太多的薄片，引擎會把接觸點算到另一面去，躺在地上抖個不停、愈陷愈深
 export const plate = (p, b) => {
   const s = b.getSize(new V()), [a, u, w] = ['x', 'y', 'z'].sort((i, j) => s[i] - s[j]);

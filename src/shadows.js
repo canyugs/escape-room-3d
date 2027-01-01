@@ -7,7 +7,13 @@ export function createShadows(r, scene) {
   const gl = r.getContext(), map = r.shadowMap, whole = map.render, shape = new Map(), loose = new Set(), stores = new Map(), nudged = new Set(), V = new T.Vector3();
   let turn = 0, version = 0, seen = [], calm = [], stirred = false;
   // Everything about a mesh that its shadow depends on, as numbers
-  const look = (m, l) => { const g = m.geometry, p = g.attributes.position; l.length = 0; l.push(g.id, p.id ?? 0, p.version ?? p.data.version, g.index?.version ?? -1, g.drawRange.start, g.drawRange.count, ...(m.isInstancedMesh ? [m.count, m.instanceMatrix.version] : []), ...(m.morphTargetInfluences || [])); for (const x of Array.isArray(m.material) ? m.material : [m.material]) l.push(x.id, x.version, x.visible ? 1 : 0, x.side, x.alphaTest, x.alphaTest && x.map ? x.map.version : 0); return l; };
+  const look = (m, l) => {
+    const g = m.geometry, p = g.attributes.position, r = g.drawRange, bend = m.morphTargetInfluences, x = m.material; let n = 0;
+    l[n++] = g.id; l[n++] = p.id ?? 0; l[n++] = p.version ?? p.data.version; l[n++] = g.index?.version ?? -1; l[n++] = r.start; l[n++] = r.count;
+    if (m.isInstancedMesh) { l[n++] = m.count; l[n++] = m.instanceMatrix.version; } if (bend) for (let i = 0; i < bend.length; i++) l[n++] = bend[i];
+    for (let i = 0, many = Array.isArray(x); i < (many ? x.length : 1); i++) { const y = many ? x[i] : x; l[n++] = y.id; l[n++] = y.version; l[n++] = y.visible ? 1 : 0; l[n++] = y.side; l[n++] = y.alphaTest; l[n++] = y.alphaTest && y.map ? y.map.version : 0; }
+    if (l.length !== n) l.length = n; return l;
+  };
   const same = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
   const casters = (root, layers) => { const l = [], walk = o => { if (!o.visible) return; if (o.isMesh && o.castShadow && o.layers.test(layers)) l.push(o); for (const c of o.children) walk(c); }; walk(root); return l; };
   // Which meshes cast a shadow now, and which of them changed since the last time. A mesh that is gone or hidden counts too: the copy may still show it

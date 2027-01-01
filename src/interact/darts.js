@@ -27,7 +27,7 @@ export function create(ctx) {
     // 拿走：先沿著針的方向直直退出來。原本插在哪裡先記著，放回原位時還會插著
     leave(o) { if (unfix(o)) { out = { o, t: 0, ...spots.get(o), back: tips.get(o).f.clone().applyQuaternion(spots.get(o).q).negate() }; ctx.sound('pin', o, .5); } }, pulling: o => !!out && out.o === o, pull(o, dt) { out.t += dt; const k = Math.min(1, out.t / OUT); o.position.copy(out.p).addScaledVector(out.back, PULL * k * k); o.quaternion.copy(out.q); if (k === 1) out = null; },
     // 針比尾翼重，重心在前面；形狀是整支包起來的，直接算會偏到尾巴
-    weigh() { for (const [o, t] of tips) { const i = P.live.get(o); if (!i) continue; if (t.dart) for (const c of i.cols) c.setMassProperties(i.kg, { x: 0, y: 0, z: .05 }, { x: 4e-5, y: 4e-5, z: 2e-6 }, { x: 0, y: 0, z: 0, w: 1 }); i.tipped = h => fly(o, i, h); } },
+    weigh() { for (const [o, t] of tips) { const i = P.live.get(o); if (!i) continue; if (t.dart) for (const c of i.cols) c.setMassProperties(i.kg, { x: 0, y: 0, z: .05 }, { x: 4e-5, y: 4e-5, z: 2e-6 }, { x: 0, y: 0, z: 0, w: 1 }); i.body.setSoftCcdPrediction(0); /* 見 physics.js 的 sweep */ i.tipped = h => fly(o, i, h); } },
     update() { if (out && pickup.hand !== out.o) out = null; for (const f of queue.splice(0)) f(); for (const o of [...spots.keys()]) if (P.live.get(o)?.body.isEnabled()) { spots.delete(o); unfix(o); } },
     getState: () => ({ v: 1, stuck: [...spots].map(([o, s]) => [o.userData.prop, +s.deep.toFixed(4), ...[...s.p.toArray(), ...s.q.toArray()].map(x => +x.toFixed(4))]) }),
     // 以前的存檔沒有飛鏢：照一開始的樣子插著
