@@ -55,10 +55,12 @@ export function createShadows(r, scene) {
     }
     flat.children = []; map.needsUpdate = false;
   };
+  let asked = 0;
   return {
+    get asked() { return asked; },   // goes up whenever something in the room changed
     // meshes: those whose shape changed only inside their shader, which cannot be seen from here
-    changed(meshes) { for (const m of meshes || []) { nudged.add(m); stirred = true; } map.needsUpdate = true; },
+    changed(meshes) { for (const m of meshes || []) { nudged.add(m); stirred = true; } asked++; map.needsUpdate = true; },
     // Draw every map from the whole room next time
-    redo() { for (const s of stores.values()) s.view = []; calm = []; map.needsUpdate = true; },
+    redo() { for (const s of stores.values()) s.view = []; calm = []; asked++; map.needsUpdate = true; },
   };
 }

@@ -162,6 +162,7 @@ src/boot.js                 讀取條與下載（寫進 index.html）
 src/veil.js  src/back/      開場和選單的背景：糊掉的房間
 pack.js                     打包時把模型壓小；src/unpack.js 在瀏覽器裡還原
 settle.js                   打包時先讓東西放穩，記下位置
+fewer.js                    打包時把棉被的碰撞外形簡化（settle.js 會叫它），看得見的棉被不變
 src/main.js                 開場：把各部分接起來
 src/world.js                畫面與鏡頭；模型載入與擺放（models.js）、燈光（room-light.js）、預先編譯（precompile.js）、替身（stand-in.js）
 src/player.js               走動與碰撞

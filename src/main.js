@@ -2,6 +2,7 @@ import './style.css';
 import { createVeil } from './veil.js';
 import * as T from 'three';
 import './ray.js';
+import { mergeStill } from './merge.js';
 import config from './config/room.json';
 import { createWorld } from './world.js';
 import { createPlayer } from './player.js';
@@ -106,6 +107,7 @@ I.water = water(ctx);
 I.movable.weigh();
 I.darts.weigh();
 ctx.posture = createPosture(ctx);
+mergeStill(world.scene);
 const saved = saves.read();
 // 第一次來又是晚上：檯燈先亮著，才看得到書桌。index.html 選墊底的圖時已經決定好，這裡照著做，圖和房間才會一樣。壞掉的存檔不算第一次
 const welcome = store.get(KEY) === null && $('#help').dataset.lit === 'lamp', fresh = lamp => ({ ...initial, lights: { ...initial.lights, lamp } });

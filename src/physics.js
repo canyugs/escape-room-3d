@@ -14,7 +14,7 @@ const V = T.Vector3, Q = T.Quaternion, G = 9.81;
 const cap = v => Math.min(16, Math.max(9, v ? Math.hypot(v.x, v.y, v.z) : 0));   // 引擎算出離譜的速度時的上限；彈射出去的本來就比較快
 let engine; export const loadEngine = () => (engine ||= R.init());   // 引擎檔跟模型同時下載，不用排隊
 export async function createPhysics(ctx) {
-  await loadEngine(); const { world: { scene, props }, player } = ctx, W = new R.World({ x: 0, y: -G, z: 0 }), live = new Map(), byCol = new Map(), parts = []; W.lengthUnit = .1; W.integrationParameters.normalizedPredictionDistance = .25; W.numSolverIterations = 6;
+  await loadEngine(); const { world: { scene, props }, player } = ctx, W = new R.World({ x: 0, y: -G, z: 0 }), live = new Map(), byCol = new Map(), parts = []; W.mapNewSoftBodies = () => {}; /* 引擎每走一步都把全部七百多個外形重新點名一次，只為了找它自己長出來的軟的東西；我們沒有用，每一步白花將近一成 */ W.lengthUnit = .1; W.integrationParameters.normalizedPredictionDistance = .25; W.numSolverIterations = 6;
   const meshes = (o, f = () => true) => { const l = []; o.traverse(m => { if (m.isMesh && !m.isSkinnedMesh && f(m)) l.push(m); }); return l; };
   const skim = new Map();   // 椅子跟哪些東西只是上下擦過：見 furniture.js
   const lab = { ctx, W, live, byCol, holds: (j, i) => api.holds(j, i) }, press = pressing(lab), { pinned } = press;
@@ -174,7 +174,8 @@ export async function createPhysics(ctx) {
         for (const i of act) { if (i.grip) this.drive(i, h); else if (i.air) this.wind(i, h); else if (i.round) this.roll(i, h); i.v.copy(i.body.linvel()); if (i.tipped) i.tipped(h); }
         this.shots?.before(h);
         if (act.some(i => i.laid)) for (const i of act) i.y = i.body.worldCom().y;
-        for (const i of act) if (i.lax) this.give(i, h);
+        let crowd;
+        for (const i of act) if (i.lax) this.give(i, h, crowd ||= this.crowd());
         const dozed = s === 1 ? this.doze() : [];
         step(); this.tuck(dozed);
         for (const b of pushed.splice(0)) b.resetForces(false), b.resetTorques(false);

@@ -62,6 +62,24 @@
 - **這個房間**：替釘書針的箭頭找位置，在 [`staple-tools.js`](../../src/interact/staple-tools.js)。見[說明](release-log.md#少做白工畫面就不停頓背景執行緒web-worker和沒變就不重做dirty-flag)。
 - **來源**：[wikipedia.org](https://en.wikipedia.org/wiki/Branch_and_bound)
 
+### 網格簡化（Mesh simplification）
+
+`用過` 減少模型的點和三角形，外形儘量不變。
+
+- **何時用**：模型太細，畫起來或算碰撞太慢。
+- **常見的坑**：減過頭，邊緣變形，東西看起來浮著或陷進去。
+- **這個房間**：棉被和靠枕的碰撞外形。見[看得見的細緻，碰得到的簡單](release-log.md#看得見的細緻碰得到的簡單mesh-simplification)。
+- **來源**：[meshoptimizer.org](https://meshoptimizer.org/)
+
+### 靜態合批（Static batching）
+
+`用過` 把不會動、材質相同的東西合成一件來畫。
+
+- **何時用**：固定的東西很多件，處理器忙著交代顯示晶片。
+- **常見的坑**：合進會動的東西，或合太大塊，看不到的部分也要一起畫。
+- **這個房間**：牆、踢腳板、窗框等 55 件合成 6 件。見[不會動的合起來畫](release-log.md#不會動的合起來畫static-batching)。
+- **來源**：[docs.unity3d.com](https://docs.unity3d.com/Manual/static-batching.html)
+
 ### 包圍盒（Bounding volume）
 
 `用過` 用簡單的盒子包住複雜的形狀，先問盒子，碰到了才細算。

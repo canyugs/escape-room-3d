@@ -4,15 +4,19 @@ import R from '@dimforge/rapier3d-compat';
 import { flat } from './shapes.js';
 import { BODY, CHAIR, FLOOR, group, ITEM, SOLID } from '../common.js';
 const V = T.Vector3, Q = T.Quaternion, UP = new T.Vector3(0, 1, 0), G = 9.81, SWAY = Math.PI * 10, SLOW = .3;
+// 每問一次外形，引擎都會把同一個外形重做一份再丟掉。葉子的形狀不會變，做一份一直用
+const kept = shape => { const raw = shape.intoRaw(); raw.free = () => {}; shape.intoRaw = () => raw; return shape; };
 export function leaves(lab) {
   const { W, live, byCol, there, wall, turn, pushed } = lab;
   return {
     // 軟的外圈（葉子）：引擎只管中間的硬芯；外圈是一根根從根部伸到輪廓的觸鬚，碰到什麼就彎、就推什麼。軟硬照重量算：整株壓上去，外圈彎三分之一
-    fringe(i, p, { core, skin }, kg) { const tips = [...new Set(p.t)], root = new V(p.c.x, p.b.min.y, p.c.z), thick = Math.max(p.s.x, p.s.z) / 2 * (1 - core), K = kg * G * 3 / thick, shape = new R.ConvexPolyhedron(flat(tips), null), no = { x: 0, y: 0, z: 0 }, one = { ...no, w: 1 }, b = i.body;
+    fringe(i, p, { core, skin }, kg) { const tips = [...new Set(p.t)], root = new V(p.c.x, p.b.min.y, p.c.z), thick = Math.max(p.s.x, p.s.z) / 2 * (1 - core), K = kg * G * 3 / thick, shape = kept(new R.ConvexPolyhedron(flat(tips), null)), no = { x: 0, y: 0, z: 0 }, one = { ...no, w: 1 }, b = i.body;
       i.lax = { root, tips, skin, thick, K, C: 2.2 * Math.sqrt(K * kg), shape, pad: { shape, translationWrtParent: () => no, rotationWrtParent: () => one, intersectsShape: (s, m, q) => shape.intersectsShape(b.translation(), b.rotation(), s, m, q) } }; return tips.map(v => new V(root.x + (v.x - root.x) * core, v.y, root.z + (v.z - root.z) * core)); },
+    // 每樣東西的重心和大小。同一小步裡每一株都要問，位置還沒變，問一次就好
+    crowd() { return [...live.values()].filter(j => j.body.isEnabled()).map(j => [j, new V().copy(j.body.worldCom()), j.chair ? .7 : j.size.length() / 2]); },
     // 每一根碰到了什麼、彎了多少。力道（give）和葉子的樣子（bend.js）都問這裡。只剩看得到動靜的才算：自己睡著時，旁邊也沒有醒著的，就不用算（all：照樣算）
-    feel(i, all = true) {
-      const f = i.lax, b = i.body, nap = !all && b.isSleeping(), t = b.translation(), q = new Q().copy(b.rotation()), inv = q.clone().invert(), c = new V().copy(b.worldCom()), size = i.size.length() / 2, near = [...live.values()].filter(j => j !== i && j.body.isEnabled() && !(nap && j.body.isSleeping()) && c.distanceTo(j.body.worldCom()) < size + (j.chair ? .7 : j.size.length() / 2)), hits = [], m = this.me;
+    feel(i, all = true, crowd = this.crowd()) {
+      const f = i.lax, b = i.body, nap = !all && b.isSleeping(), t = b.translation(), q = new Q().copy(b.rotation()), inv = q.clone().invert(), c = new V().copy(b.worldCom()), size = i.size.length() / 2, near = crowd.filter(([j, m, r]) => j !== i && c.distanceTo(m) < size + r && !(nap && j.body.isSleeping())), hits = [], m = this.me;
       if (nap && !near.length && !(m.isEnabled() && !m.isSleeping() && Math.hypot(c.x - m.translation().x, c.z - m.translation().z) < size + .3)) return hits;
       const from = f.root.clone().applyQuaternion(q).add(t), seen = new Set(), feel = tip => {
         const d = tip.clone().sub(f.root).applyQuaternion(q), g = W.castRayAndGetNormal(new R.Ray(from, d), 1, true, undefined, group(ITEM, FLOOR | SOLID | ITEM | BODY | CHAIR), undefined, b);
@@ -27,7 +31,7 @@ export function leaves(lab) {
         seen.add(o.handle);
       };
       for (const tip of f.tips) feel(tip);
-      for (const j of near) if (!seen.has(j.body.handle)) { const l = new V().copy(j.body.worldCom()).sub(t).applyQuaternion(inv).sub(f.root); if (l.lengthSq() < 1e-6) continue; const x = f.shape.castRay({ origin: f.root, dir: l.normalize() }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, 1, false); if (x > 0) feel(l.multiplyScalar(x).add(f.root)); }   // 小東西會從兩根之間漏過去：朝它的方向多伸一根
+      for (const [j, m] of near) if (!seen.has(j.body.handle)) { const l = m.clone().sub(t).applyQuaternion(inv).sub(f.root); if (l.lengthSq() < 1e-6) continue; const x = f.shape.castRay({ origin: f.root, dir: l.normalize() }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, 1, false); if (x > 0) feel(l.multiplyScalar(x).add(f.root)); }   // 小東西會從兩根之間漏過去：朝它的方向多伸一根
       return hits; },
     // 葉子搆得到的牆和地板，離根部多遠。只給葉子的樣子用，不出力
     around(i) {
@@ -36,8 +40,8 @@ export function leaves(lab) {
       return out;
     },
     // 每一根彎了多少就推多少，兩邊受一樣大、方向相反的力。彈回來只用五分之一的力：葉子會吸收力道，不是彈簧床。阻力一根一根算，算完就更新兩邊的速度再算下一根，並算進每一邊在那一點有多容易被推動、轉動：對方再輕也不會被彈飛，也不會推過頭而來回抖；彈力不算進去，不然後面幾根會以為葉子已經在彈回。力和重力一樣在引擎的每個小步裡慢慢加（addForce）：一次給完的話，明明平衡了，引擎卻每一步都量到一點速度，躺著不動的盆栽要好幾秒才睡得著
-    give(i, h) {
-      const f = i.lax, b = i.body, hits = this.feel(i, false);
+    give(i, h, crowd) {
+      const f = i.lax, b = i.body, hits = this.feel(i, false, crowd);
       if (!hits.length) return;
       const nap = b.isSleeping(), N = f.tips.length, k = f.K / N, u = f.C / N, moves = new Map(), move = o => { let e = moves.get(o.handle); if (!e) moves.set(o.handle, e = body(o)); return e; }, body = o => ({ o, v: new V().copy(o.linvel()), w: new V().copy(o.angvel()), v0: new V().copy(o.linvel()), w0: new V().copy(o.angvel()) /* 這一小步剛開始時 */, c: new V().copy(o.worldCom()), j: new V(), l: new V(), pv: new V(), pw: new V() /* 彈力另外記 */, r: o.isDynamic() && !o.isSleeping() ? 1 / o.mass() : 0, I: turn(o) }), me = body(b), speed = (e, at) => at.clone().sub(e.c).cross(e.w).negate().add(e.v), light = (e, at, n) => { if (!e.r) return 0; const x = at.clone().sub(e.c).cross(n); return e.r + x.dot(x.clone().applyMatrix3(e.I)); }, lay = (e, at, j) => { const l = at.clone().sub(e.c).cross(j); e.j.add(j); e.l.add(l); return l; }, add = (e, at, j) => { const l = lay(e, at, j); if (e.r) { e.v.addScaledVector(j, e.r); e.w.add(l.applyMatrix3(e.I)); } };
       if (nap) { if (!hits.some(x => x.o.isDynamic() && !x.o.isSleeping() && x.far > .001 && speed(move(x.o), x.at).length() > .03)) return; b.wakeUp(); i.still = false; Object.assign(me, body(b)); }

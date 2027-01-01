@@ -12,9 +12,16 @@ export function createHud(ctx, regs, eyes, say) {
   };
   // 桌機瞄準的時候（拿著槍、按住準備丟、準心對著靶或靶上的鏢），提示讓到右下角，準心附近只留準心和力道圈
   const disc = new T.Box3(), at = new T.Vector3(), aiming = () => !!I.pickup.held && (I.gun.on || I.pickup.power !== null) || !!game.target && I.darts.holds(game.target) || !!pick.at && !!disc.setFromObject(world.props.dartboard).expandByScalar(.01).expandByPoint(at.set(disc.max.x, disc.max.y, disc.max.z + .2)) /* 鏢尾伸出來的地方也算 */ && (disc.containsPoint(pick.at) || I.pickup.items.includes(pick.o) && ray.ray.set(camera.position, fwd).intersectsBox(disc)) /* 剛丟出去的東西正飛過準心，還是在看靶 */;
+  // Standing still in a room where nothing moves, what the crosshair is on stays the same. Whatever changes in the room asks for new shadows; what casts none is found by looking again anyway every AGAIN times (about half a second)
+  const AGAIN = 8, from = new T.Vector3(), toward = new T.Vector3(); let kept = null, seat = null, low = null, times = 0;
+  const look = () => {
+    const calm = !I.pickup.held && !ctx.physics.awake && !world.closeup.on;
+    if (calm && kept && kept.version === world.stirred && ++times < AGAIN && seat === player.seat && low === player.low && from.distanceToSquared(camera.position) < 1e-10 && toward.distanceToSquared(fwd) < 1e-10) { pick.at = kept.at; pick.o = kept.o; return kept.target; }
+    pick.at = pick.o = null; const target = pick(fwd) || ctx.posture.aim(camera.position, fwd);
+    kept = calm ? { version: world.stirred, at: pick.at, o: pick.o, target } : null; times = 0; seat = player.seat; low = player.low; from.copy(camera.position); toward.copy(fwd); return target;
+  };
   const hud = () => {
-    pick.at = pick.o = null;
-    game.target = game.mode || !game.started ? null : I.hold.o || pick(fwd) || ctx.posture.aim(camera.position, fwd);
+    if (game.mode || !game.started || I.hold.o) { pick.at = pick.o = kept = null; game.target = game.mode || !game.started ? null : I.hold.o; } else game.target = look();
     const H = I.pickup.held;
     I.band.seek(game.target);
     const B = I.band.on, txt = game.mode ? '' : say(H, game.target);

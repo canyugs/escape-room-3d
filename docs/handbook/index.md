@@ -183,6 +183,7 @@
 | --- | --- | --- |
 | [Mental model](terms-gameplay.md#心智模型mental-model) | 心智模型 | 經驗法則 |
 | [Mesh / triangles](terms-visuals.md#網格與三角面mesh--triangles) | 網格與三角面 | 用過 |
+| [Mesh simplification](terms-production.md#網格簡化mesh-simplification) | 網格簡化 | 用過 |
 | [MIT License](terms-production.md#mit-授權mit-license) | MIT 授權 | 用過 |
 | [Mode](terms-controls.md#模式mode) | 模式 | 用過 |
 | [Moiré pattern](terms-visuals.md#摩爾紋moiré-pattern) | 摩爾紋 | 用過 |
@@ -272,6 +273,7 @@
 | [Sleeping](terms-controls.md#休眠sleeping) | 休眠 | 用過 |
 | [Softlock](terms-gameplay.md#卡死softlock) | 卡死 | 還沒用到 |
 | [Spatial audio / HRTF](terms-controls.md#立體定位聲spatial-audio--hrtf) | 立體定位聲 | 用過 |
+| [Static batching](terms-production.md#靜態合批static-batching) | 靜態合批 | 用過 |
 | [Story through documents](terms-gameplay.md#文件敘事story-through-documents) | 文件敘事 | 還沒用到 |
 | [Substepping](terms-controls.md#子步進substepping) | 子步進 | 用過 |
 

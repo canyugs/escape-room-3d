@@ -19,13 +19,14 @@ export function createDrops(ctx, now, look, puddles) {
   jet.frustumCulled = false;
   jet.visible = false;
   scene.add(jet);
+  let step = 0;   // the cups stay where they are during one step: turn each one's place around once, not for every drop
+  const inside = c => { if (c.step !== step) { c.step = step; (c.inv ||= new T.Matrix4()).copy(c.mesh.matrixWorld).invert(); } return c.inv; };
   const holds = (c, x) => x.y > c.floor - .004 && x.y < c.rim && Math.hypot(x.x, x.z) < c.r0 + c.k * (x.y - c.floor);   // 這個點（容器自己的座標）在它裡面
   const into = (d, a, b) => {
     for (const c of list) {
       if (close(c) || (d.from === c && d.age < .25)) continue;
       if (Math.abs(b.x - c.at.x) > .3 || Math.abs(b.z - c.at.z) > .3 || b.y - c.at.y > .5 || b.y - c.at.y < -.3) continue;
-      m4.copy(c.mesh.matrixWorld).invert();
-      const x = v.copy(a).applyMatrix4(m4), y = n.copy(b).applyMatrix4(m4);
+      const inv = inside(c), x = v.copy(a).applyMatrix4(inv), y = n.copy(b).applyMatrix4(inv);
       if (y.y >= c.rim - .001 || (x.y < c.rim - .001 && !holds(c, x))) continue;
       const t = x.y < c.rim ? 0 : (x.y - c.rim) / (x.y - y.y), X = x.x + (y.x - x.x) * t, Z = x.z + (y.z - x.z) * t;
       if (Math.hypot(X, Z) > c.r1 + .002) continue;
@@ -46,6 +47,7 @@ export function createDrops(ctx, now, look, puddles) {
     return null; }
     return false; };
   const fly = () => {
+    step++;
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i];
       d.age += TICK;

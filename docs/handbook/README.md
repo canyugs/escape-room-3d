@@ -2,7 +2,7 @@
 
 用這個專案的房間當例子，學會看懂術語、心理、色彩與慣例，再對 AI 下清楚的指令。
 
-> 195 個詞：147 個用過，48 個還沒用到。19 類。8 個真實案例，9 則製作問題，20 個玩法設計。新內容核對到 2027-01-01。
+> 197 個詞：149 個用過，48 個還沒用到。19 類。8 個真實案例，9 則製作問題，20 個玩法設計。新內容核對到 2027-01-01。
 
 ![2026-12-29 的房間。手冊裡的例子都來自它。](images/room-overview.jpg)
 
@@ -12,7 +12,7 @@
 
 | 章節 | 內容 |
 | --- | --- |
-| 術語 | 195 個詞，分成[畫面](terms-visuals.md)、[操作](terms-controls.md)、[玩法與玩家](terms-gameplay.md)、[製作](terms-production.md)四份，[看分類](#術語) |
+| 術語 | 197 個詞，分成[畫面](terms-visuals.md)、[操作](terms-controls.md)、[玩法與玩家](terms-gameplay.md)、[製作](terms-production.md)四份，[看分類](#術語) |
 | [房間的顏色](colors.md) | 同一個角度，三種燈光的色碼 |
 | [真實案例](cases.md) | 8 個案例：試過什麼、為什麼不行、最後怎麼做 |
 | [製作過程的問題](troubleshooting.md) | 9 則：看到什麼、真正原因、怎麼避免 |
@@ -64,7 +64,7 @@
 | 玩法與玩家 | [環境敘事](terms-gameplay.md#環境敘事) | 2 | 4 |
 | 玩法與玩家 | [心理學與認知](terms-gameplay.md#心理學與認知) | 8 | 3 |
 | 玩法與玩家 | [無障礙](terms-gameplay.md#無障礙) | 4 | 4 |
-| 製作 | [效能](terms-production.md#效能) | 13 | 4 |
+| 製作 | [效能](terms-production.md#效能) | 15 | 4 |
 | 製作 | [測試與發布](terms-production.md#測試與發布) | 12 | 1 |
 | 製作 | [AI 協作](terms-production.md#ai-協作) | 4 | 1 |
 | 製作 | [素材與授權](terms-production.md#素材與授權) | 5 | 3 |
