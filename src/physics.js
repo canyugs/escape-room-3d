@@ -46,7 +46,7 @@ export async function createPhysics(ctx) {
       b.applyImpulseAtPoint({ x: n.x * j, y: 0, z: n.z * j }, at, true);
       return far;
     },
-    add(o) { const body = W.createRigidBody(R.RigidBodyDesc.dynamic().setCcdEnabled(true).setSoftCcdPrediction(.15).setSleeping(true)); live.set(o, { o, body, n: o.userData.prop, cols: [], wait: 0, hit: -1, v: new V(), last: new V(), lq: new Q() }); if (this.built) this.shape(o); body.setEnabled(false); },
+    add(o) { const body = W.createRigidBody(R.RigidBodyDesc.dynamic().setCcdEnabled(true).setSleeping(true)); live.set(o, { o, body, n: o.userData.prop, cols: [], wait: 0, hit: -1, v: new V(), last: new V(), lq: new Q() }); if (this.built) this.shape(o); body.setEnabled(false); },
     // 把東西交給物理（從它現在畫面上的位置開始）；rest 表示原地靜止，等有人碰到才動
     adopt(o, rest, v, w) {
       if (this.pinned?.(o)) return this.remove(o, true); /* 掛在牆上的不歸物理 */
@@ -177,7 +177,7 @@ export async function createPhysics(ctx) {
         let crowd;
         for (const i of act) if (i.lax) this.give(i, h, crowd ||= this.crowd());
         const dozed = s === 1 ? this.doze() : [];
-        this.sweep(act, h); step(); this.tuck(dozed);
+        if (s === 1) this.mind(act, dt); this.sweep(act, h); step(); this.tuck(dozed);
         for (const b of pushed.splice(0)) b.resetForces(false), b.resetTorques(false);
         this.time += h;
         const most = this.most();
@@ -249,7 +249,18 @@ export async function createPhysics(ctx) {
       this.update(.001);
     },
     // 引擎的連續碰撞檢查（看整段路有沒有撞到）不管有沒有東西在飛，每一步都要把全部外形重新排一次，佔引擎兩成多。所以只在真的有東西一步走超過 3.3 公分（大約每秒 4 公尺）時才開；比這慢的，接觸本來就會提早算好（setSoftCcdPrediction：看得到的距離跟著速度變長），薄薄的書、桶壁也擋得住。飛鏢和鉛筆例外（tipped）：提早算好的接觸會在針尖碰到靶面之前就把它擋下來、插不住，所以不提早；又細又輕，慢慢動也會被別的東西擠進地板，所以有在動就開。橡皮筋子彈又薄又輕，也是每秒 1 公尺以上就開
-    sweep(act, h) { const quick = (b, far = .033) => { const v = b.linvel(); return v.x * v.x + v.y * v.y + v.z * v.z > far * far / h / h; }; W.maxCcdSubsteps = act.some(i => !i.body.isSleeping() && quick(i.body, i.tipped ? .001 : .033)) || this.shots?.list.some(i => i.live && !i.body.isSleeping() && quick(i.body, .008)) ? 1 : 0; },
+    // 紙、紙捲、小盒子這些很輕的，和靠近它們的東西（near）也例外：setSoftCcdPrediction 會把下一步還碰不到的接觸整個丟掉，平常 2.5 公分內就先算好的緩衝就沒了，落下來的杯子會直接穿過紙捲。所以這時不用它，並且早一點就開連續檢查
+    sweep(act, h) { const quick = (b, far) => { const v = b.linvel(); return v.x * v.x + v.y * v.y + v.z * v.z > far * far / h / h; }; W.maxCcdSubsteps = act.some(i => !i.body.isSleeping() && quick(i.body, i.tipped ? .001 : i.near || .033)) || this.shots?.list.some(i => i.live && !i.body.isSleeping() && quick(i.body, .008)) ? 1 : 0; },
+    // 每一格看一次誰要提早看：只有每秒 0.25 公尺以上、又不靠近很輕的東西的。慢慢放下、快停住的靠平常 2.5 公分的緩衝撐著，沒有它會陷進桌墊，停在三、四公釐上面的也不算疊著（見 cargo.js）。睡著的也不提早看：只要兩個裡有一個開著，引擎就會丟掉它們之間的緩衝
+    mind(act, dt) {
+      const light = []; for (const i of act) if (i.kg < .02 && !i.tipped) { i.com = new V().copy(i.body.worldCom()); light.push(i); }
+      const near = i => { const b = i.body, c = b.worldCom(), r = i.size.length() / 2 + .04, far = .03 + i.v.length() * dt * 1.5; let t; return light.some(j => { const m = j.size.length() / 2 + far; if (j.com.distanceTo(c) > r + m) return false; t ||= [new V().copy(b.translation()), new Q().copy(b.rotation()).invert()]; return i.local.distanceToPoint(j.com.clone().sub(t[0]).applyQuaternion(t[1])) < m; }); };
+      const slim = s => Math.max(Math.min(s.x, s.y), Math.min(Math.max(s.x, s.y), s.z)) < .02;   // 原子筆這種細長的只有一公分粗，一步走 4 公釐就要開，不然筆身會壓進地板
+      for (const i of act) {
+        if (i.tipped) continue; const awake = !i.body.isSleeping(); i.near = !awake ? 0 : i.kg < .02 ? (slim(i.size) ? .004 : .025) : near(i) ? .015 : 0;
+        const far = awake && !i.near && i.v.lengthSq() > .0625; if (far !== !!i.far) i.body.setSoftCcdPrediction((i.far = far) ? .15 : 0);
+      }
+    },
     // 剛讓它們睡的，走完這一步馬上核對。那一堆裡要是剛有東西離開，引擎得先把堆拆開，這一步還不收：標成睡著的照樣受重力、卻不算接觸，會直接穿過地板掉出去。沒收的放回原位、叫醒，下次再試，那時通常已經拆好了
     tuck(list) {
       for (const [i, p, q] of list) {

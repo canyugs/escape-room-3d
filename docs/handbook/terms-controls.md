@@ -28,7 +28,7 @@
 
 - **何時用**：一般小物的碰撞外形。
 - **常見的坑**：杯口會被封住，東西放不進去。
-- **這個房間**：適合的小物用凸包，容器另外組合。[對外形幾乎沒影響的點會拿掉](release-log.md#外形差不到一根頭髮的點就不要convex-hull-simplification)。也用來算[電線拉直後的路](release-log.md#電線拉到底先算出拉直的路再越拉越重convex-hull)。
+- **這個房間**：適合的小物用凸包，容器另外組合。也用來算[電線拉直後的路](release-log.md#電線拉到底先算出拉直的路再越拉越重convex-hull)。
 - **來源**：[rapier.rs](https://rapier.rs/docs/user_guides/javascript/colliders)
 
 ### 複合碰撞體（Compound collider）
