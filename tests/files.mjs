@@ -4,7 +4,7 @@
 import { readdirSync } from 'fs'; import { fileURLToPath } from 'url';
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 // 檢查本身寫在這些檔案裡，tools 是大家共用的小工具。changed.mjs 會看改到哪一項、哪個小工具，對不清楚就全部跑
-export const CASES = ['run', 'tools', 'basics', 'things', 'start', 'sky', 'balcony', 'tissues', 'throws', 'body', 'stack', 'water', 'haul', 'sheets', 'shoot', 'buttons', 'bowling', 'boxes', 'letgo', 'staples', 'smooth'].map(n => `tests/${n}.mjs`);
+export const CASES = ['run', 'tools', 'basics', 'things', 'start', 'sky', 'balcony', 'tissues', 'throws', 'body', 'stack', 'water', 'haul', 'sheets', 'shoot', 'buttons', 'bowling', 'boxes', 'letgo', 'staples', 'smooth', 'measure'].map(n => `tests/${n}.mjs`);
 // 共用的檔案：改了就全部跑。物理、主程式、房間、玩家、拿東西，每一格畫面都在做的事，還有模型和設定
 const SHARED = [
   'index.html', 'package.json', 'package-lock.json', 'vite.config.js', 'pack.js', 'settle.js', 'fewer.js', 'public/models/**', 'src/config/room.json', 'src/style.css',
@@ -21,6 +21,7 @@ const ALWAYS = ['讀取', '著色器', '存檔'];
 const ONLY_SHARED = ['布邊', '坐地上'];
 // 星號代表同樣開頭的每一組，以後加的也算
 const USES = {
+  'src/measure.js': '測試頁',
   'src/bowling.js': '近看 細節 丟撞 保齡球',
   'src/outside.js': '開場 離開 燈光 天色 陽臺',
   'src/balcony.js': '開場 離開 燈光 天色 陽臺',

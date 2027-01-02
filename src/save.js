@@ -1,7 +1,9 @@
 // 存檔：房間的樣子寫進瀏覽器、讀回來。每個互動模組自己交出要記的東西（getState），也自己擺回去（setState）
 import * as T from 'three';
 export const KEY = 'room3d-v1';
-export const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
+// While measuring (?measure) everything stays in memory: the player's settings count, but the room starts out new and nothing is written
+const memory = new URLSearchParams(location.search).has('measure') && new Map();
+export const store = memory ? { get: k => { if (!memory.has(k)) try { memory.set(k, k === KEY ? null : localStorage.getItem(k)); } catch { return null; } return memory.get(k); }, set: (k, v) => !!memory.set(k, v) } : { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
 export function createSave(ctx) {
   const { world, player, interact: I } = ctx; let timer = 0, dirty = false, loaded = false;
   ctx.save = () => { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 400); };

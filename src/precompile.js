@@ -1,5 +1,12 @@
 // 預先編譯：把每種材質的著色器在用到之前就交給顯示卡，畫面才不會停頓
 import * as T from 'three';
+// A shader that goes while the browser is still waiting to hear that it is ready is an error (glGetProgramiv: Program object expected), even if nobody here ever asks after it.
+// The browser hears about them in turn, so one that has been drawn with for a while may still be waiting behind others: a drop of water that dries up while the lamps' shaders are on the way. So whatever three throws away is only deleted once it is ready
+export function keepUntilReady(r) {
+  if (!r.extensions.has('KHR_parallel_shader_compile')) return; const gl = r.getContext(), own = WebGL2RenderingContext.prototype, DONE = 0x91B1, left = new Set(); let timer = 0;
+  const gone = p => gl.getProgramParameter(p, DONE) !== false && (own.deleteProgram.call(gl, p), true), sweep = () => { for (const p of left) if (gone(p)) left.delete(p); timer = left.size ? setTimeout(sweep, 50) : 0; };
+  gl.deleteProgram = p => { if (!p || left.has(p) || gone(p)) return; left.add(p); timer ||= setTimeout(sweep, 50); };
+}
 export function createPrecompile({ scene, camera, r, contact, ceil, desk, pm }) {
   // Every material needs its own shader for each set of lamps that is on and for each kind of picture it is drawn into. Drawing compiles only what is in view at that moment, so the rest would stall the first look at it.
   // Go through all of them in idle time instead, seen or not, starting with the lighting of right now. Things that are only made later have no mesh in the room yet: their module puts one sample of each into spares

@@ -153,5 +153,5 @@ const veil = createVeil(world, $('#help')), step = now => {
 };
 ctx.ui.icons(); await boot.step('draw'); veil.redo(); step(performance.now()); await boot.paint(); renderer.setAnimationLoop(step);   // 第一格真的畫出來了，才算可以進房間
  document.body.classList.toggle('touch', touch);
- boot.ready();
+ const measure = Q.has('measure') && (await import('./measure.js')).measure; boot.ready(); if (measure) measure({ ctx, step, reset, hands, quality, enter: () => $('#enter').click() });   // ?measure: how fast this device is. Nobody else downloads it
  if (Q.has('debug')) window.room = { clock: window.roomClock, settled: !!settled, ctx, world, player, I, stats, act, pick: eyes.pick, front: eyes.front, regs, reset, flush: saves.flush, hud, T, get mode() { return game.mode; }, get target() { return game.target; } };

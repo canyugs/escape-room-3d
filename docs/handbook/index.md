@@ -33,6 +33,7 @@
 | 英文 | 中文 | 狀態 |
 | --- | --- | --- |
 | [Before / after review](terms-production.md#前後對照before--after-review) | 前後對照 | 用過 |
+| [Benchmark](terms-production.md#效能基準測試benchmark) | 效能基準測試 | 用過 |
 | [Blender](terms-production.md#3d-建模工具blender) | 3D 建模工具 | 用過 |
 | [Bloom](terms-visuals.md#泛光bloom) | 泛光 | 還沒用到 |
 | [Bounding volume](terms-production.md#包圍盒bounding-volume) | 包圍盒 | 用過 |

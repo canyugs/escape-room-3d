@@ -5,10 +5,10 @@ import { createCloseup } from './closeup.js';
 import { createShadows } from './shadows.js';
 import { loadModels } from './models.js';
 import { createLight } from './room-light.js';
-import { createPrecompile } from './precompile.js';
+import { createPrecompile, keepUntilReady } from './precompile.js';
 import { createPixels } from './pixels.js';
 export async function createWorld(host, config, quality) {
-  const low = quality === 'low', r = new T.WebGLRenderer({ antialias: low, powerPreference: 'high-performance' }), scene = new T.Scene(), camera = new T.PerspectiveCamera(66, 1, .02, 200); scene.add(camera); host.prepend(r.domElement);
+  const low = quality === 'low', r = new T.WebGLRenderer({ antialias: low, powerPreference: 'high-performance' }), scene = new T.Scene(), camera = new T.PerspectiveCamera(66, 1, .02, 200); scene.add(camera); host.prepend(r.domElement); keepUntilReady(r);
   r.toneMapping = T.AgXToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false; const shadows = createShadows(r, scene);
   // Drawing with another shader than the last thing sends the graphics card every lamp again, so things that share a shader are drawn one after another.
   // Where two surfaces are equally far away the last one drawn is seen, so the order must not change from picture to picture: it goes by the first shader a material ever got, not by the one it has now, which depends on what was drawn before
